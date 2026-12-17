@@ -75,15 +75,9 @@ export type CopySource = "ai" | "spare" | "common";
 /**
  * AI 문구를 못 쓴 이유(로그용 — 사용자 입력은 넣지 않는다).
  * ai_off: 서비스 상한 초과·기능 스위치 꺼짐·몰림 / input_blocked: 입력 검사 탈락 /
- * timeout: 시간 초과 / ai_error: 호출 오류 / bad_output: 형식·출력 검사 탈락
+ * timeout: 시간 초과 / ai_error: 호출 오류 / bad_output: 형식·출력 검사 탈락, 검사 결과 없음
  */
-export type FallbackReason =
-	| "ai_off"
-	| "input_blocked"
-	| "timeout"
-	| "ai_error"
-	| "bad_output"
-	| "not_implemented";
+export type FallbackReason = "ai_off" | "input_blocked" | "timeout" | "ai_error" | "bad_output";
 
 export interface CopyResult extends CopyText {
 	kind: CopyKind;
@@ -98,6 +92,15 @@ export interface DawnCopyResult {
 	praiseSpare: CopyResult;
 	/** 어제 실패였을 때만. 다음 접속 때 보여줄 돌려까기. */
 	roast?: CopyResult;
+	/** 실제로 부른 AI 호출 수(재시도 포함). 호출하는 쪽이 하루 상한 집계에 쓴다. */
+	aiCalls: number;
+}
+
+/** 실시간 생성 결과 */
+export interface RealtimeCopyResult {
+	copy: CopyResult;
+	/** 실제로 부른 AI 호출 수(0 또는 1) */
+	aiCalls: number;
 }
 
 /** 짤 라이브러리의 한 항목(사용 중지된 짤은 넘기지 않는다) */
