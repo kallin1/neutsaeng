@@ -1,3 +1,4 @@
+import { dayOfMonth, monthDay } from "../format.ts";
 import styles from "./RecordBoard.module.css";
 
 /** 기록판 칸 상태: 성공 / 실패 / 오늘 / 남음 / 시작 전 */
@@ -32,9 +33,6 @@ const CELL_LABEL: Partial<Record<DayState, string>> = {
 	today: "오늘",
 };
 
-/** "2026-12-24" → 24, "12/24" (날짜 계산이 아니라 문자열 표기만 바꾼다) */
-const dayOfMonth = (date: string) => Number(date.slice(8, 10));
-const monthDay = (date: string) => `${Number(date.slice(5, 7))}/${dayOfMonth(date)}`;
 
 /** 기록판: 시즌 10일을 칸으로 보여준다. */
 export function RecordBoard({ days, tone = "dark", size = "lg" }: Props) {

@@ -92,4 +92,8 @@
   --orange-soft: #FFE8D9;     /* 목표 고치기 경고 상자 배경 */
   --text-disabled-cream: #C9C2B3; /* 크림 카드 위 시작 전 칸 글자 */
   --overlay: rgba(14, 16, 36, 0.78); /* 바텀 시트 뒤 어두운 막 */
+  --divider-cream: #9A9CB3;   /* 크림 카드 안 점선 구분선 */
+  --meme-slot-bg: #D9D2C3;    /* 짤 이미지 자리 배경 */
+  --meme-slot-text: #6E6658;  /* 짤 이미지 자리 글자 */
+  --text-on-lime-muted: #5C6B1F; /* 라임 배경 위 흐린 글자(결과 카드 "기록 없음") */
 }

@@ -2,16 +2,15 @@ import { daysLeft, SEASON_LAST_DAY } from "../../shared/day.ts";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TopBar, TopBarText } from "../components/TopBar.tsx";
+import { monthDay } from "../format.ts";
 import { RELEASE_AT } from "../mock.ts";
 import styles from "./Landing.module.css";
 
-/** "2026-12-31" → "12/31" (표기만 바꾼다) */
-const seasonEnd = `${Number(SEASON_LAST_DAY.slice(5, 7))}/${Number(SEASON_LAST_DAY.slice(8, 10))}`;
 
 export function Landing() {
 	return (
 		<Screen label="랜딩">
-			<TopBar right={<TopBarText>~ {seasonEnd}</TopBarText>} />
+			<TopBar right={<TopBarText>~ {monthDay(SEASON_LAST_DAY)}</TopBarText>} />
 			<div className={styles.hero}>
 				<div className={styles.badge}>2026년 남은 {daysLeft(RELEASE_AT)}일</div>
 				<h1 className={styles.title}>

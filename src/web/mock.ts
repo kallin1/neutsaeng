@@ -2,6 +2,7 @@
  * 예시 데이터. 백엔드 연동 전까지 화면은 여기 값만 쓴다. 값은 design/*.dc.html 시안 그대로.
  * 날짜 계산은 하지 않는다 — 시각은 고정값으로 두고, 판정일·남은 날은 src/shared/day.ts 로 구한다.
  */
+import type { DayResult } from "./board.ts";
 
 /** 출시일(시안 기준). 실제 출시일은 아직 미정. */
 export const RELEASE_DATE = "2026-12-22";
@@ -12,6 +13,12 @@ export const RELEASE_AT = new Date("2026-12-22T12:00:00+09:00");
 export const me = {
 	name: "지훈",
 	goal: "하루 30분 운동",
+	/** 나한테 건 친구 수 */
+	bettorCount: 8,
+	friendCount: 4,
+	loginProvider: "kakao" as const,
+	/** 가입한 판정일 */
+	joinedDate: "2026-12-14",
 };
 
 /** 목표 등록 화면의 추천 칩 */
@@ -27,6 +34,92 @@ export const goalChips = [
 export const editGoal = {
 	/** 입력창에 들어 있는 예시 값(시안 그대로) */
 	draft: "하루 40분 운동",
-	/** 이미 나한테 건 친구 수 */
-	bettorCount: 8,
+	bettorCount: me.bettorCount,
+};
+
+/** 홈 예시 상황. normal = Home 시안, late = HomeLate 시안(12/29 시작, 밤 12시 이후). */
+export interface HomeScenario {
+	/** 화면이 보여주는 "지금"(KST). 이 시각부터 실제로 시간이 흐른다. */
+	now: Date;
+	/** 내 목표 시작 판정일 */
+	startDate: string;
+	/** 지난 판정일 결과 */
+	results: Readonly<Record<string, DayResult>>;
+	/** 어제 받은 돌려까기(없으면 칸을 숨긴다) */
+	yesterdayRoast?: string;
+	/** "나한테 건 베팅" 링크를 보여줄지 */
+	showBets: boolean;
+}
+
+export type HomeScenarioId = "normal" | "late";
+
+export const homeScenarios: Record<HomeScenarioId, HomeScenario> = {
+	normal: {
+		now: new Date("2026-12-24T18:38:52+09:00"), // 마감까지 07:21:08
+		startDate: "2026-12-22",
+		results: { "2026-12-22": "success", "2026-12-23": "fail" },
+		yesterdayRoast: "어제 하루를 온전히 휴식에 바친 그 결단력, 존경합니다.",
+		showBets: true,
+	},
+	late: {
+		now: new Date("2026-12-31T00:47:52+09:00"), // 판정일 12/30, 마감까지 01:12:08
+		startDate: "2026-12-29",
+		results: { "2026-12-29": "success" },
+		showBets: false,
+	},
+};
+
+/** 완료 후 보이는 칭찬(AI 대신 고정 문구) */
+export const todayPraise = "30분을 해냈다고요? 2026년이 당신을 놓아주기 싫어서 울고 있어요.";
+
+/** 돌려까기 도착 화면 — 어제(12/23) 실패 */
+export const roast = {
+	judgeDate: "2026-12-23",
+	text: "어제 하루를 온전히 휴식에 바친 그 결단력, 존경합니다.",
+	meme: { top: "오늘 운동", bottom: "마음속으로 함" },
+	note: null as string | null,
+};
+
+/** Day 공유 카드 — 12/24 완료 */
+export const dayCard = {
+	judgeDate: "2026-12-24",
+	text: todayPraise,
+	note: "공원 3바퀴 뛰고 옴",
+};
+
+/** 짤 붙은 카드 두 장 */
+export const memeCards = [
+	{
+		kind: "praise",
+		judgeDate: "2026-12-24",
+		meme: { top: "30분 운동 했다고?", bottom: "이 사람 국가대표 아님?" },
+		text: "솔직히 오늘 당신 보고 운동이 감동받았대요.",
+		note: "공원 3바퀴 뛰고 옴",
+	},
+	{
+		kind: "roast",
+		judgeDate: "2026-12-23",
+		meme: { top: "오늘 운동", bottom: "마음속으로 함" },
+		text: "어제 하루를 온전히 휴식에 바친 그 결단력, 존경합니다.",
+		note: null,
+	},
+] as const;
+
+/** 결과 카드(1/1) — 시즌 10일 기록 */
+export const seasonResult = {
+	days: [
+		{ date: "2026-12-22", result: "success", note: "동네 한 바퀴 30분 걷기" },
+		{ date: "2026-12-23", result: "fail", note: null },
+		{ date: "2026-12-24", result: "success", note: "공원 3바퀴 뛰고 옴" },
+		{ date: "2026-12-25", result: "success", note: "홈트 영상 따라 하다 2번 쉼" },
+		{ date: "2026-12-26", result: "success", note: "퇴근길에 한 정거장 걸어옴" },
+		{ date: "2026-12-27", result: "fail", note: null },
+		{ date: "2026-12-28", result: "success", note: "크리스마스인데 나감" },
+		{ date: "2026-12-29", result: "success", note: "눈 와서 실내 자전거" },
+		{ date: "2026-12-30", result: "success", note: "계단으로만 다님" },
+		{ date: "2026-12-31", result: "success", note: "마지막 날이라 40분 채움" },
+	] satisfies { date: string; result: DayResult; note: string | null }[],
+	closing: "두 번 빠진 건 못 본 척할게요. 이번만.",
+	/** 성공에 걸어서 맞힌 친구 수 */
+	correctBettors: 5,
 };
