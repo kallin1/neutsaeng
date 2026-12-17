@@ -1,0 +1,19 @@
+# 의존성·빌드
+node_modules/
+dist/
+
+# Cloudflare 로컬 상태·생성물 (.cloudflare/state = 로컬 D1 등, .cloudflare/output = 빌드 결과, .cloudflare/types = 생성 타입)
+.cloudflare/
+.wrangler/
+
+# 비밀값
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+!.env.example
+
+# 기타
+*.log
+.DS_Store

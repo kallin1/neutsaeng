@@ -1,0 +1,26 @@
+{
+	// Worker·공용 코드·설정 파일용. 웹앱(src/web)은 src/web/tsconfig.json.
+	"compilerOptions": {
+		"target": "es2024",
+		"lib": ["es2024"],
+		"module": "preserve",
+		"moduleResolution": "bundler",
+		"types": [],
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"isolatedModules": true,
+		"verbatimModuleSyntax": true,
+		"skipLibCheck": true
+	},
+	"include": [
+		"src/worker",
+		"src/shared",
+		"src/copy",
+		"cloudflare.config.ts",
+		"vite.config.ts",
+		"vitest.config.ts",
+		".cloudflare/types"
+	]
+}

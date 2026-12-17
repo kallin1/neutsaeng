@@ -1,0 +1,8 @@
+# 로컬 개발용 비밀값. 이 파일을 .dev.vars 로 복사해 값을 채운다(.dev.vars 는 커밋하지 않는다).
+OPENAI_API_KEY=
+SESSION_SIGNING_KEY=
+KAKAO_REST_API_KEY=
+KAKAO_CLIENT_SECRET=
+KAKAO_ADMIN_KEY=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

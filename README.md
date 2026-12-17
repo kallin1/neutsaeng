@@ -1,0 +1,114 @@
+# 늦생
+
+출시일부터 12/31까지 목표 하나를 매일 체크하는 모바일 웹앱.
+하루의 경계는 한국 시간 새벽 2시. 체크하면 AI가 칭찬하고, 안 하면 다음 접속 때 AI가 돌려까기를 한다.
+앱 설치·푸시 알림·결제는 없다.
+
+- 스택: TypeScript(strict), React + Vite, Cloudflare Workers, D1(SQLite), Vitest
+- 배포 구조: Worker **하나**에 정적 파일(웹앱) + API + 예약 작업(cron)
+  - 정적 파일이 먼저 나가고, `/api/*`, `/auth/*`, `/s/*` 만 Worker가 먼저 받는다.
+  - 어떤 정적 파일과도 맞지 않는 경로는 SPA로 `index.html`.
+- Cloudflare 설정은 `cloudflare.config.ts` (cf CLI 형식). `@cloudflare/vite-plugin` 2.x는 `wrangler.jsonc`를 읽지 않는다.
+- 기획서·명세 링크: [docs/README.md](docs/README.md)
+
+## 시작하기
+
+Node.js 22.23+ / 24.22+ / 26.12+ 가 필요하다.
+
+```sh
+# 1. 설치
+npm install
+
+# 2. Cloudflare 로그인 후 D1 생성 (운영 DB, 처음 한 번)
+npx cf auth login
+npx cf d1 create --name neutsaeng-db
+#    → 출력된 uuid 를 cloudflare.config.ts 의 D1_DATABASE_ID 에 넣는다.
+
+# 3. 로컬 비밀값
+cp .dev.vars.example .dev.vars   # 값 채우기
+
+# 4. 로컬 DB에 마이그레이션 적용 (로컬은 D1 생성 전에도 된다)
+npm run db:migrate:local
+
+# 5. 개발 서버 (웹앱 + Worker 함께)
+npm run dev
+#    http://localhost:5173  → "API 연결됨 · 오늘 판정일 YYYY-MM-DD"
+```
+
+로컬 cron 실행:
+
+```sh
+curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?worker=neutsaeng" \
+  -H "Content-Type: application/json" -d '{"cron":"5 17 * * *"}'
+```
+
+## 배포
+
+```sh
+# 운영 비밀값 등록 (각각 한 번. --text 값은 셸 기록에 남을 수 있으니 주의)
+npx cf workers secrets update OPENAI_API_KEY --worker neutsaeng --text "<값>"
+# SESSION_SIGNING_KEY, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET, KAKAO_ADMIN_KEY,
+# GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET 도 같은 방식
+
+npm run db:migrate:remote
+npm run deploy
+```
+
+## 명령어
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `npm run dev` | 웹앱 + Worker 개발 서버 (Vite + @cloudflare/vite-plugin) |
+| `npm run build` | 프로덕션 빌드 → `.cloudflare/output/` |
+| `npm run preview` | 빌드 결과를 Workers 런타임으로 미리보기 |
+| `npm run deploy` | 빌드 후 `cf deploy --prebuilt` |
+| `npm run types` | `cloudflare.config.ts` 로부터 `Env` 타입 생성 (`.cloudflare/types/`) |
+| `npm run typecheck` | 타입 생성 → `tsc --noEmit` (Worker·공용) → `tsc --noEmit -p src/web` (웹앱) |
+| `npm test` | `vitest run` |
+| `npm run db:migrate:local` | 로컬 D1에 `migrations/` 적용 |
+| `npm run db:migrate:remote` | 운영 D1에 `migrations/` 적용 |
+
+`cf d1 migrations apply` 는 DB 이름 대신 ID만 받기 때문에, 두 마이그레이션 명령은
+[scripts/d1-migrate.mjs](scripts/d1-migrate.mjs)가 `cloudflare.config.ts` 의 `D1_DATABASE_ID` 를 읽어 넘긴다.
+
+## 폴더 구조
+
+```
+cloudflare.config.ts       Worker 설정 (이름, D1, cron, 변수·비밀값, assets 라우팅, observability)
+vite.config.ts             React + Cloudflare 플러그인
+index.html                 웹앱 진입 HTML
+src/
+  web/                     React 웹앱 (지금은 /api/health 결과만 표시)
+  worker/
+    index.ts               Worker 진입점 (fetch + scheduled)
+    env.ts                 Env 타입
+    http.ts                JSON 응답 헬퍼
+    scheduled.ts           cron: 직전 판정일 확정 (TODO)
+    routes/
+      api.ts               /api/*  (GET /api/health)
+      auth.ts              /auth/* (카카오·구글 OAuth, 세션 — TODO)
+      share.ts             /s/:id  (지금은 index.html, OG 메타 주입 — TODO)
+  copy/                    문구 생성 모듈 (플랫폼 코드 import 금지)
+    types.ts  fallback.ts  index.ts
+  shared/
+    day.ts                 판정일 계산 (KST 02:00 경계, UTC 기준)
+    day.test.ts
+migrations/0001_init.sql   D1 초기 스키마
+scripts/d1-migrate.mjs     D1 마이그레이션 래퍼
+docs/README.md             기획서·명세 링크
+.github/workflows/ci.yml   push(main)·PR: npm ci → typecheck → test
+.dev.vars.example          로컬 비밀값 이름 목록
+.claude/agents/            개발용 에이전트 정의 (파일 하나 = 에이전트 하나)
+  worker-api.md            Worker API·인증·cron
+  web-ui.md                React 웹앱
+  copy-writer.md           문구 생성 모듈
+  db-migration.md          D1 스키마·마이그레이션
+  reviewer.md              커밋 전 리뷰 (읽기 전용)
+```
+
+## 판정일 규칙
+
+- 판정일은 한국 날짜 `YYYY-MM-DD`. KST 00:00~01:59는 전날 몫.
+- 판정일 D의 마감은 D+1 02:00 KST. 매일 02:05 KST(UTC 17:05) cron이 직전 판정일을 확정한다.
+- 시즌 마지막 판정일은 `2026-12-31`.
+- DB의 시각은 `INTEGER`(epoch ms), 판정일은 `TEXT`.

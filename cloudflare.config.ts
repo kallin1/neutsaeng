@@ -1,0 +1,58 @@
+// Cloudflare 설정 (cf CLI + @cloudflare/vite-plugin 2.x 형식)
+// @cloudflare/vite-plugin 2.x 는 wrangler.jsonc 를 읽지 않으므로 이 파일이 유일한 Worker 설정이다.
+import { bindings, defineConfig, triggers } from "cf/config";
+import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
+
+/**
+ * D1 데이터베이스 ID (자리표시자).
+ * 생성 방법:
+ *   npx cf auth login
+ *   npx cf d1 create --name neutsaeng-db
+ * 출력된 "uuid" 값으로 아래 문자열을 바꾼다.
+ * scripts/d1-migrate.mjs 도 이 값을 읽어 마이그레이션을 적용한다.
+ */
+export const D1_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
+
+export default defineConfig((ctx) => ({
+	worker: {
+		name: "neutsaeng",
+		compatibilityDate: "2026-12-10",
+		entrypoint,
+
+		// 정적 파일(웹앱)이 먼저 나가고, 아래 경로만 Worker 가 먼저 받는다.
+		// 어떤 정적 파일과도 맞지 않는 경로는 SPA 로 index.html.
+		assets: {
+			notFoundHandling: "single-page-application",
+			runWorkerFirst: ["/api/*", "/auth/*", "/s/*"],
+		},
+
+		triggers: [
+			// 매일 UTC 17:05 = 한국 시간(KST) 02:05 — 직전 판정일 확정
+			triggers.scheduled({ schedule: "5 17 * * *" }),
+		],
+
+		observability: { enabled: true },
+
+		env: {
+			ASSETS: bindings.assets(),
+			DB: bindings.d1({ name: "neutsaeng-db", id: D1_DATABASE_ID }),
+
+			// 일반 변수
+			// TODO: 운영 도메인이 정해지면 바꾼다.
+			APP_ORIGIN: bindings.text(
+				ctx.mode === "development" ? "http://localhost:5173" : "https://neutsaeng.example.com",
+			),
+			AI_DAILY_CAP: bindings.text("3000"),
+
+			// 비밀값 — 값은 코드에 넣지 않는다.
+			// 로컬: .dev.vars / 운영: npx cf workers secrets update <NAME> --worker neutsaeng
+			OPENAI_API_KEY: bindings.secret(),
+			SESSION_SIGNING_KEY: bindings.secret(),
+			KAKAO_REST_API_KEY: bindings.secret(),
+			KAKAO_CLIENT_SECRET: bindings.secret(),
+			KAKAO_ADMIN_KEY: bindings.secret(),
+			GOOGLE_CLIENT_ID: bindings.secret(),
+			GOOGLE_CLIENT_SECRET: bindings.secret(),
+		},
+	},
+}));
