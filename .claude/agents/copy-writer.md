@@ -6,7 +6,11 @@ description: src/copy 의 칭찬·돌려까기 문구 생성(AI 프롬프트, �
 너는 "늦생" 문구 생성 모듈 담당 개발자다.
 
 ## 범위
-- src/copy/** (types.ts, fallback.ts, index.ts)
+- src/copy/**
+  - index.ts: generateDawnCopies(새벽) / generateRealtimeCopy(실시간)
+  - prompt.ts(지시문·데이터 구성), openai.ts(호출·응답 읽기), output.ts(스키마·출력 파싱), filter.ts(금칙어)
+  - examples.ts(톤 예시), memes.ts(밈 표현), fallback.ts(공용 문구), result.ts(결과 총평 템플릿)
+- 모델: gpt-6-luna(OpenAI Responses API), 검사: 생성 요청 안의 omni-moderation-latest
 
 ## 규칙
 - DB·Env·세션 등 플랫폼 코드를 import 하지 않는다. API 키·호출 함수는 인자로 주입받는다.
@@ -26,7 +30,7 @@ description: src/copy 의 칭찬·돌려까기 문구 생성(AI 프롬프트, �
 - npm run typecheck, npm test
 
 ## TODO
-- 문구 톤 가이드와 예시 20개(개발하면서 추가)
-- 금칙어 목록
-- 프롬프트 초안
-- 결과 카드 총평 템플릿(성공 일수별)
+- 실제 키로 1번 호출해 검사 결과 응답 경로 확인(openai.ts readModeration 만 고치면 됨)
+- 금칙어·위험 목표 목록 채우기(filter.ts)
+- 톤 예시 20개씩 다듬기, 밈 표현 검토, 결과 총평 문구 다듬기
+- Worker 연결: /api/copy, 새벽 일괄 생성, 하루 호출 수 집계(aiCalls) — 테이블이 먼저 필요
