@@ -2,20 +2,20 @@
  * 판정일 계산.
  *
  * - 판정일(judge date)은 한국 날짜 "YYYY-MM-DD" 문자열이다.
- * - 하루의 경계는 한국 시간(KST, UTC+9) 새벽 2시. KST 00:00~01:59 는 전날 몫이다.
+ * - 하루의 경계는 한국 시간(KST, UTC+9) 새벽 4시. KST 00:00~03:59 는 전날 몫이다.
  * - 기기 시간대에 영향받지 않도록 모든 계산을 UTC 로 한다(getUTC* / Date.UTC 만 사용).
  *
- * KST 02:00 = UTC 17:00(전날) 이므로, 판정일 = (UTC 시각 + 7시간)의 UTC 날짜.
+ * KST 04:00 = UTC 19:00(전날) 이므로, 판정일 = (UTC 시각 + 5시간)의 UTC 날짜.
  */
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** KST 오프셋(+9h) - 경계(2h) */
-const JUDGE_SHIFT_MS = (9 - 2) * HOUR_MS;
+/** KST 오프셋(+9h) - 경계(4h) */
+const JUDGE_SHIFT_MS = (9 - 4) * HOUR_MS;
 
-/** 판정일 마감 시각의 UTC 시(다음 날 KST 02:00 = 당일 UTC 17:00) */
-const DEADLINE_UTC_HOUR = 17;
+/** 판정일 마감 시각의 UTC 시(다음 날 KST 04:00 = 당일 UTC 19:00) */
+const DEADLINE_UTC_HOUR = 19;
 
 /** 시즌 마지막 판정일 */
 export const SEASON_LAST_DAY = "2026-12-31";
@@ -42,7 +42,7 @@ export function judgeDateOf(at: Date): string {
 	return formatUtcDate(ms + JUDGE_SHIFT_MS);
 }
 
-/** 그 판정일의 마감 시각(다음 날 KST 02:00). 이 시각부터는 다음 판정일이다. */
+/** 그 판정일의 마감 시각(다음 날 KST 04:00). 이 시각부터는 다음 판정일이다. */
 export function deadlineOf(judgeDate: string): Date {
 	return new Date(parseJudgeDate(judgeDate) + DEADLINE_UTC_HOUR * HOUR_MS);
 }
