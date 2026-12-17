@@ -1,0 +1,163 @@
+.what {
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-muted);
+	padding: 6px 0;
+}
+
+.goalHead {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
+}
+
+.goal {
+	font-family: var(--font-display);
+	font-size: 32px;
+	line-height: 1.15;
+}
+
+.goalFoot {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	font-size: var(--fs-caption);
+	color: var(--text-on-cream);
+}
+
+.left {
+	font-family: var(--font-display);
+	font-weight: 400;
+	font-size: 20px;
+	color: var(--ink);
+}
+
+.todayState {
+	font-weight: 700;
+}
+
+.bet {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.result {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap);
+}
+
+.betHead {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
+}
+
+.betTitle {
+	font-family: var(--font-display);
+	font-weight: 400;
+	font-size: var(--fs-h2);
+}
+
+.betSub {
+	font-size: var(--fs-caption);
+	color: var(--text-muted);
+}
+
+.choices {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--gap);
+}
+
+.choice {
+	height: 104px;
+	color: var(--ink);
+	border: var(--border);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-sm);
+	cursor: pointer;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--gap-xs);
+}
+
+.choiceSuccess {
+	background: var(--pink);
+}
+
+.choiceFail {
+	background: var(--orange);
+}
+
+.selected {
+	box-shadow: var(--shadow-selected);
+}
+
+.dimmed {
+	opacity: 0.4;
+}
+
+.choiceLabel {
+	font-family: var(--font-display);
+	font-size: var(--fs-h1);
+}
+
+.choicePct {
+	font-family: var(--font-body);
+	font-size: var(--fs-body-sm);
+	font-weight: 900;
+	min-height: 20px;
+}
+
+.lockedText {
+	text-align: center;
+	font-size: var(--fs-body-sm);
+	font-weight: 700;
+	color: var(--lime);
+}
+
+.tryLink {
+	display: block;
+	text-align: center;
+	font-size: 15px;
+	font-weight: 900;
+	border: 3px solid var(--lime);
+	border-radius: var(--radius-md);
+	padding: 13px;
+}
+
+.note {
+	text-align: center;
+	font-size: var(--fs-note);
+	color: var(--text-faint);
+}
+
+.counts {
+	display: flex;
+	justify-content: space-between;
+	font-family: var(--font-display);
+	font-size: var(--fs-h3);
+}
+
+.countSuccess {
+	color: var(--pink);
+}
+
+.countFail {
+	color: var(--orange);
+}
+
+.later {
+	font-family: var(--font-body);
+	background: transparent;
+	border: 0;
+	color: var(--text-on-cream);
+	font-size: var(--fs-body-sm);
+	font-weight: 700;
+	padding: 6px;
+	cursor: pointer;
+}

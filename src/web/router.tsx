@@ -12,6 +12,7 @@ import { MemeCards } from "./screens/MemeCards.tsx";
 import { Placeholder } from "./screens/Placeholder.tsx";
 import { ResultCard } from "./screens/ResultCard.tsx";
 import { Roast } from "./screens/Roast.tsx";
+import { Share } from "./screens/Share.tsx";
 import { Start } from "./screens/Start.tsx";
 
 function Layout() {
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
 			{ path: "/account", element: <Account /> },
 			{ path: "/friends", element: <Friends /> },
 			{ path: "/bets", element: <Placeholder title="나한테 건 베팅" /> },
+			{ path: "/s/:id", element: <Share /> },
 			{ path: "/card/day", element: <DayCard /> },
 			{ path: "/card/result", element: <ResultCard /> },
 			{ path: "/card/meme", element: <MemeCards /> },
