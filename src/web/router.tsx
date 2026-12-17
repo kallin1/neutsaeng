@@ -1,11 +1,13 @@
 import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from "react-router";
 import { DevPanel } from "./components/DevPanel.tsx";
+import { Account } from "./screens/Account.tsx";
 import { EditGoal } from "./screens/EditGoal.tsx";
 import { Goal } from "./screens/Goal.tsx";
 import { Home } from "./screens/Home.tsx";
 import { Landing } from "./screens/Landing.tsx";
 import { Login } from "./screens/Login.tsx";
 import { Placeholder } from "./screens/Placeholder.tsx";
+import { Roast } from "./screens/Roast.tsx";
 import { Start } from "./screens/Start.tsx";
 
 function Layout() {
@@ -28,6 +30,8 @@ export const router = createBrowserRouter([
 			{ path: "/start", element: <Start /> },
 			{ path: "/goal/edit", element: <EditGoal /> },
 			{ path: "/home", element: <Home /> },
+			{ path: "/roast", element: <Roast /> },
+			{ path: "/account", element: <Account /> },
 			{ path: "/friends", element: <Placeholder title="친구들" /> },
 			{ path: "/bets", element: <Placeholder title="나한테 건 베팅" /> },
 			// 없는 주소는 / 로
