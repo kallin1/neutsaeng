@@ -38,9 +38,8 @@ export default defineConfig((ctx) => ({
 			DB: bindings.d1({ name: "neutsaeng-db", id: D1_DATABASE_ID }),
 
 			// 일반 변수
-			// TODO: 운영 도메인이 정해지면 바꾼다.
 			APP_ORIGIN: bindings.text(
-				ctx.mode === "development" ? "http://localhost:5173" : "https://neutsaeng.example.com",
+				ctx.mode === "development" ? "http://localhost:5173" : "https://neutsaeng.conoz.workers.dev",
 			),
 			AI_DAILY_CAP: bindings.text("3000"),
 
