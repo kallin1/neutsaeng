@@ -3,6 +3,7 @@ import { DevPanel } from "./components/DevPanel.tsx";
 import { Account } from "./screens/Account.tsx";
 import { DayCard } from "./screens/DayCard.tsx";
 import { EditGoal } from "./screens/EditGoal.tsx";
+import { Friends } from "./screens/Friends.tsx";
 import { Goal } from "./screens/Goal.tsx";
 import { Home } from "./screens/Home.tsx";
 import { Landing } from "./screens/Landing.tsx";
@@ -35,7 +36,7 @@ export const router = createBrowserRouter([
 			{ path: "/home", element: <Home /> },
 			{ path: "/roast", element: <Roast /> },
 			{ path: "/account", element: <Account /> },
-			{ path: "/friends", element: <Placeholder title="친구들" /> },
+			{ path: "/friends", element: <Friends /> },
 			{ path: "/bets", element: <Placeholder title="나한테 건 베팅" /> },
 			{ path: "/card/day", element: <DayCard /> },
 			{ path: "/card/result", element: <ResultCard /> },

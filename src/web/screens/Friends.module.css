@@ -1,0 +1,156 @@
+.head {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.title {
+	font-family: var(--font-display);
+	font-weight: 400;
+	font-size: var(--fs-h1);
+}
+
+.sub {
+	font-size: var(--fs-body-sm);
+	line-height: var(--lh-body);
+	color: var(--text-sub);
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap);
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--gap);
+}
+
+.info {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.nameRow {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: var(--gap-sm);
+}
+
+.name {
+	font-size: var(--fs-body);
+	font-weight: 900;
+}
+
+.chip {
+	flex: none;
+	border: var(--border-thin);
+	border-radius: var(--radius-pill);
+	padding: 1px 8px;
+	font-size: 11px;
+	font-weight: 900;
+}
+
+.white {
+	background: var(--white);
+}
+
+.pink {
+	background: var(--pink);
+}
+
+.orange {
+	background: var(--orange);
+}
+
+.goalRow {
+	display: flex;
+	align-items: center;
+	gap: var(--gap-sm);
+}
+
+.goal {
+	flex: 1;
+	min-width: 0;
+	font-size: var(--fs-caption);
+	color: var(--text-on-cream);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.dots {
+	flex: none;
+	display: flex;
+	gap: 3px;
+}
+
+.dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 3px;
+	border: var(--border-thin);
+}
+
+.dot.success {
+	background: var(--pink);
+}
+
+.dot.fail {
+	background: var(--orange);
+}
+
+.dot.today {
+	background: var(--lime);
+}
+
+.dot.left {
+	background: var(--white);
+}
+
+.dot.before {
+	background: var(--dashed-cream);
+}
+
+.actions {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--gap-sm);
+}
+
+.action {
+	min-height: 40px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-family: var(--font-body);
+	color: var(--ink);
+	border: var(--border-thin);
+	border-radius: 10px;
+	font-size: var(--fs-body-sm);
+	font-weight: 900;
+	cursor: pointer;
+}
+
+.cheer {
+	background: var(--white);
+}
+
+.cheered {
+	background: var(--pink);
+	cursor: default;
+}
+
+.betOpen {
+	background: var(--lime);
+}
+
+.betDone {
+	background: var(--chip-muted);
+}
