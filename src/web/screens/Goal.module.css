@@ -1,0 +1,30 @@
+.title {
+	font-family: var(--font-display);
+	font-weight: 400;
+	font-size: 40px;
+	line-height: 1.2;
+}
+
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--gap-sm);
+}
+
+.chip {
+	font-family: var(--font-body);
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	background: transparent;
+	color: var(--cream);
+	border: 2px solid var(--line-dashed);
+	border-radius: var(--radius-pill);
+	padding: 8px 12px;
+	cursor: pointer;
+}
+
+.note {
+	text-align: center;
+	font-size: var(--fs-note);
+	color: var(--text-muted);
+}
