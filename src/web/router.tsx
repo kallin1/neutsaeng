@@ -9,7 +9,7 @@ import { Home } from "./screens/Home.tsx";
 import { Landing } from "./screens/Landing.tsx";
 import { Login } from "./screens/Login.tsx";
 import { MemeCards } from "./screens/MemeCards.tsx";
-import { Placeholder } from "./screens/Placeholder.tsx";
+import { MyBets } from "./screens/MyBets.tsx";
 import { ResultCard } from "./screens/ResultCard.tsx";
 import { Roast } from "./screens/Roast.tsx";
 import { Share } from "./screens/Share.tsx";
@@ -38,7 +38,7 @@ export const router = createBrowserRouter([
 			{ path: "/roast", element: <Roast /> },
 			{ path: "/account", element: <Account /> },
 			{ path: "/friends", element: <Friends /> },
-			{ path: "/bets", element: <Placeholder title="나한테 건 베팅" /> },
+			{ path: "/bets", element: <MyBets /> },
 			{ path: "/s/:id", element: <Share /> },
 			{ path: "/card/day", element: <DayCard /> },
 			{ path: "/card/result", element: <ResultCard /> },
