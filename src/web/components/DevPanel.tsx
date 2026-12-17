@@ -14,6 +14,7 @@ const ROUTES = [
 	["/account", "내 계정"],
 	["/friends", "친구들"],
 	["/bets", "나한테 건 베팅"],
+	["/s/1", "공유 페이지(민지)"],
 	["/card/day", "Day 카드"],
 	["/card/result", "결과 카드"],
 	["/card/meme", "짤 카드"],
@@ -41,6 +42,16 @@ function DevPanelInner() {
 							</Toggle>
 							<Toggle on={state.homeScenario === "late"} onClick={() => state.setHomeScenario("late")}>
 								늦게 시작
+							</Toggle>
+						</Group>
+					)}
+					{pathname.startsWith("/s/") && (
+						<Group title="공유 페이지">
+							<Toggle on={state.shareState === "open"} onClick={() => state.setShareState("open")}>
+								베팅 열림
+							</Toggle>
+							<Toggle on={state.shareState === "closed"} onClick={() => state.setShareState("closed")}>
+								마감 후
 							</Toggle>
 						</Group>
 					)}

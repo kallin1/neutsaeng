@@ -25,3 +25,20 @@
 	background: var(--lime);
 	font-size: var(--fs-h3);
 }
+
+.xs {
+	/* 시안: 36px + 테두리 2px(content-box) = 40px */
+	width: 40px;
+	height: 40px;
+	border: var(--border-thin);
+	background: var(--cream);
+	font-size: var(--fs-body-sm);
+}
+
+.md {
+	/* 시안: 40px + 테두리(content-box) = 46px */
+	width: 46px;
+	height: 46px;
+	background: var(--lime);
+	font-size: var(--fs-body);
+}

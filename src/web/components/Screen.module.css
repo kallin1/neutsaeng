@@ -19,3 +19,8 @@
 .gapSm {
 	gap: 10px;
 }
+
+.share {
+	padding: 24px var(--screen-pad-x);
+	gap: var(--gap-lg);
+}

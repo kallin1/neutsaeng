@@ -7,7 +7,8 @@ type Props = {
 	tone?: "cream" | "orangeSoft";
 	/** md: 14px · lg: 16px */
 	radius?: "md" | "lg";
-	shadow?: boolean;
+	/** 그림자: md 5px(기본) · sm 4px(친구 카드) · false 없음 */
+	shadow?: false | "sm" | "md";
 	/** 안쪽 여백(시안마다 다르다). 기본 16px 18px */
 	padding?: string;
 	gap?: number;
@@ -20,13 +21,13 @@ export function Card({
 	children,
 	tone = "cream",
 	radius = "md",
-	shadow = true,
+	shadow = "md",
 	padding = "16px 18px",
 	gap = 4,
 	as: Tag = "div",
 	label,
 }: Props) {
-	const className = [styles.card, styles[tone], styles[radius], shadow ? styles.shadow : ""].join(" ");
+	const className = [styles.card, styles[tone], styles[radius], shadow === "md" ? styles.shadow : shadow === "sm" ? styles.shadowSm : ""].join(" ");
 	const style = { padding, gap } satisfies CSSProperties;
 	return (
 		<Tag className={className} style={style} aria-label={label}>

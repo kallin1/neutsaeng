@@ -96,4 +96,5 @@
   --meme-slot-bg: #D9D2C3;    /* 짤 이미지 자리 배경 */
   --meme-slot-text: #6E6658;  /* 짤 이미지 자리 글자 */
   --text-on-lime-muted: #5C6B1F; /* 라임 배경 위 흐린 글자(결과 카드 "기록 없음") */
+  --chip-muted: #E9E2D3;      /* 친구 카드 "성공에 걺 ›" 버튼 배경 */
 }

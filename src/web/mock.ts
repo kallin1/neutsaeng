@@ -123,3 +123,112 @@ export const seasonResult = {
 	/** 성공에 걸어서 맞힌 친구 수 */
 	correctBettors: 5,
 };
+
+/** 친구 목록(화면 기준일 12/24). 진행 칸은 startDate·results·todayDone 으로 만든다. */
+export interface Friend {
+	id: string;
+	name: string;
+	goal: string;
+	startDate: string;
+	results: Readonly<Record<string, DayResult>>;
+	todayDone: boolean;
+	/** 이름 옆 상태 칩 */
+	chip: { label: string; tone: "white" | "pink" | "orange" };
+	/** 내가 이 친구에게 건 베팅(없으면 "목표 보기") */
+	myBet: "success" | "fail" | null;
+}
+
+/** 친구 화면이 보여주는 판정일 */
+export const FRIENDS_TODAY = "2026-12-24";
+
+export const friends: Friend[] = [
+	{
+		id: "1",
+		name: "민지",
+		goal: "매일 영어 단어 30개",
+		startDate: "2026-12-23",
+		results: { "2026-12-23": "success" },
+		todayDone: false,
+		chip: { label: "오늘 아직", tone: "white" },
+		myBet: "success",
+	},
+	{
+		id: "2",
+		name: "수현",
+		goal: "책 20쪽 읽기",
+		startDate: "2026-12-22",
+		results: { "2026-12-22": "success", "2026-12-23": "fail" },
+		todayDone: true,
+		chip: { label: "오늘 완료", tone: "pink" },
+		myBet: null,
+	},
+	{
+		id: "3",
+		name: "태오",
+		goal: "물 2리터 마시기",
+		startDate: "2026-12-22",
+		results: { "2026-12-22": "fail", "2026-12-23": "fail" },
+		todayDone: false,
+		chip: { label: "오늘 아직", tone: "white" },
+		myBet: "fail",
+	},
+	{
+		id: "4",
+		name: "하은",
+		goal: "새벽 1시 전에 자기",
+		startDate: "2026-12-22",
+		results: { "2026-12-22": "success", "2026-12-23": "fail" },
+		todayDone: false,
+		chip: { label: "어제 실패", tone: "orange" },
+		myBet: null,
+	},
+];
+
+/** 친구 목표 공유 페이지(/s/:id). open = Bet 시안(12/23), closed = ShareClosed 시안(12/28). */
+export type ShareStateId = "open" | "closed";
+
+export const shareScenarios: Record<
+	ShareStateId,
+	{ now: Date; startDate: string; results: Readonly<Record<string, DayResult>>; todayDone: boolean }
+> = {
+	open: {
+		now: new Date("2026-12-23T15:00:00+09:00"),
+		startDate: "2026-12-23",
+		results: {},
+		todayDone: false,
+	},
+	closed: {
+		now: new Date("2026-12-28T15:00:00+09:00"),
+		startDate: "2026-12-23",
+		results: {
+			"2026-12-23": "success",
+			"2026-12-24": "success",
+			"2026-12-25": "fail",
+			"2026-12-26": "success",
+			"2026-12-27": "success",
+		},
+		todayDone: false,
+	},
+};
+
+/** 공유 페이지 베팅 — 확정 후 보이는 비율, 마감 후 집계, 마감 안내(규칙 미정이라 시안 문구 그대로) */
+export const shareBet = {
+	afterLockPercent: { success: 62, fail: 38 },
+	closedCounts: { success: 8, fail: 5 },
+	deadlineNote: "한 번만 걸 수 있어요 · 12/24 새벽 2시 마감",
+};
+
+/** 나한테 건 베팅 */
+export const myBets = {
+	list: [
+		{ name: "수현", bet: "success", cheered: true },
+		{ name: "태오", bet: "fail", cheered: false },
+		{ name: "민지", bet: "success", cheered: true },
+		{ name: "하은", bet: "fail", cheered: false },
+	] as const,
+	/** 목록에 안 보이는 나머지 */
+	moreCount: 4,
+	counts: { success: 5, fail: 3 },
+	/** 마감 안내(규칙 미정이라 시안 문구 그대로) */
+	closedNote: "내 첫날 판정(12/23 새벽 2시)까지만 걸 수 있었어요.",
+};
