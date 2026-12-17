@@ -1,0 +1,40 @@
+.button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	width: 100%;
+	font-family: var(--font-body);
+	font-size: var(--fs-body);
+	font-weight: 900;
+	border: var(--border);
+	border-radius: var(--radius-md);
+	padding: 14px;
+	cursor: pointer;
+}
+
+.withIcon {
+	padding: 15px;
+}
+
+.kakao {
+	background: var(--kakao);
+	color: var(--kakao-text);
+}
+
+.google {
+	background: var(--white);
+	color: var(--google-text);
+}
+
+.googleIcon {
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	border: 2px solid var(--google-text);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: var(--fs-note);
+	font-weight: 900;
+}

@@ -1,0 +1,39 @@
+.button {
+	display: block;
+	width: 100%;
+	text-align: center;
+	font-family: var(--font-display);
+	font-weight: 400;
+	background: var(--lime);
+	color: var(--ink);
+	cursor: pointer;
+}
+
+.lg {
+	font-size: var(--fs-button);
+	border: var(--border-thick);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg);
+	padding: var(--pad-button);
+}
+
+.xl {
+	font-size: 32px;
+	border: var(--border-thick);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg);
+	padding: var(--pad-button);
+}
+
+.md {
+	font-size: 24px;
+	border: var(--border);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow);
+	padding: 15px;
+}
+
+.button:active {
+	transform: translate(2px, 2px);
+	box-shadow: 2px 2px 0 var(--ink);
+}

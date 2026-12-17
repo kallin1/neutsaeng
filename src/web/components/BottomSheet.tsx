@@ -1,0 +1,53 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import styles from "./BottomSheet.module.css";
+
+type Props = {
+	open: boolean;
+	onClose: () => void;
+	/** 스크린리더용 이름(예: "로그인") */
+	label: string;
+	children: ReactNode;
+};
+
+/** 바텀 시트: 어두운 막 위에 아래쪽 크림 상자. 막을 누르거나 Esc 로 닫는다. */
+export function BottomSheet({ open, onClose, label, children }: Props) {
+	const panelRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (!open) return;
+		panelRef.current?.focus();
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === "Escape") onClose();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [open, onClose]);
+
+	if (!open) return null;
+
+	return (
+		<div className={styles.overlay} onClick={onClose}>
+			<div
+				ref={panelRef}
+				role="dialog"
+				aria-modal="true"
+				aria-label={label}
+				tabIndex={-1}
+				className={styles.panel}
+				onClick={(e) => e.stopPropagation()}
+			>
+				{children}
+			</div>
+		</div>
+	);
+}
+
+/** 시트 제목 */
+export function SheetTitle({ children }: { children: ReactNode }) {
+	return <div className={styles.title}>{children}</div>;
+}
+
+/** 시트 설명 문단 */
+export function SheetText({ children }: { children: ReactNode }) {
+	return <p className={styles.text}>{children}</p>;
+}

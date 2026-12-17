@@ -1,0 +1,30 @@
+.base {
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	font-family: var(--font-body);
+}
+
+.back {
+	align-self: flex-start;
+	font-size: var(--fs-body-sm);
+	font-weight: 700;
+	color: var(--text-sub);
+	padding: 10px 0;
+}
+
+.plain {
+	display: block;
+	text-align: center;
+	font-size: var(--fs-body-sm);
+	font-weight: 700;
+	color: var(--text-sub);
+	padding: var(--gap-sm);
+}
+
+.underline {
+	font-size: var(--fs-note);
+	color: var(--text-muted);
+	text-decoration: underline;
+	padding: 0;
+}

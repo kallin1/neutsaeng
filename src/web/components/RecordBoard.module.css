@@ -1,0 +1,99 @@
+.board {
+	display: grid;
+}
+
+.lg {
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 6px;
+}
+
+.sm {
+	grid-template-columns: repeat(10, minmax(0, 1fr));
+	gap: var(--gap-xs);
+}
+
+.cell {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: var(--fs-tiny);
+	font-weight: 900;
+	line-height: 1.2;
+}
+
+.lg .cell {
+	height: 42px;
+	flex-direction: column;
+	border-radius: var(--radius-cell);
+}
+
+.sm .cell {
+	height: 26px;
+	border-radius: 6px;
+}
+
+.stateText {
+	font-size: 11px;
+}
+
+/* ── 남색 배경 위 ── */
+.dark.success {
+	border: var(--border);
+	background: var(--pink);
+	color: var(--ink);
+}
+
+.dark.fail {
+	border: var(--border);
+	background: var(--orange);
+	color: var(--ink);
+}
+
+.dark.today {
+	border: 3px solid var(--lime);
+	background: var(--ink);
+	color: var(--lime);
+}
+
+.dark.left {
+	border: 2px dashed var(--line-dashed);
+	color: var(--text-muted);
+	font-weight: 700;
+}
+
+.dark.before {
+	border: 2px solid var(--line-dark);
+	color: var(--text-disabled);
+	font-weight: 700;
+}
+
+/* ── 크림 카드 위 ── */
+.cream.success {
+	border: var(--border-thin);
+	background: var(--pink);
+	color: var(--ink);
+}
+
+.cream.fail {
+	border: var(--border-thin);
+	background: var(--orange);
+	color: var(--ink);
+}
+
+.cream.today {
+	border: var(--border-thin);
+	background: var(--lime);
+	color: var(--ink);
+}
+
+.cream.left {
+	border: 2px dashed var(--dashed-cream);
+	color: var(--text-muted);
+	font-weight: 700;
+}
+
+.cream.before {
+	border: 2px solid var(--line-cream);
+	color: var(--text-disabled-cream);
+	font-weight: 700;
+}

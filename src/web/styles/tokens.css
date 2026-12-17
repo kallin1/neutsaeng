@@ -1,0 +1,95 @@
+/*
+ * 늦생 디자인 토큰. design/tokens.css 를 옮긴 것이다(글꼴은 index.html 에서 불러온다).
+ * 화면 코드는 색·테두리·그림자·모서리·간격에 이 변수만 쓴다. 값을 바꾸면 design/tokens.css 도 같이 고친다.
+ */
+:root {
+  /* ── 색: 기본 ───────────────────────────── */
+  --ink: #0E1024;          /* 테두리, 그림자, 밝은 배경 위 글자 */
+  --bg: #1B1F3B;           /* 앱 배경(남색) */
+  --cream: #FFF6E5;        /* 카드 배경, 어두운 배경 위 본문 글자 */
+  --white: #FFFFFF;
+
+  /* ── 색: 강조 ───────────────────────────── */
+  --lime: #C6FF3D;         /* 주 버튼, 로고, 오늘 칸, 강조 숫자 */
+  --pink: #FF5FA2;         /* 성공, 칭찬 */
+  --orange: #FF8A3D;       /* 실패, 돌려까기, 마감 임박 경고 */
+  --pink-deep: #D6246E;    /* 분홍 위 테두리·글자 */
+  --orange-deep: #B4531A;  /* 주황 위 테두리·글자 */
+
+  /* ── 색: 보조 글자 ──────────────────────── */
+  --text-sub: #C9CBE0;     /* 어두운 배경 위 보조 글자 */
+  --text-muted: #8A8DB0;   /* 어두운 배경 위 흐린 글자, 작은 링크 */
+  --text-faint: #6E7196;   /* 어두운 배경 위 가장 흐린 안내 */
+  --text-on-cream: #4A4D63;/* 크림 카드 위 보조 글자 */
+
+  /* ── 색: 기록판 칸·선 ───────────────────── */
+  --line-dark: #2C315A;    /* 시작 전 칸 테두리(어두운 배경) */
+  --line-dashed: #4A4D80;  /* 남은 칸 점선(어두운 배경) */
+  --text-disabled: #3A3F6A;/* 시작 전 칸 글자 */
+  --line-cream: #E2DACB;   /* 크림 카드 위 시작 전 칸 */
+  --dashed-cream: #B9B3A6; /* 크림 카드 위 남은 칸 점선 */
+
+  /* ── 소셜 로그인 버튼 ───────────────────── */
+  --kakao: #FEE500;
+  --kakao-text: #191919;
+  --google-text: #1F1F1F;
+
+  /* ── 글꼴 ───────────────────────────────── */
+  --font-display: "Black Han Sans", sans-serif;           /* 제목, 숫자, 주 버튼 */
+  --font-body: "Noto Sans KR", sans-serif;                /* 본문, 작은 버튼 */
+
+  /* 글자 크기 (display = Black Han Sans) */
+  --fs-hero: 60px;         /* 랜딩 큰 제목 */
+  --fs-big-number: 52px;   /* 홈 "남은 N일" */
+  --fs-h1: 34px;           /* 화면 제목, 성공/실패 버튼 */
+  --fs-h2: 30px;           /* 섹션 제목, 로고 */
+  --fs-button: 26px;       /* 주 버튼 */
+  --fs-h3: 22px;           /* 작은 제목, 배지 */
+  /* 글자 크기 (body = Noto Sans KR) */
+  --fs-lead: 17px;         /* 랜딩 설명 */
+  --fs-body: 16px;         /* 본문 */
+  --fs-body-sm: 14px;      /* 보조 문단, 작은 버튼 */
+  --fs-caption: 13px;      /* 라벨, 날짜, 링크 */
+  --fs-note: 12px;         /* 하단 안내 */
+  --fs-tiny: 10px;         /* 기록판 칸 날짜 */
+  --lh-body: 1.6;
+
+  /* ── 테두리 ─────────────────────────────── */
+  --border-thin: 2px solid var(--ink);   /* 작은 칩, 기록판 칸 */
+  --border: 3px solid var(--ink);        /* 카드, 작은 버튼 (기본) */
+  --border-thick: 4px solid var(--ink);  /* 주 버튼 */
+
+  /* ── 딱딱한 그림자 (흐림 없음) ──────────── */
+  --shadow-sm: 4px 4px 0 var(--ink);
+  --shadow: 5px 5px 0 var(--ink);        /* 카드 */
+  --shadow-lg: 6px 6px 0 var(--ink);     /* 주 버튼, 강조 카드 */
+  --shadow-selected: 0 0 0 4px var(--lime); /* 선택된 베팅 버튼 */
+
+  /* ── 모서리 ─────────────────────────────── */
+  --radius-cell: 8px;      /* 기록판 칸 (작은 칸은 6px) */
+  --radius-sm: 12px;       /* 입력창, 작은 카드 */
+  --radius-md: 14px;       /* 보조 버튼, 소셜 버튼 */
+  --radius-lg: 16px;       /* 주 버튼, 카드 */
+  --radius-sheet: 18px;    /* 바텀 시트 */
+  --radius-pill: 999px;    /* 배지, 칩 */
+
+  /* ── 간격 ───────────────────────────────── */
+  --screen-pad-y: 28px;
+  --screen-pad-x: 22px;
+  --gap-xs: 4px;
+  --gap-sm: 8px;
+  --gap: 12px;
+  --gap-md: 18px;
+  --gap-lg: 22px;
+  --pad-card: 16px;
+  --pad-button: 16px;
+
+  /* ── 레이아웃 ───────────────────────────── */
+  --app-max-width: 430px;  /* 시안 기준 폭은 390px */
+
+  /* ── 시안에 쓰였지만 design/tokens.css 에 없던 값 ── */
+  --pink-soft: #FFE3F0;       /* 홈 칭찬 카드 배경 */
+  --orange-soft: #FFE8D9;     /* 목표 고치기 경고 상자 배경 */
+  --text-disabled-cream: #C9C2B3; /* 크림 카드 위 시작 전 칸 글자 */
+  --overlay: rgba(14, 16, 36, 0.78); /* 바텀 시트 뒤 어두운 막 */
+}
