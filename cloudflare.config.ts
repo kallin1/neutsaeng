@@ -11,7 +11,7 @@ import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
  * 출력된 "uuid" 값으로 아래 문자열을 바꾼다.
  * scripts/d1-migrate.mjs 도 이 값을 읽어 마이그레이션을 적용한다.
  */
-export const D1_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
+export const D1_DATABASE_ID = "000ac59e-44d8-4a5d-8c6f-cafc1a281424";
 
 export default defineConfig((ctx) => ({
 	worker: {
@@ -38,9 +38,8 @@ export default defineConfig((ctx) => ({
 			DB: bindings.d1({ name: "neutsaeng-db", id: D1_DATABASE_ID }),
 
 			// 일반 변수
-			// TODO: 운영 도메인이 정해지면 바꾼다.
 			APP_ORIGIN: bindings.text(
-				ctx.mode === "development" ? "http://localhost:5173" : "https://neutsaeng.example.com",
+				ctx.mode === "development" ? "http://localhost:5173" : "https://neutsaeng.conoz.workers.dev",
 			),
 			AI_DAILY_CAP: bindings.text("3000"),
 
