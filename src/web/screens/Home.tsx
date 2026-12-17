@@ -15,8 +15,8 @@ import { useMockState } from "../state.tsx";
 import { useMockNow } from "../useMockNow.ts";
 import styles from "./Home.module.css";
 
-/** 마감 2시간 전(= 한국 시간 밤 12시)부터는 재촉 문구를 보여준다. */
-const LATE_NIGHT_MS = 2 * 60 * 60 * 1000;
+/** 마감 4시간 전(= 한국 시간 밤 12시)부터는 재촉 문구를 보여준다. */
+const LATE_NIGHT_MS = 4 * 60 * 60 * 1000;
 
 export function Home() {
 	const state = useMockState();
@@ -56,7 +56,7 @@ export function Home() {
 					<div className={styles.daysLeft}>남은 {daysLeft(now)}일</div>
 				</div>
 				<div className={`${styles.deadline} ${lateNight ? styles.deadlineLate : ""}`}>
-					{lateNight ? "진짜 안 할 거예요?" : "새벽 2시 마감까지"}
+					{lateNight ? "진짜 안 할 거예요?" : "새벽 4시 마감까지"}
 					<br />
 					<span className={styles.countdown}>{hms(msLeft)}</span>
 				</div>

@@ -55,14 +55,14 @@ export type HomeScenarioId = "normal" | "late";
 
 export const homeScenarios: Record<HomeScenarioId, HomeScenario> = {
 	normal: {
-		now: new Date("2026-12-24T18:38:52+09:00"), // 마감까지 07:21:08
+		now: new Date("2026-12-24T20:38:52+09:00"), // 마감까지 07:21:08 (시안 값 유지)
 		startDate: "2026-12-22",
 		results: { "2026-12-22": "success", "2026-12-23": "fail" },
 		yesterdayRoast: "어제 하루를 온전히 휴식에 바친 그 결단력, 존경합니다.",
 		showBets: true,
 	},
 	late: {
-		now: new Date("2026-12-31T00:47:52+09:00"), // 판정일 12/30, 마감까지 01:12:08
+		now: new Date("2026-12-31T02:47:52+09:00"), // 판정일 12/30, 마감까지 01:12:08 (시안 값 유지)
 		startDate: "2026-12-29",
 		results: { "2026-12-29": "success" },
 		showBets: false,
@@ -211,11 +211,11 @@ export const shareScenarios: Record<
 	},
 };
 
-/** 공유 페이지 베팅 — 확정 후 보이는 비율, 마감 후 집계, 마감 안내(규칙 미정이라 시안 문구 그대로) */
+/** 공유 페이지 베팅 — 확정 후 보이는 비율, 마감 후 집계, 마감 안내(참여 일수의 절반째 날 판정 전까지) */
 export const shareBet = {
 	afterLockPercent: { success: 62, fail: 38 },
 	closedCounts: { success: 8, fail: 5 },
-	deadlineNote: "한 번만 걸 수 있어요 · 12/24 새벽 2시 마감",
+	deadlineNote: "한 번만 걸 수 있어요 · 12/27 새벽 4시 마감",
 };
 
 /** 나한테 건 베팅 */
@@ -229,6 +229,6 @@ export const myBets = {
 	/** 목록에 안 보이는 나머지 */
 	moreCount: 4,
 	counts: { success: 5, fail: 3 },
-	/** 마감 안내(규칙 미정이라 시안 문구 그대로) */
-	closedNote: "내 첫날 판정(12/23 새벽 2시)까지만 걸 수 있었어요.",
+	/** 마감 안내(참여 일수의 절반째 날 판정 전까지) */
+	closedNote: "내 5일째 판정(12/27 새벽 4시)까지만 걸 수 있었어요.",
 };

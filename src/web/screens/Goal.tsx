@@ -52,7 +52,7 @@ export function Goal() {
 			<TextField id="nick" label="친구에게 보일 이름" value={name} onChange={setName} maxLength={10} accent="muted" />
 			<ScreenFooter gap="sm">
 				<PrimaryButton onClick={confirm}>이걸로 확정</PrimaryButton>
-				<div className={styles.note}>오늘부터 바로 시작. 내일 새벽 2시 전까지는 고칠 수 있어요.</div>
+				<div className={styles.note}>오늘부터 바로 시작. 목표는 기간 중 하루, 한 번만 고칠 수 있어요.</div>
 			</ScreenFooter>
 		</Screen>
 	);

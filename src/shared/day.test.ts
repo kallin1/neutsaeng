@@ -9,30 +9,30 @@ describe("judgeDateOf", () => {
 		expect(judgeDateOf(kst("2026-12-24T15:00:00"))).toBe("2026-12-24");
 	});
 
-	it("KST 01:59:59 는 전날 몫", () => {
-		expect(judgeDateOf(kst("2026-12-25T01:59:59"))).toBe("2026-12-24");
+	it("KST 03:59:59 는 전날 몫", () => {
+		expect(judgeDateOf(kst("2026-12-25T03:59:59"))).toBe("2026-12-24");
 	});
 
-	it("KST 01:59:59.999 도 전날 몫", () => {
-		expect(judgeDateOf(kst("2026-12-25T01:59:59.999"))).toBe("2026-12-24");
+	it("KST 03:59:59.999 도 전날 몫", () => {
+		expect(judgeDateOf(kst("2026-12-25T03:59:59.999"))).toBe("2026-12-24");
 	});
 
-	it("KST 02:00:00 부터 새 판정일", () => {
-		expect(judgeDateOf(kst("2026-12-25T02:00:00"))).toBe("2026-12-25");
+	it("KST 04:00:00 부터 새 판정일", () => {
+		expect(judgeDateOf(kst("2026-12-25T04:00:00"))).toBe("2026-12-25");
 	});
 
 	it("KST 자정(00:00)은 전날 몫", () => {
 		expect(judgeDateOf(kst("2026-12-25T00:00:00"))).toBe("2026-12-24");
 	});
 
-	it("연도 경계: 1/1 01:00 KST 는 12/31", () => {
-		expect(judgeDateOf(kst("2027-01-01T01:00:00"))).toBe("2026-12-31");
+	it("연도 경계: 1/1 03:59 KST 는 12/31", () => {
+		expect(judgeDateOf(kst("2027-01-01T03:59:00"))).toBe("2026-12-31");
 	});
 
 	it("UTC 로 표기한 같은 순간도 같은 결과", () => {
-		// 2026-12-24T17:00:00Z = 2026-12-25 02:00 KST
-		expect(judgeDateOf(new Date("2026-12-24T16:59:59Z"))).toBe("2026-12-24");
-		expect(judgeDateOf(new Date("2026-12-24T17:00:00Z"))).toBe("2026-12-25");
+		// 2026-12-24T19:00:00Z = 2026-12-25 04:00 KST
+		expect(judgeDateOf(new Date("2026-12-24T18:59:59Z"))).toBe("2026-12-24");
+		expect(judgeDateOf(new Date("2026-12-24T19:00:00Z"))).toBe("2026-12-25");
 	});
 
 	it("잘못된 시각은 throw", () => {
@@ -41,8 +41,8 @@ describe("judgeDateOf", () => {
 });
 
 describe("deadlineOf", () => {
-	it("12/24 판정일의 마감은 12/25 02:00 KST", () => {
-		expect(deadlineOf("2026-12-24").getTime()).toBe(kst("2026-12-25T02:00:00").getTime());
+	it("12/24 판정일의 마감은 12/25 04:00 KST", () => {
+		expect(deadlineOf("2026-12-24").getTime()).toBe(kst("2026-12-25T04:00:00").getTime());
 	});
 
 	it("마감 시각은 다음 판정일에 속하고, 1ms 전은 그 판정일에 속한다", () => {
@@ -51,8 +51,8 @@ describe("deadlineOf", () => {
 		expect(judgeDateOf(new Date(d.getTime() - 1))).toBe("2026-12-24");
 	});
 
-	it("시즌 마지막 날의 마감은 1/1 02:00 KST", () => {
-		expect(deadlineOf(SEASON_LAST_DAY).getTime()).toBe(kst("2027-01-01T02:00:00").getTime());
+	it("시즌 마지막 날의 마감은 1/1 04:00 KST", () => {
+		expect(deadlineOf(SEASON_LAST_DAY).getTime()).toBe(kst("2027-01-01T04:00:00").getTime());
 	});
 
 	it("형식이 틀리거나 없는 날짜는 throw", () => {
@@ -77,12 +77,12 @@ describe("daysLeft", () => {
 		expect(daysLeft(kst("2026-12-31T23:00:00"))).toBe(1);
 	});
 
-	it("1/1 01:00 → 1 (아직 12/31 몫)", () => {
-		expect(daysLeft(kst("2027-01-01T01:00:00"))).toBe(1);
+	it("1/1 03:59:59 → 1 (아직 12/31 몫)", () => {
+		expect(daysLeft(kst("2027-01-01T03:59:59"))).toBe(1);
 	});
 
-	it("1/1 02:00 → 0 (시즌 종료)", () => {
-		expect(daysLeft(kst("2027-01-01T02:00:00"))).toBe(0);
+	it("1/1 04:00 → 0 (시즌 종료)", () => {
+		expect(daysLeft(kst("2027-01-01T04:00:00"))).toBe(0);
 	});
 
 	it("시즌이 끝난 뒤에도 0", () => {
@@ -108,7 +108,7 @@ describe("weekdayOf", () => {
 		expect(weekdayOf("2026-12-30")).toBe(3);
 	});
 
-	it("KST 새벽 1시에 본 판정일의 요일은 전날 요일", () => {
+	it("KST 새벽 4시 전에 본 판정일의 요일은 전날 요일", () => {
 		// 12/31 00:47 KST 는 판정일 12/30(수)
 		expect(weekdayOf(judgeDateOf(new Date("2026-12-31T00:47:52+09:00")))).toBe(3);
 	});

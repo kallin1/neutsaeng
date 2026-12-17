@@ -8,15 +8,35 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 		return json({ ok: true, judgeDate: judgeDateOf(new Date()) });
 	}
 
-	// TODO: health 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
+	// TODO: health·공유 페이지 조회 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
 	//       D1 에는 행 단위 권한이 없어 이 검사가 유일한 경계다.
-	// TODO: GET  /api/me            내 정보·목표·오늘 상태
-	// TODO: PUT  /api/goal          목표 설정·수정
-	// TODO: POST /api/check         오늘 체크 저장만(1인 1일 1회, 중복이면 기존 값 반환). 판정일은 서버 시각으로.
-	// TODO: POST /api/copy          오늘 문구 — 체크와 별도 요청이라 문구가 실패해도 체크는 남는다.
-	//                               copies 에 있으면 그대로 반환(재생성 금지), 없으면 생성 후 저장.
-	// TODO: GET  /api/result        시즌 결과
-	// TODO: POST /api/share         공유 링크 만들기
+	// TODO: IP·계정별 요청 수 제한. 체크·베팅·응원은 더 엄격하게.
+	// TODO: 로그인한 요청마다 마지막 접속 시각 갱신(새벽 예비 문구 대상 선정용)
+	// TODO: 기능 스위치(AI 생성, 짤, 베팅)를 배포 없이 끄고 켤 수 있게 읽어서 반영
+	//
+	// 나
+	// TODO: GET    /api/me             내 정보·목표·오늘 상태·기록판·남은 날
+	// TODO: PATCH  /api/me             이름 변경(10자)
+	// 목표
+	// TODO: POST   /api/goal           목표 등록(20자). 등록한 판정일부터 바로 시작, 끝은 12/31.
+	//                                  등록 때 참여 일수·베팅 마감·목표 수정 허용일을 계산해 저장.
+	//                                  위험한 목표(굶기, 자해, 극단적 다이어트)는 막고 도움 안내.
+	// TODO: PUT    /api/goal           목표 수정 — 저장된 허용일 하루에 1번만. 참여 1일이면 없음.
+	//                                  수정하면 이전 베팅은 '목표 바뀜' 기록으로만 남는다.
+	// 체크·문구
+	// TODO: POST   /api/check          오늘 체크 저장만(1인 1일 1회, 중복이면 기존 값 반환). 판정일은 서버 시각으로.
+	// TODO: POST   /api/copy           오늘 문구 — 체크와 별도 요청이라 문구가 실패해도 체크는 남는다.
+	//                                  저장된 문구가 있으면 그대로 반환(재생성 금지).
+	//                                  없으면 실시간 생성(5초, 재시도 없음) → 실패면 예비 문구 → 없으면 공용 문구.
+	// 결과
+	// TODO: GET    /api/result         시즌 결과(1/1 04:00 전에는 '집계 중')
+	// 친구·베팅
+	// TODO: GET    /api/share/:id      공유 페이지 데이터(로그인 없이): 이름, 목표, 기록판, 남은 날, 오늘 체크 여부, 베팅 상태
+	// TODO: POST   /api/share          내 공유 링크 만들기(추측할 수 없는 무작위 id)
+	// TODO: POST   /api/bets           베팅(성공/실패, 목표당 1인 1회, 바꿀 수 없음, 마감·참여 1일·스위치 확인)
+	// TODO: GET    /api/bets/mine      나한테 건 베팅
+	// TODO: GET    /api/friends        친구들(내가 건 사람·나한테 건 사람)
+	// TODO: POST   /api/cheers         응원(친구 1명당 하루 1회, 서버에서 강제)
 	// 판정(judgments)을 쓰는 API 는 만들지 않는다 — 판정 확정은 cron 만 한다.
 	return notFound();
 }

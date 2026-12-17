@@ -21,7 +21,7 @@ export function Roast() {
 			<TopBar right={<TopBarText>{monthDayWeekday(today)}</TopBarText>} />
 			<div className={styles.head}>
 				<Badge tone="orange" size="sm">
-					어젯밤 2시, 판정 나옴
+					새벽 4시, 판정 나옴
 				</Badge>
 				<div className={styles.title}>DAY {dayIndex}는 실패예요</div>
 			</div>

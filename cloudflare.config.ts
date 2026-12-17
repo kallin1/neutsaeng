@@ -27,8 +27,8 @@ export default defineConfig((ctx) => ({
 		},
 
 		triggers: [
-			// 매일 UTC 17:05 = 한국 시간(KST) 02:05 — 직전 판정일 확정
-			triggers.scheduled({ schedule: "5 17 * * *" }),
+			// 매일 UTC 19:05 = 한국 시간(KST) 04:05 — 직전 판정일 확정
+			triggers.scheduled({ schedule: "5 19 * * *" }),
 		],
 
 		observability: { enabled: true },
