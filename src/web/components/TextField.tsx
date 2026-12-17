@@ -14,6 +14,8 @@ type Props = {
 	size?: "lg" | "md";
 	/** 입력창 아래 작은 안내 */
 	children?: ReactNode;
+	/** 라벨·입력창·안내 사이 간격(px). 기본 8 */
+	gap?: number;
 };
 
 /** 라벨 + 어두운 입력창. 시안의 목표·이름·한 줄 기록 입력. */
@@ -27,9 +29,10 @@ export function TextField({
 	accent = "lime",
 	size = "md",
 	children,
+	gap = 8,
 }: Props) {
 	return (
-		<div className={styles.field}>
+		<div className={styles.field} style={{ gap }}>
 			<label htmlFor={id} className={styles.label}>
 				{label}
 			</label>

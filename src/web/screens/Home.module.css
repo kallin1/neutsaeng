@@ -1,0 +1,166 @@
+.topRight {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.date {
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-sub);
+}
+
+.stats {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+}
+
+.dayBlock {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
+}
+
+.dayIndex {
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-muted);
+}
+
+.daysLeft {
+	font-family: var(--font-display);
+	font-size: var(--fs-big-number);
+	line-height: 1;
+}
+
+.deadline {
+	text-align: right;
+	font-size: var(--fs-caption);
+	line-height: 1.5;
+	color: var(--text-sub);
+}
+
+.countdown {
+	font-family: var(--font-display);
+	font-size: var(--fs-button);
+	color: var(--cream);
+	font-variant-numeric: tabular-nums;
+}
+
+.deadlineLate,
+.deadlineLate .countdown {
+	color: var(--orange);
+}
+
+.goal {
+	font-family: var(--font-display);
+	font-size: 28px;
+}
+
+.check {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.labelHint {
+	font-weight: 500;
+	color: var(--text-sub);
+}
+
+.praise {
+	background: var(--pink-soft);
+	color: var(--ink);
+	border: var(--border-thick);
+	border-radius: var(--radius-lg);
+	box-shadow: 6px 6px 0 var(--pink);
+	padding: var(--pad-card);
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-sm);
+}
+
+.praiseLabel {
+	font-size: var(--fs-caption);
+	font-weight: 900;
+	color: var(--pink-deep);
+}
+
+.praiseText {
+	font-size: 18px;
+	line-height: 1.5;
+	font-weight: 700;
+}
+
+.praiseNote {
+	font-size: var(--fs-note);
+	font-weight: 700;
+	color: var(--text-on-cream);
+}
+
+.record {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-sm);
+}
+
+.recordTitle {
+	font-size: var(--fs-body-sm);
+	font-weight: 700;
+}
+
+.recordSince {
+	font-weight: 500;
+	color: var(--text-muted);
+}
+
+.roastLink {
+	background: var(--ink);
+	border: 2px solid var(--line-dashed);
+	border-radius: var(--radius-md);
+	padding: 12px 14px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
+}
+
+.roastLabel {
+	font-size: var(--fs-note);
+	font-weight: 900;
+	color: var(--orange);
+}
+
+.roastText {
+	font-size: var(--fs-body-sm);
+	line-height: 1.5;
+	font-weight: 500;
+}
+
+.friendsLink {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	border: 3px solid var(--lime);
+	border-radius: var(--radius-md);
+	padding: 12px 14px;
+}
+
+.friendsLabel {
+	font-size: 15px;
+	font-weight: 900;
+}
+
+.friendsCount {
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--lime);
+}
+
+.betsLink {
+	text-align: center;
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-muted);
+	padding: 2px;
+}
