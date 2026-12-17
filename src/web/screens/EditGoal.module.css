@@ -1,0 +1,26 @@
+.head {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.title {
+	font-family: var(--font-display);
+	font-weight: 400;
+	font-size: 36px;
+}
+
+.sub {
+	font-size: var(--fs-body-sm);
+	color: var(--text-sub);
+}
+
+.warnTitle {
+	font-size: var(--fs-body-sm);
+	font-weight: 900;
+}
+
+.warnText {
+	font-size: var(--fs-caption);
+	line-height: var(--lh-body);
+}
