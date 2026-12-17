@@ -19,6 +19,8 @@
 
 작업을 끝내기 전에 `npm run typecheck && npm test`가 통과해야 한다.
 
+PR 제목은 `종류: 한 일`(예: `feat: 가입 흐름 화면`, `fix: …`, `chore: …`), 본문은 `.github/pull_request_template.md` 대로 한 일만 짧게 쓴다. 이슈 연결은 하지 않는다.
+
 ## 구조와 경계
 
 | 폴더 | 역할 | 하면 안 되는 것 |
