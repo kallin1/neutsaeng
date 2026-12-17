@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>늦생 친구들</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{opacity:0.9}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #1B1F3B; font-family: 'Noto Sans KR', sans-serif; color: #FFF6E5; padding: 28px 22px; display: flex; flex-direction: column; gap: 18px; overflow: hidden; position: relative">
+<a href="Home.dc.html" style="align-self: flex-start; font-size: 14px; font-weight: 700; color: #C9CBE0; padding: 10px 0">← 홈</a>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-family: 'Black Han Sans', sans-serif; font-weight: 400; font-size: 34px">친구들</h1>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #C9CBE0">응원은 하루 한 번. 베팅은 친구의 첫날 판정 전까지 한 번.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{ friends }}" as="f" hint-placeholder-count="4">
+<div style="background: #FFF6E5; color: #0E1024; border: 3px solid #0E1024; box-shadow: 4px 4px 0 #0E1024; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="flex: none; width: 40px; height: 40px; border-radius: 50%; background: #C6FF3D; border: 3px solid #0E1024; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 900">{{ f.initial }}</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-size: 16px; font-weight: 900">{{ f.name }}</span><span style="flex: none; background: {{ f.chipBg }}; border: 2px solid #0E1024; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 900">{{ f.chip }}</span></div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; font-size: 13px; color: #4A4D63; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ f.goal }}</span><span style="flex: none; display: flex; gap: 3px" role="img" aria-label="{{ f.dotsLabel }}"><sc-for list="{{ f.dots }}" as="d" hint-placeholder-count="10"><span style="width: 8px; height: 8px; box-sizing: border-box; border-radius: 3px; border: 2px solid #0E1024; background: {{ d.bg }}"></span></sc-for></span></div>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button type="button" onClick="{{ f.cheer }}" style="font-family: 'Noto Sans KR', sans-serif; min-height: 40px; background: {{ f.cheerBg }}; color: #0E1024; border: 2px solid #0E1024; border-radius: 10px; font-size: 14px; font-weight: 900; cursor: pointer">{{ f.cheerLabel }}</button>
+<a href="Bet.dc.html" style="min-height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: {{ f.betBg }}; color: #0E1024; border: 2px solid #0E1024; border-radius: 10px; font-size: 14px; font-weight: 900">{{ f.betLabel }}</a>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const cheered = st.cheered || {};
+const P = '#FF5FA2', O = '#FF8A3D', T = '#C6FF3D', E = '#FFFFFF';
+const names = { '#FF5FA2': '성공', '#FF8A3D': '실패', '#C6FF3D': '오늘', '#FFFFFF': '남음', '#B9B3A6': '시작 전' };
+const X = '#B9B3A6';
+const data = [
+{ id: 'm', initial: '민', name: '민지', goal: '매일 영어 단어 30개', chip: '오늘 아직', chipBg: '#FFFFFF', bet: '성공에 걺', dots: [X, P, T, E, E, E, E, E, E, E] },
+{ id: 's', initial: '수', name: '수현', goal: '책 20쪽 읽기', chip: '오늘 완료', chipBg: '#FF5FA2', bet: null, dots: [P, O, P, E, E, E, E, E, E, E] },
+{ id: 't', initial: '태', name: '태오', goal: '물 2리터 마시기', chip: '오늘 아직', chipBg: '#FFFFFF', bet: '실패에 걺', dots: [O, O, T, E, E, E, E, E, E, E] },
+{ id: 'h', initial: '하', name: '하은', goal: '새벽 1시 전에 자기', chip: '어제 실패', chipBg: '#FF8A3D', bet: null, dots: [P, O, T, E, E, E, E, E, E, E] }
+];
+return {
+friends: data.map((f) => {
+const on = !!cheered[f.id];
+return {
+dots: f.dots.map((c) => ({ bg: c })),
+dotsLabel: '진행: ' + f.dots.map((c) => names[c]).join(', '),
+initial: f.initial, name: f.name, goal: f.goal, chip: f.chip, chipBg: f.chipBg,
+cheerLabel: on ? '응원 보냄' : '응원하기',
+cheerBg: on ? '#FF5FA2' : '#FFFFFF',
+cheer: () => this.setState({ cheered: Object.assign({}, cheered, { [f.id]: true }) }),
+betLabel: f.bet ? f.bet + ' ›' : '목표 보기 ›',
+betBg: f.bet ? '#E9E2D3' : '#C6FF3D'
+};
+})
+};
+}
+}
+</script>
+</body>
+</html>

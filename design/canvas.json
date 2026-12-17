@@ -1,0 +1,203 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Account.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "내 계정",
+      "w": 390,
+      "x": 1410,
+      "y": 2984
+    },
+    "Bet.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "친구 목표 · 공유 페이지 (베팅 열림)",
+      "w": 390,
+      "x": 470,
+      "y": 4208
+    },
+    "Card.dc.html": {
+      "h": 640,
+      "title": "Day 카드",
+      "w": 360,
+      "x": 1880,
+      "y": 2984
+    },
+    "EditGoal.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "목표 수정 (첫날 판정 전까지)",
+      "w": 390,
+      "x": 1880,
+      "y": 1760
+    },
+    "Friends.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "친구들",
+      "w": 390,
+      "x": 0,
+      "y": 4208
+    },
+    "Goal.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "목표 등록",
+      "w": 390,
+      "x": 940,
+      "y": 1760
+    },
+    "Home.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "홈 · 오늘",
+      "w": 390,
+      "x": 0,
+      "y": 2984
+    },
+    "HomeLate.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "홈 · 늦게 시작 (밤 12시 이후 문구)",
+      "w": 390,
+      "x": 470,
+      "y": 2984
+    },
+    "Landing.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "랜딩",
+      "w": 390,
+      "x": 0,
+      "y": 1760
+    },
+    "Login.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "로그인",
+      "w": 390,
+      "x": 470,
+      "y": 1760
+    },
+    "Main.dc.html": {
+      "h": 1400,
+      "title": "브랜드 보드",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "Meme.dc.html": {
+      "h": 850,
+      "title": "짤 붙은 결과 카드",
+      "w": 840,
+      "x": 2760,
+      "y": 2984
+    },
+    "MyBets.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "나한테 건 베팅",
+      "w": 390,
+      "x": 1410,
+      "y": 4208
+    },
+    "Release.dc.html": {
+      "h": 640,
+      "title": "결과 카드",
+      "w": 360,
+      "x": 2320,
+      "y": 2984
+    },
+    "Roast.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "돌려까기 도착",
+      "w": 390,
+      "x": 940,
+      "y": 2984
+    },
+    "ShareClosed.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "친구 목표 · 공유 페이지 (베팅 마감 후)",
+      "w": 390,
+      "x": 940,
+      "y": 4208
+    },
+    "Start.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "시작 (목표 확정 직후 카운트다운)",
+      "w": 390,
+      "x": 1410,
+      "y": 1760
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-13T15:43:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "row-signup",
+    "row-daily",
+    "row-friends"
+  ],
+  "notes": {
+    "row-daily": {
+      "kind": "title1",
+      "maxW": 3600,
+      "text": "2. 매일: 홈 · 돌려까기 도착 · 내 계정 · 공유 카드",
+      "w": 240,
+      "x": 0,
+      "y": 2734
+    },
+    "row-friends": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "3. 친구: 친구들 · 친구 목표(공유 페이지) · 나한테 건 베팅",
+      "w": 240,
+      "x": 0,
+      "y": 3958
+    },
+    "row-signup": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "1. 가입: 랜딩 → 로그인 → 목표 등록 → 시작 카운트다운 → 홈 (목표 수정은 첫날 판정 전까지)",
+      "w": 240,
+      "x": 0,
+      "y": 1510
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Landing.dc.html",
+    "Login.dc.html",
+    "Goal.dc.html",
+    "Start.dc.html",
+    "EditGoal.dc.html",
+    "Home.dc.html",
+    "HomeLate.dc.html",
+    "Roast.dc.html",
+    "Account.dc.html",
+    "Card.dc.html",
+    "Release.dc.html",
+    "Meme.dc.html",
+    "Friends.dc.html",
+    "Bet.dc.html",
+    "ShareClosed.dc.html",
+    "MyBets.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Page 1"
+    }
+  ],
+  "title": "늦생 브랜딩 시안"
+}
