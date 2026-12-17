@@ -27,7 +27,7 @@ export function EditGoal() {
 			</TextButton>
 			<div className={styles.head}>
 				<h1 className={styles.title}>목표 고치기</h1>
-				<div className={styles.sub}>첫날 판정(내일 새벽 2시) 전까지만 고칠 수 있어요.</div>
+				<div className={styles.sub}>베팅 마감 전날 하루, 한 번만 고칠 수 있어요.</div>
 			</div>
 			<TextField id="goal" label="목표" value={draft} onChange={setDraft} maxLength={20} size="lg">
 				<FieldHint>지금 목표: {state.goal}</FieldHint>

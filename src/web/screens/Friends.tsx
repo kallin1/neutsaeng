@@ -20,7 +20,7 @@ export function Friends() {
 			</TextButton>
 			<div className={styles.head}>
 				<h1 className={styles.title}>친구들</h1>
-				<p className={styles.sub}>응원은 하루 한 번. 베팅은 친구의 첫날 판정 전까지 한 번.</p>
+				<p className={styles.sub}>응원은 하루 한 번. 베팅은 친구 기간의 절반이 지나기 전까지 한 번.</p>
 			</div>
 			<div className={styles.list}>
 				{friends.map((f) => (

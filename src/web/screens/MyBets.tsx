@@ -33,7 +33,7 @@ export function MyBets() {
 				</div>
 				<RatioBar success={success} fail={fail} size="lg" />
 				<p className={styles.note}>
-					실패에 건 {fail}명이 틀렸다는 걸 보여주세요. 결과는 1/1 새벽 2시에 공개돼요.
+					실패에 건 {fail}명이 틀렸다는 걸 보여주세요. 결과는 1/1 새벽 4시에 공개돼요.
 				</p>
 			</div>
 			<ul className={styles.list}>
