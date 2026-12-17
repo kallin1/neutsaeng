@@ -1,0 +1,29 @@
+.frame {
+	flex: none;
+	width: 360px;
+	height: 640px;
+	background: var(--bg);
+	padding: 24px 20px;
+	color: var(--cream);
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.logo {
+	font-family: var(--font-display);
+	font-size: var(--fs-button);
+	color: var(--lime);
+}
+
+.label {
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-sub);
+}

@@ -1,0 +1,32 @@
+.badge {
+	align-self: flex-start;
+	color: var(--ink);
+	border-radius: var(--radius-pill);
+	font-weight: 900;
+}
+
+.pink {
+	background: var(--pink);
+}
+
+.orange {
+	background: var(--orange);
+}
+
+.sm {
+	border: var(--border-thin);
+	padding: 3px 12px;
+	font-size: var(--fs-caption);
+}
+
+.md {
+	border: var(--border);
+	padding: 3px 12px;
+	font-size: var(--fs-caption);
+}
+
+.lg {
+	border: var(--border);
+	padding: 4px 14px;
+	font-size: var(--fs-body-sm);
+}

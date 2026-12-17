@@ -37,3 +37,15 @@
 	line-height: var(--lh-body);
 	color: var(--text-on-cream);
 }
+
+.thick {
+	border: var(--border-thick);
+}
+
+.titleLg {
+	font-size: var(--fs-button);
+}
+
+.textInk {
+	color: var(--ink);
+}

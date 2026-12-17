@@ -1,0 +1,129 @@
+.card {
+	position: relative;
+	background: var(--cream);
+	color: var(--ink);
+	border: var(--border-thick);
+	border-radius: var(--radius-sheet);
+	padding: var(--pad-card);
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap);
+}
+
+.praise {
+	box-shadow: 6px 6px 0 var(--pink);
+}
+
+.roast {
+	box-shadow: 6px 6px 0 var(--orange);
+}
+
+.big {
+	padding: 26px 22px;
+	gap: var(--gap-md);
+}
+
+.fill {
+	flex: 1;
+}
+
+.text {
+	font-size: 18px;
+	line-height: 1.5;
+	font-weight: 700;
+}
+
+.textBig {
+	font-family: var(--font-display);
+	font-size: var(--fs-h2);
+	line-height: 1.35;
+}
+
+.footer {
+	margin-top: auto;
+	border-top: 2px dashed var(--divider-cream);
+	padding-top: 10px;
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-on-cream);
+}
+
+.footerBig {
+	margin-top: auto;
+	border-top: 2px dashed var(--divider-cream);
+	padding-top: 14px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
+}
+
+.stamp {
+	position: absolute;
+	right: 16px;
+	top: 16px;
+	transform: rotate(10deg);
+	border-radius: var(--radius-cell);
+	padding: 2px 8px;
+	font-family: var(--font-display);
+	font-size: var(--fs-body);
+}
+
+.big .stamp {
+	top: 18px;
+}
+
+.stampPraise {
+	border: 3px solid var(--pink-deep);
+	color: var(--pink-deep);
+}
+
+.stampRoast {
+	border: 3px solid var(--orange-deep);
+	color: var(--orange-deep);
+}
+
+.meme {
+	position: relative;
+	width: 100%;
+	height: 250px;
+	border: var(--border);
+	border-radius: var(--radius-sm);
+	overflow: hidden;
+	flex: none;
+}
+
+.memePicture {
+	position: absolute;
+	inset: 0;
+	background: var(--meme-slot-bg);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--meme-slot-text);
+	font-size: var(--fs-caption);
+	font-weight: 700;
+}
+
+.memeText {
+	position: absolute;
+	left: 10px;
+	right: 10px;
+	text-align: center;
+	font-family: var(--font-display);
+	font-size: var(--fs-button);
+	line-height: 1.15;
+	color: var(--white);
+	text-shadow:
+		2px 2px 0 var(--ink),
+		-2px 2px 0 var(--ink),
+		2px -2px 0 var(--ink),
+		-2px -2px 0 var(--ink);
+}
+
+.memeTop {
+	top: 10px;
+}
+
+.memeBottom {
+	bottom: 10px;
+}
