@@ -74,6 +74,7 @@ npm run deploy
 ## 폴더 구조
 
 ```
+AGENTS.md                  작업 규칙 (CLAUDE.md 는 이 파일을 불러온다)
 cloudflare.config.ts       Worker 설정 (이름, D1, cron, 변수·비밀값, assets 라우팅, observability)
 vite.config.ts             React + Cloudflare 플러그인
 index.html                 웹앱 진입 HTML
@@ -89,7 +90,7 @@ src/
       auth.ts              /auth/* (카카오·구글 OAuth, 세션 — TODO)
       share.ts             /s/:id  (지금은 index.html, OG 메타 주입 — TODO)
   copy/                    문구 생성 모듈 (플랫폼 코드 import 금지)
-    types.ts  fallback.ts  index.ts
+    types.ts  fallback.ts  index.ts  index.test.ts
   shared/
     day.ts                 판정일 계산 (KST 02:00 경계, UTC 기준)
     day.test.ts
