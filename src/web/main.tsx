@@ -1,10 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App.tsx";
-import "./style.css";
+import { RouterProvider } from "react-router/dom";
+import { router } from "./router.tsx";
+import { MockStateProvider } from "./state.tsx";
+import "./styles/tokens.css";
+import "./styles/global.css";
 
 createRoot(document.getElementById("root")!).render(
 	<StrictMode>
-		<App />
+		<MockStateProvider>
+			<RouterProvider router={router} />
+		</MockStateProvider>
 	</StrictMode>,
 );

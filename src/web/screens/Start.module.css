@@ -1,0 +1,59 @@
+.center {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	gap: 16px;
+}
+
+.question {
+	font-size: 20px;
+	font-weight: 700;
+}
+
+.lines {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	min-height: 240px;
+}
+
+.line,
+.lineLast {
+	font-family: var(--font-display);
+	line-height: 1.15;
+	animation: appear 0.3s ease-out;
+}
+
+.line {
+	font-size: 44px;
+	color: var(--text-muted);
+}
+
+.lineLast {
+	font-size: 64px;
+	color: var(--lime);
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.line,
+	.lineLast {
+		animation: none;
+	}
+}
+
+.note {
+	text-align: center;
+	font-size: var(--fs-note);
+	color: var(--text-muted);
+}

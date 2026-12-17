@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, daysLeft, deadlineOf, judgeDateOf, SEASON_LAST_DAY } from "./day.ts";
+import { addDays, daysBetween, daysLeft, deadlineOf, judgeDateOf, SEASON_LAST_DAY, weekdayOf } from "./day.ts";
 
 /** 한국 시간(KST) 표기로 Date 를 만든다. */
 const kst = (iso: string) => new Date(`${iso}+09:00`);
@@ -87,5 +87,29 @@ describe("daysLeft", () => {
 
 	it("시즌이 끝난 뒤에도 0", () => {
 		expect(daysLeft(kst("2027-03-01T12:00:00"))).toBe(0);
+	});
+});
+
+describe("daysBetween", () => {
+	it("같은 날은 0, 다음 날은 1, 앞이면 음수", () => {
+		expect(daysBetween("2026-12-22", "2026-12-22")).toBe(0);
+		expect(daysBetween("2026-12-22", "2026-12-24")).toBe(2);
+		expect(daysBetween("2026-12-24", "2026-12-22")).toBe(-2);
+	});
+
+	it("연도 경계를 넘는다", () => {
+		expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
+	});
+});
+
+describe("weekdayOf", () => {
+	it("2026-12-24 는 목요일, 2026-12-30 은 수요일", () => {
+		expect(weekdayOf("2026-12-24")).toBe(4);
+		expect(weekdayOf("2026-12-30")).toBe(3);
+	});
+
+	it("KST 새벽 1시에 본 판정일의 요일은 전날 요일", () => {
+		// 12/31 00:47 KST 는 판정일 12/30(수)
+		expect(weekdayOf(judgeDateOf(new Date("2026-12-31T00:47:52+09:00")))).toBe(3);
 	});
 });

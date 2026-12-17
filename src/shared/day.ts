@@ -52,6 +52,16 @@ export function addDays(judgeDate: string, n: number): string {
 	return formatUtcDate(parseJudgeDate(judgeDate) + n * DAY_MS);
 }
 
+/** from 에서 to 까지 며칠 차이인지(to 가 앞이면 음수). 둘 다 판정일. */
+export function daysBetween(from: string, to: string): number {
+	return Math.round((parseJudgeDate(to) - parseJudgeDate(from)) / DAY_MS);
+}
+
+/** 판정일의 요일. 0=일 … 6=토 (한국 날짜 기준) */
+export function weekdayOf(judgeDate: string): number {
+	return new Date(parseJudgeDate(judgeDate)).getUTCDay();
+}
+
 /** 오늘(그 시각의 판정일) 포함 시즌 남은 날 수. 시즌이 끝났으면 0. */
 export function daysLeft(at: Date): number {
 	const today = parseJudgeDate(judgeDateOf(at));

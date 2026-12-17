@@ -1,0 +1,36 @@
+.card {
+	display: flex;
+	flex-direction: column;
+	color: var(--ink);
+	border: var(--border);
+}
+
+.cream {
+	background: var(--cream);
+}
+
+.orangeSoft {
+	background: var(--orange-soft);
+}
+
+.md {
+	border-radius: var(--radius-md);
+}
+
+.lg {
+	border-radius: var(--radius-lg);
+}
+
+.shadow {
+	box-shadow: var(--shadow);
+}
+
+.label {
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-on-cream);
+}
+
+.shadowSm {
+	box-shadow: var(--shadow-sm);
+}

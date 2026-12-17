@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>늦생 시작</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{opacity:0.9}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #1B1F3B; font-family: 'Noto Sans KR', sans-serif; color: #FFF6E5; padding: 28px 22px; display: flex; flex-direction: column; gap: 18px; overflow: hidden; position: relative">
+<div style="font-family: 'Black Han Sans', sans-serif; font-size: 30px; color: #C6FF3D">늦생</div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px">
+<div style="font-size: 20px; font-weight: 700">2026년, 얼마나 남았지?</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 240px" aria-live="polite">
+<sc-for list="{{ shown }}" as="l" hint-placeholder-count="3"><div style="font-family: 'Black Han Sans', sans-serif; font-size: {{ l.size }}; line-height: 1.15; color: {{ l.ink }}">{{ l.t }}</div></sc-for>
+</div>
+<button type="button" onClick="{{ replay }}" style="font-family: 'Noto Sans KR', sans-serif; background: transparent; border: 0; color: #8A8DB0; font-size: 12px; text-decoration: underline; cursor: pointer">다시 보기</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<a href="Home.dc.html" style="display: block; text-align: center; font-family: 'Black Han Sans', sans-serif; font-size: 26px; background: #C6FF3D; color: #0E1024; border: 4px solid #0E1024; border-radius: 16px; box-shadow: 6px 6px 0 #0E1024; padding: 16px">오늘부터 한다</a>
+<div style="text-align: center; font-size: 12px; color: #8A8DB0">하루 목표: 하루 30분 운동</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const step = st.step == null ? 3 : st.step;
+const lines = ['10.', '10주?', '10… 9… 8…'];
+return {
+shown: lines.slice(0, step).map((t, i) => ({ t: t, size: i === 2 ? '64px' : '44px', ink: i === 2 ? '#C6FF3D' : '#8A8DB0' })),
+replay: () => {
+this.setState({ step: 0 });
+[1, 2, 3].forEach((n) => setTimeout(() => this.setState({ step: n }), n * 700));
+}
+};
+}
+}
+</script>
+</body>
+</html>

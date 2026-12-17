@@ -1,0 +1,51 @@
+/* 앱 폭(최대 430px) 안에서만 덮는다 */
+.overlay {
+	position: fixed;
+	top: 0;
+	bottom: 0;
+	left: 50%;
+	transform: translateX(-50%);
+	width: 100%;
+	max-width: var(--app-max-width);
+	background: var(--overlay);
+	display: flex;
+	align-items: flex-end;
+	padding: 16px;
+	z-index: 10;
+}
+
+.panel {
+	width: 100%;
+	background: var(--cream);
+	color: var(--ink);
+	border: var(--border);
+	border-radius: var(--radius-sheet);
+	padding: var(--gap-lg);
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap);
+	outline: none;
+}
+
+.title {
+	font-family: var(--font-display);
+	font-size: 24px;
+}
+
+.text {
+	font-size: var(--fs-body-sm);
+	line-height: var(--lh-body);
+	color: var(--text-on-cream);
+}
+
+.thick {
+	border: var(--border-thick);
+}
+
+.titleLg {
+	font-size: var(--fs-button);
+}
+
+.textInk {
+	color: var(--ink);
+}
