@@ -11,7 +11,7 @@ import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
  * 출력된 "uuid" 값으로 아래 문자열을 바꾼다.
  * scripts/d1-migrate.mjs 도 이 값을 읽어 마이그레이션을 적용한다.
  */
-export const D1_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
+export const D1_DATABASE_ID = "000ac59e-44d8-4a5d-8c6f-cafc1a281424";
 
 export default defineConfig((ctx) => ({
 	worker: {
