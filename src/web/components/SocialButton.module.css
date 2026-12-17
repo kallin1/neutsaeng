@@ -28,8 +28,9 @@
 }
 
 .googleIcon {
-	width: 20px;
-	height: 20px;
+	/* 시안: 20px + 테두리(content-box) = 24px */
+	width: 24px;
+	height: 24px;
 	border-radius: 50%;
 	border: 2px solid var(--google-text);
 	display: inline-flex;
