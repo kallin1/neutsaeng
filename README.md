@@ -1,7 +1,7 @@
 # 늦생
 
 출시일부터 12/31까지 목표 하나를 매일 체크하는 모바일 웹앱.
-하루의 경계는 한국 시간 새벽 2시. 체크하면 AI가 칭찬하고, 안 하면 다음 접속 때 AI가 돌려까기를 한다.
+하루의 경계는 한국 시간 새벽 4시. 체크하면 AI가 칭찬하고, 안 하면 다음 접속 때 AI가 돌려까기를 한다. 친구는 공유 링크로 성공/실패에 한 번 건다(돈·포인트 없음).
 앱 설치·푸시 알림·결제는 없다.
 
 - 스택: TypeScript(strict), React + Vite, Cloudflare Workers, D1(SQLite), Vitest
@@ -32,14 +32,14 @@ npm run db:migrate:local
 
 # 5. 개발 서버 (웹앱 + Worker 함께)
 npm run dev
-#    http://localhost:5173  → "API 연결됨 · 오늘 판정일 YYYY-MM-DD"
+#    http://localhost:5173  → 랜딩 화면 (API 확인: /api/health)
 ```
 
 로컬 cron 실행:
 
 ```sh
 curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?worker=neutsaeng" \
-  -H "Content-Type: application/json" -d '{"cron":"5 17 * * *"}'
+  -H "Content-Type: application/json" -d '{"cron":"5 19 * * *"}'
 ```
 
 ## 배포
@@ -79,7 +79,7 @@ cloudflare.config.ts       Worker 설정 (이름, D1, cron, 변수·비밀값, a
 vite.config.ts             React + Cloudflare 플러그인
 index.html                 웹앱 진입 HTML
 src/
-  web/                     React 웹앱 (지금은 /api/health 결과만 표시)
+  web/                     React 웹앱 (화면은 예시 데이터로 동작, API 연결 전)
   worker/
     index.ts               Worker 진입점 (fetch + scheduled)
     env.ts                 Env 타입
@@ -92,7 +92,7 @@ src/
   copy/                    문구 생성 모듈 (플랫폼 코드 import 금지)
     types.ts  fallback.ts  index.ts  index.test.ts
   shared/
-    day.ts                 판정일 계산 (KST 02:00 경계, UTC 기준)
+    day.ts                 판정일 계산 (KST 04:00 경계, UTC 기준)
     day.test.ts
 migrations/0001_init.sql   D1 초기 스키마
 scripts/d1-migrate.mjs     D1 마이그레이션 래퍼
@@ -109,7 +109,7 @@ docs/README.md             기획서·명세 링크
 
 ## 판정일 규칙
 
-- 판정일은 한국 날짜 `YYYY-MM-DD`. KST 00:00~01:59는 전날 몫.
-- 판정일 D의 마감은 D+1 02:00 KST. 매일 02:05 KST(UTC 17:05) cron이 직전 판정일을 확정한다.
+- 판정일은 한국 날짜 `YYYY-MM-DD`. KST 00:00~03:59는 전날 몫.
+- 판정일 D의 마감은 D+1 04:00 KST. 매일 04:05 KST(UTC 19:05) cron이 직전 판정일을 확정한다.
 - 시즌 마지막 판정일은 `2026-12-31`.
 - DB의 시각은 `INTEGER`(epoch ms), 판정일은 `TEXT`.
