@@ -1,26 +1,76 @@
 import { pickFallback } from "./fallback.ts";
-import type { CopyDeps, CopyInput, CopyOutput } from "./types.ts";
+import { isInputAllowed } from "./filter.ts";
+import { callOpenAI, PREGEN_TIMEOUT_MS, REALTIME_TIMEOUT_MS } from "./openai.ts";
+import { parseCopyItem, PREGEN_SCHEMA, REALTIME_SCHEMA } from "./output.ts";
+import { buildPregenPrompt, buildRealtimePrompt } from "./prompt.ts";
+import type {
+	CopyDeps,
+	CopyKind,
+	CopyResult,
+	CopyText,
+	FallbackReason,
+	PregenCopyInput,
+	PregenCopyResult,
+	RealtimeCopyInput,
+	RealtimeCopyResult,
+} from "./types.ts";
 
-export type { CopyDeps, CopyInput, CopyKind, CopyOutput } from "./types.ts";
+export type * from "./types.ts";
+export { isDangerousGoal } from "./filter.ts";
+export { resultComment } from "./result.ts";
 
 /**
- * 칭찬/돌려까기 문구를 만든다. 지금은 대체 문구만 반환한다.
- *
- * 1인 하루 AI 호출: 사전 생성 1회(그날의 성공·실패 문구 2개) + 재생성 또는 조회 시점 생성 1회.
- *
- * TODO:
- *  1. deps.aiAllowed 가 false(AI_DAILY_CAP 초과)면 AI 를 부르지 않고 대체 문구
- *  2. 입력 검사 — 욕설·혐오 표현이 있으면 AI 를 부르지 않는다.
- *     목표·한 줄 기록·친구 표시 이름은 지시문과 분리해 데이터로만 넣는다(고정 지시문은 앞, 값은 뒤: 캐시 할인)
- *  3. 문구 재료: 목표, 그날 한 줄 기록, 지금까지의 달성 현황, 베팅 현황과 건 친구, 완료 시각
- *  4. AI 호출(검사 모델 지정: 입력·출력 검사 결과가 응답에 함께 옴) → 출력 검사(금지 주제: 외모, 성격, 가정사, 건강, 성별, 지역, 종교, 정치 / 60자 이하). 검사 결과가 없으면 탈락
- *  5. 재생성·조회 시점 생성: 재시도 없음. 5초 초과·오류·검사 탈락·몰림이면 사전 생성 문구, 없으면 공용 문구 + reason
- *     사전 생성: 호출 1회로 그날의 성공·실패 문구 2개. 실패한 사용자는 호출 측이 다음 실행에서 다시 처리
+ * 사전 생성(cron, 사람 1명, 그날 하루분). AI 1번 호출로 칭찬과 돌려까기를 함께 받는다.
+ * 재시도하지 않는다. 실패하면 { ok: false } — 호출하는 쪽이 다음 실행에서 다시 고른다(재시도 상한).
  */
-export async function generateCopy(input: CopyInput, _deps?: CopyDeps): Promise<CopyOutput> {
-	return {
-		text: pickFallback(input.kind, input.dayIndex),
-		fallback: true,
-		reason: "not_implemented",
-	};
+export async function generatePregenCopies(input: PregenCopyInput, deps: CopyDeps): Promise<PregenCopyResult> {
+	if (!deps.aiAllowed) return { ok: false, reason: "ai_off", aiCalls: 0 };
+	if (!isInputAllowed(input.goal, ...(input.bets?.bettorNames ?? []))) {
+		return { ok: false, reason: "input_blocked", aiCalls: 0 };
+	}
+
+	const res = await callOpenAI(buildPregenPrompt(input, deps.memes), PREGEN_SCHEMA, deps, PREGEN_TIMEOUT_MS);
+	if (!res.ok) return { ok: false, reason: res.reason, aiCalls: 1 };
+	if (typeof res.json !== "object" || res.json === null) return { ok: false, reason: "bad_output", aiCalls: 1 };
+
+	const { praise, roast } = res.json as Record<string, unknown>;
+	const praiseItem = parseCopyItem(praise, deps.memes);
+	const roastItem = parseCopyItem(roast, deps.memes);
+	if (!praiseItem || !roastItem) return { ok: false, reason: "bad_output", aiCalls: 1 };
+	return { ok: true, praise: praiseItem, roast: roastItem, aiCalls: 1 };
+}
+
+/**
+ * 실시간 생성. 5초 제한, 재시도 없음. 실패하면 사전 생성 문구(spare), 없으면 공용 문구.
+ * - 재생성: 한 줄 기록을 쓴 성공자, 체크 직후 (kind praise, note, checkedAt, spare)
+ * - 조회 시점 생성: 사전 생성 문구가 없을 때 (kind praise 또는 roast)
+ * 한 줄 기록 없이 성공했거나 실패했는데 사전 생성 문구가 있으면, 이 함수를 부르지 않고 그 문구를 쓴다.
+ */
+export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyDeps): Promise<RealtimeCopyResult> {
+	if (!deps.aiAllowed) return { copy: fallbackFor(input, "ai_off"), aiCalls: 0 };
+	if (!isInputAllowed(input.goal, input.note, ...(input.bets?.bettorNames ?? []))) {
+		return { copy: fallbackFor(input, "input_blocked"), aiCalls: 0 };
+	}
+
+	const res = await callOpenAI(buildRealtimePrompt(input, deps.memes), REALTIME_SCHEMA, deps, REALTIME_TIMEOUT_MS);
+	if (!res.ok) return { copy: fallbackFor(input, res.reason), aiCalls: 1 };
+	const item = parseCopyItem(res.json, deps.memes);
+	if (!item) return { copy: fallbackFor(input, "bad_output"), aiCalls: 1 };
+	return { copy: { ...item, kind: input.kind, source: "ai" }, aiCalls: 1 };
+}
+
+/** 실시간 실패 시: 사전 생성 문구가 있으면 그것, 없으면 공용 문구 */
+function fallbackFor(input: RealtimeCopyInput, reason: FallbackReason): CopyResult {
+	if (input.spare) return { ...input.spare, kind: input.kind, source: "spare", reason };
+	return commonCopy(input.kind, input.progress.dayIndex, reason);
+}
+
+/** 공용 문구 */
+export function commonCopy(kind: CopyKind, seed: number, reason: FallbackReason): CopyResult {
+	return { kind, text: pickFallback(kind, seed), source: "common", reason };
+}
+
+/** 사전 생성 문구를 그대로 보여줄 때 CopyResult 로 감싼다(출처 spare). */
+export function fromPregen(kind: CopyKind, text: CopyText): CopyResult {
+	return { ...text, kind, source: "spare" };
 }

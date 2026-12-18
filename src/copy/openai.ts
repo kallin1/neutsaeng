@@ -1,0 +1,96 @@
+import type { PromptMessage } from "./prompt.ts";
+import type { CopyDeps, FallbackReason } from "./types.ts";
+
+export const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
+/** 문구 생성 모델 */
+export const COPY_MODEL = "gpt-6-luna";
+/** 생성 요청 안에서 입력·출력을 함께 검사하는 모델 */
+export const MODERATION_MODEL = "omni-moderation-latest";
+
+/** 실시간 문구 제한 시간(명세 P-7) */
+export const REALTIME_TIMEOUT_MS = 5_000;
+/** 사전 생성 제한 시간(제안값 — 사용자가 기다리지 않으므로 넉넉하게) */
+export const PREGEN_TIMEOUT_MS = 20_000;
+
+export type CallResult = { ok: true; json: unknown } | { ok: false; reason: FallbackReason };
+
+/**
+ * OpenAI Responses API 를 1번 부른다. 재시도는 부르는 쪽이 정한다.
+ * 검사 결과가 없거나 걸린 출력은 쓰지 않는다.
+ */
+export async function callOpenAI(
+	messages: readonly PromptMessage[],
+	schema: { name: string; schema: Record<string, unknown> },
+	deps: CopyDeps,
+	timeoutMs: number,
+): Promise<CallResult> {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	let body: unknown;
+	try {
+		const res = await deps.fetch(OPENAI_RESPONSES_URL, {
+			method: "POST",
+			headers: { "content-type": "application/json", authorization: `Bearer ${deps.apiKey}` },
+			body: JSON.stringify({
+				model: COPY_MODEL,
+				input: messages,
+				text: { format: { type: "json_schema", strict: true, ...schema } },
+				moderation: { model: MODERATION_MODEL },
+				store: false,
+			}),
+			signal: controller.signal,
+		});
+		if (!res.ok) return { ok: false, reason: "ai_error" };
+		body = await res.json();
+	} catch {
+		return { ok: false, reason: controller.signal.aborted ? "timeout" : "ai_error" };
+	} finally {
+		clearTimeout(timer);
+	}
+
+	const moderation = readModeration(body);
+	if (moderation === "missing") return { ok: false, reason: "bad_output" };
+	if (moderation.inputFlagged) return { ok: false, reason: "input_blocked" };
+	if (moderation.outputFlagged) return { ok: false, reason: "bad_output" };
+
+	const text = readOutputText(body);
+	if (text === undefined) return { ok: false, reason: "bad_output" };
+	try {
+		return { ok: true, json: JSON.parse(text) };
+	} catch {
+		return { ok: false, reason: "bad_output" };
+	}
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+/**
+ * 응답에 함께 온 검사 결과를 읽는다.
+ * 공식 가이드 기준 경로: moderation.input / moderation.output (각각 { flagged, categories, ... }).
+ * REST 응답의 정확한 경로는 문서끼리 다르다 — 실제 호출로 확인하고 여기만 고친다.
+ * 한쪽이라도 결과가 없거나 오류(type: "error")면 "missing".
+ */
+export function readModeration(body: unknown): { inputFlagged: boolean; outputFlagged: boolean } | "missing" {
+	if (!isRecord(body) || !isRecord(body.moderation)) return "missing";
+	const input = flaggedOf(body.moderation.input);
+	const output = flaggedOf(body.moderation.output);
+	if (input === undefined || output === undefined) return "missing";
+	return { inputFlagged: input, outputFlagged: output };
+}
+
+function flaggedOf(result: unknown): boolean | undefined {
+	if (!isRecord(result) || result.type === "error") return undefined;
+	return typeof result.flagged === "boolean" ? result.flagged : undefined;
+}
+
+/** 응답 본문에서 모델이 쓴 글(output[].content[] 의 output_text)을 꺼낸다. 거절(refusal)이면 undefined. */
+export function readOutputText(body: unknown): string | undefined {
+	if (!isRecord(body) || !Array.isArray(body.output)) return undefined;
+	for (const item of body.output) {
+		if (!isRecord(item) || item.type !== "message" || !Array.isArray(item.content)) continue;
+		for (const part of item.content) {
+			if (isRecord(part) && part.type === "output_text" && typeof part.text === "string") return part.text;
+		}
+	}
+	return undefined;
+}

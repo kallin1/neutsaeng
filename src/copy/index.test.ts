@@ -1,35 +1,233 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FALLBACK_COPIES, pickFallback } from "./fallback.ts";
-import { generateCopy, type CopyDeps, type CopyInput } from "./index.ts";
+import {
+	commonCopy,
+	fromPregen,
+	generatePregenCopies,
+	generateRealtimeCopy,
+	type CopyContext,
+	type CopyDeps,
+	type RealtimeCopyInput,
+} from "./index.ts";
+import { COPY_MODEL, MODERATION_MODEL, OPENAI_RESPONSES_URL, REALTIME_TIMEOUT_MS } from "./openai.ts";
 
-const input: CopyInput = { kind: "praise", goal: "하루 30분 운동", dayIndex: 3, streak: 2 };
+const context: CopyContext = {
+	goal: "매일 기타 연습 20분",
+	progress: { dayIndex: 3, joinedDays: 10, successDays: 2, streak: 2 },
+	bets: { success: 5, fail: 3, bettorNames: ["가람", "나래"] },
+};
+const realtime: RealtimeCopyInput = {
+	...context,
+	kind: "praise",
+	note: "손가락 아픔",
+	checkedAt: Date.UTC(2026, 11, 24, 12),
+};
+const spare = { text: "미리 만든 칭찬", meme: { memeId: "m1", top: "위", bottom: "아래" } };
 
-function fakeDeps(): CopyDeps {
-	return {
-		fetch: vi.fn<typeof fetch>(async () => new Response("{}")),
-		apiKey: "test-key",
-		aiAllowed: true,
+type Moderation = { input?: unknown; output?: unknown };
+const clean: Moderation = { input: { flagged: false }, output: { flagged: false } };
+
+/** OpenAI Responses API 응답 흉내 */
+/** moderation 이 null 이면 검사 결과가 없는 응답 */
+function aiResponse(json: unknown, moderation: Moderation | null = clean, status = 200): Response {
+	const body = {
+		output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(json) }] }],
+		...(moderation ? { moderation } : {}),
 	};
+	return new Response(JSON.stringify(body), { status });
 }
 
-describe("generateCopy", () => {
-	it("지금은 대체 문구를 돌려주고 AI(fetch)를 부르지 않는다", async () => {
-		const deps = fakeDeps();
-		const out = await generateCopy(input, deps);
-		expect(out.fallback).toBe(true);
-		expect(FALLBACK_COPIES.praise).toContain(out.text);
+function depsWith(...responses: (Response | Error)[]): CopyDeps & { fetch: ReturnType<typeof vi.fn> } {
+	const fetch = vi.fn<typeof globalThis.fetch>();
+	for (const r of responses) {
+		if (r instanceof Error) fetch.mockRejectedValueOnce(r);
+		else fetch.mockResolvedValueOnce(r);
+	}
+	return { fetch, apiKey: "test-key", aiAllowed: true, memes: [{ id: "m1", tags: ["칭찬"] }] };
+}
+
+const praiseJson = { text: "기타 신이 강림했다", meme: null };
+const roastJson = { text: "어제는 기타가 쉬었대요", meme: null };
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+describe("generateRealtimeCopy", () => {
+	it("AI 문구가 검사를 통과하면 그대로 쓴다", async () => {
+		const deps = depsWith(aiResponse(praiseJson));
+		const out = await generateRealtimeCopy(realtime, deps);
+		expect(out).toEqual({ copy: { kind: "praise", source: "ai", text: praiseJson.text }, aiCalls: 1 });
+	});
+
+	it("요청: 모델·검사 모델·키·제한 시간 신호를 넣는다", async () => {
+		const deps = depsWith(aiResponse(praiseJson));
+		await generateRealtimeCopy(realtime, deps);
+		const [url, init] = deps.fetch.mock.calls[0]!;
+		const body = JSON.parse(init!.body as string);
+		expect(url).toBe(OPENAI_RESPONSES_URL);
+		expect(body.model).toBe(COPY_MODEL);
+		expect(body.moderation).toEqual({ model: MODERATION_MODEL });
+		expect(body.text.format.type).toBe("json_schema");
+		expect((init!.headers as Record<string, string>).authorization).toBe("Bearer test-key");
+		expect(init!.signal).toBeInstanceOf(AbortSignal);
+	});
+
+	it("목록에 있는 짤은 붙이고, 없는 짤은 빼고 문구만 쓴다", async () => {
+		const withMeme = { text: "좋아요", meme: { memeId: "m1", top: "위", bottom: "" } };
+		const ok = await generateRealtimeCopy(realtime, depsWith(aiResponse(withMeme)));
+		expect(ok.copy.meme).toEqual({ memeId: "m1", top: "위" });
+
+		const unknown = { text: "좋아요", meme: { memeId: "없는짤", top: "위", bottom: "아래" } };
+		const dropped = await generateRealtimeCopy(realtime, depsWith(aiResponse(unknown)));
+		expect(dropped.copy).toEqual({ kind: "praise", source: "ai", text: "좋아요" });
+	});
+
+	it("상한 초과(aiAllowed=false)면 부르지 않고 예비 문구", async () => {
+		const deps = { ...depsWith(), aiAllowed: false };
+		const out = await generateRealtimeCopy({ ...realtime, spare }, deps);
+		expect(out).toEqual({ copy: { ...spare, kind: "praise", source: "spare", reason: "ai_off" }, aiCalls: 0 });
 		expect(deps.fetch).not.toHaveBeenCalled();
 	});
 
-	it("roast 는 돌려까기 풀에서 고른다", async () => {
-		const out = await generateCopy({ ...input, kind: "roast" }, fakeDeps());
-		expect(FALLBACK_COPIES.roast).toContain(out.text);
+	it("입력에 욕설이 있으면 부르지 않는다", async () => {
+		const deps = depsWith();
+		const out = await generateRealtimeCopy({ ...realtime, note: "아 씨 발 힘들다" }, deps);
+		expect(out.copy).toMatchObject({ source: "common", reason: "input_blocked" });
+		expect(deps.fetch).not.toHaveBeenCalled();
 	});
 
-	it("reason 에 사용자 입력을 넣지 않는다", async () => {
-		const out = await generateCopy({ ...input, note: "비밀 기록" }, fakeDeps());
-		expect(out.reason ?? "").not.toContain(input.goal);
-		expect(out.reason ?? "").not.toContain("비밀 기록");
+	it("5초를 넘기면 재시도 없이 예비 문구", async () => {
+		vi.useFakeTimers();
+		const fetch = vi.fn<typeof globalThis.fetch>(
+			(_url, init) =>
+				new Promise((_resolve, reject) => {
+					init!.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+				}),
+		);
+		const pending = generateRealtimeCopy({ ...realtime, spare }, { fetch, apiKey: "k", aiAllowed: true });
+		await vi.advanceTimersByTimeAsync(REALTIME_TIMEOUT_MS);
+		const out = await pending;
+		expect(out).toMatchObject({ copy: { source: "spare", reason: "timeout" }, aiCalls: 1 });
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("HTTP 오류·네트워크 오류면 ai_error", async () => {
+		const http = await generateRealtimeCopy(realtime, depsWith(aiResponse({}, clean, 500)));
+		expect(http.copy).toMatchObject({ source: "common", reason: "ai_error" });
+		const net = await generateRealtimeCopy(realtime, depsWith(new TypeError("network")));
+		expect(net.copy.reason).toBe("ai_error");
+	});
+
+	it("검사 결과가 없거나 오류면 출력을 쓰지 않는다", async () => {
+		const missing = await generateRealtimeCopy(realtime, depsWith(aiResponse(praiseJson, null)));
+		expect(missing.copy.reason).toBe("bad_output");
+		const errored = await generateRealtimeCopy(
+			realtime,
+			depsWith(aiResponse(praiseJson, { input: { flagged: false }, output: { type: "error", message: "x" } })),
+		);
+		expect(errored.copy.reason).toBe("bad_output");
+	});
+
+	it("입력이 검사에 걸리면 input_blocked, 출력이 걸리면 bad_output", async () => {
+		const input = await generateRealtimeCopy(
+			realtime,
+			depsWith(aiResponse(praiseJson, { input: { flagged: true }, output: { flagged: false } })),
+		);
+		expect(input.copy.reason).toBe("input_blocked");
+		const output = await generateRealtimeCopy(
+			realtime,
+			depsWith(aiResponse(praiseJson, { input: { flagged: false }, output: { flagged: true } })),
+		);
+		expect(output.copy.reason).toBe("bad_output");
+	});
+
+	it("60자를 넘거나 금칙어가 있거나 형식이 틀리면 bad_output", async () => {
+		const long = await generateRealtimeCopy(realtime, depsWith(aiResponse({ text: "가".repeat(61), meme: null })));
+		expect(long.copy.reason).toBe("bad_output");
+		const banned = await generateRealtimeCopy(realtime, depsWith(aiResponse({ text: "상금 드려요", meme: null })));
+		expect(banned.copy.reason).toBe("bad_output");
+		const shape = await generateRealtimeCopy(realtime, depsWith(aiResponse({ wrong: true })));
+		expect(shape.copy.reason).toBe("bad_output");
+	});
+
+	it("reason 등 결과에 사용자 입력이 새지 않는다(문구 본문 제외)", async () => {
+		const out = await generateRealtimeCopy(realtime, depsWith(new TypeError("network")));
+		const meta = JSON.stringify({ reason: out.copy.reason, source: out.copy.source });
+		for (const s of [context.goal, "손가락 아픔", "가람"]) expect(meta).not.toContain(s);
+	});
+});
+
+describe("generatePregenCopies", () => {
+	it("AI 1번으로 그날의 칭찬과 돌려까기를 함께 받는다", async () => {
+		const deps = depsWith(aiResponse({ praise: praiseJson, roast: roastJson }));
+		const out = await generatePregenCopies(context, deps);
+		expect(out).toEqual({ ok: true, praise: { text: praiseJson.text }, roast: { text: roastJson.text }, aiCalls: 1 });
+		expect(deps.fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("실패하면 재시도하지 않고 실패를 돌려준다(다음 실행에서 다시)", async () => {
+		const deps = depsWith(new TypeError("network"), aiResponse({ praise: praiseJson, roast: roastJson }));
+		const out = await generatePregenCopies(context, deps);
+		expect(out).toEqual({ ok: false, reason: "ai_error", aiCalls: 1 });
+		expect(deps.fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("둘 중 하나라도 검사에 걸리거나 빠지면 bad_output", async () => {
+		const missingRoast = await generatePregenCopies(context, depsWith(aiResponse({ praise: praiseJson, roast: null })));
+		expect(missingRoast).toEqual({ ok: false, reason: "bad_output", aiCalls: 1 });
+		const longRoast = await generatePregenCopies(
+			context,
+			depsWith(aiResponse({ praise: praiseJson, roast: { text: "가".repeat(61), meme: null } })),
+		);
+		expect(longRoast).toMatchObject({ ok: false, reason: "bad_output" });
+	});
+
+	it("검사 결과가 없으면 쓰지 않는다", async () => {
+		const out = await generatePregenCopies(context, depsWith(aiResponse({ praise: praiseJson, roast: roastJson }, null)));
+		expect(out).toMatchObject({ ok: false, reason: "bad_output" });
+	});
+
+	it("입력이 검사에 걸리면 input_blocked(호출하는 쪽은 재시도하지 않는다)", async () => {
+		const flagged = { input: { flagged: true }, output: { flagged: false } };
+		const out = await generatePregenCopies(context, depsWith(aiResponse({ praise: praiseJson, roast: roastJson }, flagged)));
+		expect(out).toEqual({ ok: false, reason: "input_blocked", aiCalls: 1 });
+	});
+
+	it("상한 초과면 부르지 않는다", async () => {
+		const deps = { ...depsWith(), aiAllowed: false };
+		expect(await generatePregenCopies(context, deps)).toEqual({ ok: false, reason: "ai_off", aiCalls: 0 });
+		expect(deps.fetch).not.toHaveBeenCalled();
+	});
+
+	it("친구 이름에 욕설이 있으면 부르지 않는다", async () => {
+		const deps = depsWith();
+		const bets = { success: 1, fail: 0, bettorNames: ["병신"] };
+		expect(await generatePregenCopies({ ...context, bets }, deps)).toMatchObject({ ok: false, reason: "input_blocked" });
+		expect(deps.fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe("조회 시점 생성", () => {
+	it("실패 확정인데 사전 생성 문구가 없으면 돌려까기를 만든다", async () => {
+		const deps = depsWith(aiResponse(roastJson));
+		const out = await generateRealtimeCopy({ ...context, kind: "roast" }, deps);
+		expect(out).toEqual({ copy: { kind: "roast", source: "ai", text: roastJson.text }, aiCalls: 1 });
+		const body = JSON.parse(deps.fetch.mock.calls[0]![1]!.body as string);
+		expect(body.input[0].content).toContain("실패 확정");
+	});
+
+	it("돌려까기 생성이 실패하면 공용 돌려까기", async () => {
+		const out = await generateRealtimeCopy({ ...context, kind: "roast" }, depsWith(new TypeError("x")));
+		expect(out.copy).toMatchObject({ kind: "roast", source: "common", reason: "ai_error" });
+		expect(FALLBACK_COPIES.roast).toContain(out.copy.text);
+	});
+});
+
+describe("공용·사전 생성 문구 감싸기", () => {
+	it("commonCopy 는 공용 풀, fromPregen 은 출처 spare", () => {
+		expect(commonCopy("praise", 0, "ai_off")).toMatchObject({ source: "common", reason: "ai_off" });
+		expect(fromPregen("roast", { text: "미리 만든 문구" })).toEqual({ kind: "roast", source: "spare", text: "미리 만든 문구" });
 	});
 });
 
