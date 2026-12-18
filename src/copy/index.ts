@@ -1,17 +1,16 @@
 import { pickFallback } from "./fallback.ts";
 import { isInputAllowed } from "./filter.ts";
-import { callOpenAI, DAWN_TIMEOUT_MS, REALTIME_TIMEOUT_MS } from "./openai.ts";
-import { DAWN_SCHEMA, parseCopyItem, REALTIME_SCHEMA } from "./output.ts";
-import { buildDawnPrompt, buildRealtimePrompt } from "./prompt.ts";
+import { callOpenAI, PREGEN_TIMEOUT_MS, REALTIME_TIMEOUT_MS } from "./openai.ts";
+import { parseCopyItem, PREGEN_SCHEMA, REALTIME_SCHEMA } from "./output.ts";
+import { buildPregenPrompt, buildRealtimePrompt } from "./prompt.ts";
 import type {
 	CopyDeps,
 	CopyKind,
 	CopyResult,
 	CopyText,
-	DawnCopyInput,
-	DawnCopyResult,
 	FallbackReason,
-	MemeOption,
+	PregenCopyInput,
+	PregenCopyResult,
 	RealtimeCopyInput,
 	RealtimeCopyResult,
 } from "./types.ts";
@@ -20,46 +19,32 @@ export type * from "./types.ts";
 export { isDangerousGoal } from "./filter.ts";
 export { resultComment } from "./result.ts";
 
-/** 새벽 생성: 첫 호출 + 실패 시 재시도 1번 */
-const DAWN_MAX_ATTEMPTS = 2;
-
 /**
- * 새벽 일괄 생성(cron, 사람 1명). AI 1번 호출로 예비 칭찬과 (어제 실패면) 돌려까기를 함께 받는다.
- * 실패하면 1번만 재시도하고, 그래도 안 되면 공용 문구.
+ * 사전 생성(cron, 사람 1명, 그날 하루분). AI 1번 호출로 칭찬과 돌려까기를 함께 받는다.
+ * 재시도하지 않는다. 실패하면 { ok: false } — 호출하는 쪽이 다음 실행에서 다시 고른다(재시도 상한).
  */
-export async function generateDawnCopies(input: DawnCopyInput, deps: CopyDeps): Promise<DawnCopyResult> {
-	const seed = input.progress.dayIndex;
-	const fallback = (reason: FallbackReason, aiCalls: number): DawnCopyResult => ({
-		praiseSpare: common("praise", seed, reason),
-		...(input.yesterdayFailed ? { roast: common("roast", seed, reason) } : {}),
-		aiCalls,
-	});
-
-	if (!deps.aiAllowed) return fallback("ai_off", 0);
-	if (!isInputAllowed(input.goal, ...(input.bets?.bettorNames ?? []))) return fallback("input_blocked", 0);
-
-	const messages = buildDawnPrompt(input, deps.memes);
-	let reason: FallbackReason = "ai_error";
-	let aiCalls = 0;
-	while (aiCalls < DAWN_MAX_ATTEMPTS) {
-		aiCalls++;
-		const res = await callOpenAI(messages, DAWN_SCHEMA, deps, DAWN_TIMEOUT_MS);
-		if (!res.ok) {
-			reason = res.reason;
-			// 입력이 검사에 걸렸으면 다시 불러도 같다
-			if (reason === "input_blocked") break;
-			continue;
-		}
-		const parsed = parseDawn(res.json, input.yesterdayFailed, deps.memes);
-		if (parsed) return { ...parsed, aiCalls };
-		reason = "bad_output";
+export async function generatePregenCopies(input: PregenCopyInput, deps: CopyDeps): Promise<PregenCopyResult> {
+	if (!deps.aiAllowed) return { ok: false, reason: "ai_off", aiCalls: 0 };
+	if (!isInputAllowed(input.goal, ...(input.bets?.bettorNames ?? []))) {
+		return { ok: false, reason: "input_blocked", aiCalls: 0 };
 	}
-	return fallback(reason, aiCalls);
+
+	const res = await callOpenAI(buildPregenPrompt(input, deps.memes), PREGEN_SCHEMA, deps, PREGEN_TIMEOUT_MS);
+	if (!res.ok) return { ok: false, reason: res.reason, aiCalls: 1 };
+	if (typeof res.json !== "object" || res.json === null) return { ok: false, reason: "bad_output", aiCalls: 1 };
+
+	const { praise, roast } = res.json as Record<string, unknown>;
+	const praiseItem = parseCopyItem(praise, deps.memes);
+	const roastItem = parseCopyItem(roast, deps.memes);
+	if (!praiseItem || !roastItem) return { ok: false, reason: "bad_output", aiCalls: 1 };
+	return { ok: true, praise: praiseItem, roast: roastItem, aiCalls: 1 };
 }
 
 /**
- * 체크할 때 실시간 칭찬. 5초 제한, 재시도 없음.
- * 실패하면 오늘 새벽 예비 문구, 없으면 공용 문구.
+ * 실시간 생성. 5초 제한, 재시도 없음. 실패하면 사전 생성 문구(spare), 없으면 공용 문구.
+ * - 재생성: 한 줄 기록을 쓴 성공자, 체크 직후 (kind praise, note, checkedAt, spare)
+ * - 조회 시점 생성: 사전 생성 문구가 없을 때 (kind praise 또는 roast)
+ * 한 줄 기록 없이 성공했거나 실패했는데 사전 생성 문구가 있으면, 이 함수를 부르지 않고 그 문구를 쓴다.
  */
 export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyDeps): Promise<RealtimeCopyResult> {
 	if (!deps.aiAllowed) return { copy: fallbackFor(input, "ai_off"), aiCalls: 0 };
@@ -71,34 +56,21 @@ export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyD
 	if (!res.ok) return { copy: fallbackFor(input, res.reason), aiCalls: 1 };
 	const item = parseCopyItem(res.json, deps.memes);
 	if (!item) return { copy: fallbackFor(input, "bad_output"), aiCalls: 1 };
-	return { copy: fromAi("praise", item), aiCalls: 1 };
+	return { copy: { ...item, kind: input.kind, source: "ai" }, aiCalls: 1 };
 }
 
-function parseDawn(
-	json: unknown,
-	yesterdayFailed: boolean,
-	memes?: readonly MemeOption[],
-): Omit<DawnCopyResult, "aiCalls"> | undefined {
-	if (typeof json !== "object" || json === null) return undefined;
-	const { praise, roast } = json as Record<string, unknown>;
-	const praiseItem = parseCopyItem(praise, memes);
-	if (!praiseItem) return undefined;
-	if (!yesterdayFailed) return { praiseSpare: fromAi("praise", praiseItem) };
-	const roastItem = parseCopyItem(roast, memes);
-	if (!roastItem) return undefined;
-	return { praiseSpare: fromAi("praise", praiseItem), roast: fromAi("roast", roastItem) };
-}
-
-function fromAi(kind: CopyKind, item: CopyText): CopyResult {
-	return { ...item, kind, source: "ai" };
-}
-
-/** 실시간 실패 시: 예비 문구가 있으면 그것, 없으면 공용 문구 */
+/** 실시간 실패 시: 사전 생성 문구가 있으면 그것, 없으면 공용 문구 */
 function fallbackFor(input: RealtimeCopyInput, reason: FallbackReason): CopyResult {
-	if (input.spare) return { ...input.spare, kind: "praise", source: "spare", reason };
-	return common("praise", input.progress.dayIndex, reason);
+	if (input.spare) return { ...input.spare, kind: input.kind, source: "spare", reason };
+	return commonCopy(input.kind, input.progress.dayIndex, reason);
 }
 
-function common(kind: CopyKind, seed: number, reason: FallbackReason): CopyResult {
+/** 공용 문구 */
+export function commonCopy(kind: CopyKind, seed: number, reason: FallbackReason): CopyResult {
 	return { kind, text: pickFallback(kind, seed), source: "common", reason };
+}
+
+/** 사전 생성 문구를 그대로 보여줄 때 CopyResult 로 감싼다(출처 spare). */
+export function fromPregen(kind: CopyKind, text: CopyText): CopyResult {
+	return { ...text, kind, source: "spare" };
 }

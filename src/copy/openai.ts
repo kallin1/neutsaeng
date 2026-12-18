@@ -9,8 +9,8 @@ export const MODERATION_MODEL = "omni-moderation-latest";
 
 /** 실시간 문구 제한 시간(명세 P-7) */
 export const REALTIME_TIMEOUT_MS = 5_000;
-/** 새벽 생성 제한 시간(제안값 — 사용자가 기다리지 않으므로 넉넉하게) */
-export const DAWN_TIMEOUT_MS = 20_000;
+/** 사전 생성 제한 시간(제안값 — 사용자가 기다리지 않으므로 넉넉하게) */
+export const PREGEN_TIMEOUT_MS = 20_000;
 
 export type CallResult = { ok: true; json: unknown } | { ok: false; reason: FallbackReason };
 

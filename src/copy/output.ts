@@ -24,13 +24,14 @@ const COPY_ITEM_SCHEMA = {
 
 export const REALTIME_SCHEMA = { name: "neutsaeng_copy", schema: COPY_ITEM_SCHEMA };
 
-export const DAWN_SCHEMA = {
-	name: "neutsaeng_dawn_copies",
+/** 사전 생성: 그날의 칭찬과 돌려까기 둘 다 */
+export const PREGEN_SCHEMA = {
+	name: "neutsaeng_pregen_copies",
 	schema: {
 		type: "object",
 		additionalProperties: false,
 		required: ["praise", "roast"],
-		properties: { praise: COPY_ITEM_SCHEMA, roast: { anyOf: [COPY_ITEM_SCHEMA, { type: "null" }] } },
+		properties: { praise: COPY_ITEM_SCHEMA, roast: COPY_ITEM_SCHEMA },
 	},
 };
 

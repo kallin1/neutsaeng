@@ -7,7 +7,7 @@ description: src/copy 의 칭찬·돌려까기 문구 생성(AI 프롬프트, �
 
 ## 범위
 - src/copy/**
-  - index.ts: generateDawnCopies(새벽) / generateRealtimeCopy(실시간)
+  - index.ts: generatePregenCopies(사전 생성, 실패 시 { ok: false }) / generateRealtimeCopy(재생성·조회 시점 생성)
   - prompt.ts(지시문·데이터 구성), openai.ts(호출·응답 읽기), output.ts(스키마·출력 파싱), filter.ts(금칙어)
   - examples.ts(톤 예시), memes.ts(밈 표현), fallback.ts(공용 문구), result.ts(결과 총평 템플릿)
 - 모델: gpt-6-luna(OpenAI Responses API), 검사: 생성 요청 안의 omni-moderation-latest
@@ -33,4 +33,4 @@ description: src/copy 의 칭찬·돌려까기 문구 생성(AI 프롬프트, �
 - 실제 키로 1번 호출해 검사 결과 응답 경로 확인(openai.ts readModeration 만 고치면 됨)
 - 금칙어·위험 목표 목록 채우기(filter.ts)
 - 톤 예시 20개씩 다듬기, 밈 표현 검토, 결과 총평 문구 다듬기
-- Worker 연결: /api/copy, 새벽 일괄 생성, 하루 호출 수 집계(aiCalls) — 테이블이 먼저 필요
+- Worker 연결: /api/copy, 사전 생성 cron, 하루 호출 수 집계(aiCalls) — 테이블이 먼저 필요

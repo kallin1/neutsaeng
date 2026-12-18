@@ -1,6 +1,6 @@
 import { TONE_EXAMPLES } from "./examples.ts";
 import { MEME_PHRASES } from "./memes.ts";
-import type { CopyContext, DawnCopyInput, MemeOption, RealtimeCopyInput } from "./types.ts";
+import type { CopyContext, MemeOption, PregenCopyInput, RealtimeCopyInput } from "./types.ts";
 
 /** 문구 최대 길이 */
 export const MAX_COPY_LENGTH = 60;
@@ -18,19 +18,21 @@ export interface PromptMessage {
  * 메시지 순서가 곧 캐시 순서다. 앞쪽일수록 덜 바뀐다.
  *   1. 고정 지시문(항상 같음)  2. 짤 목록(가끔 바뀜)  3. 사용자 데이터(매번 다름)
  * 사용자 입력은 3번에 JSON 값으로만 들어가고, 지시문에는 섞지 않는다.
+ * (할 일 문단은 지시문 맨 뒤에 붙어서, 그 앞의 공통 지시문은 모든 요청이 같은 앞부분으로 캐시를 나눠 쓴다.)
  */
-export function buildDawnPrompt(input: DawnCopyInput, memes?: readonly MemeOption[]): PromptMessage[] {
-	return build(
-		DAWN_TASK,
-		{ ...contextData(input), yesterdayFailed: input.yesterdayFailed },
-		memes,
-	);
+export function buildPregenPrompt(input: PregenCopyInput, memes?: readonly MemeOption[]): PromptMessage[] {
+	return build(PREGEN_TASK, contextData(input), memes);
 }
 
 export function buildRealtimePrompt(input: RealtimeCopyInput, memes?: readonly MemeOption[]): PromptMessage[] {
+	if (input.kind === "roast") return build(REALTIME_ROAST_TASK, contextData(input), memes);
 	return build(
-		REALTIME_TASK,
-		{ ...contextData(input), note: input.note ?? null, checkedAtKst: kstTime(input.checkedAt) },
+		REALTIME_PRAISE_TASK,
+		{
+			...contextData(input),
+			note: input.note ?? null,
+			checkedAtKst: input.checkedAt === undefined ? null : kstTime(input.checkedAt),
+		},
 		memes,
 	);
 }
@@ -119,13 +121,21 @@ ${bullet(TONE_EXAMPLES.roast)}
 
 const COPY_SHAPE = `{"text": "문구", "meme": {"memeId": "id", "top": "위 자막", "bottom": "아래 자막"} 또는 null}`;
 
-const DAWN_TASK = `## 할 일 (새벽 생성)
-- praise: 오늘 체크하면 보여줄 칭찬. 아직 한 줄 기록은 없다.
-- roast: yesterdayFailed 가 true 일 때만. 어제 체크를 안 한 것에 대한 돌려까기. false 면 null.
+const PREGEN_TASK = `## 할 일 (미리 만들기)
+- 이 사람의 그날(dayIndex 번째 날) 문구 두 개를 미리 만든다. 아직 체크 여부는 모른다.
+- praise: 그날 체크하면 바로 보여줄 칭찬.
+- roast: 그날 체크하지 않고 새벽 4시가 지나 실패로 확정되면, 다음 접속 때 보여줄 돌려까기. 그날을 "어제"라고 불러도 된다.
+- 한 줄 기록과 체크 시각은 아직 없다.
 JSON 하나만 출력한다:
-{"praise": ${COPY_SHAPE}, "roast": ${COPY_SHAPE} 또는 null}`;
+{"praise": ${COPY_SHAPE}, "roast": ${COPY_SHAPE}}`;
 
-const REALTIME_TASK = `## 할 일 (방금 체크함)
-- 방금 오늘 목표를 체크했다. 칭찬 하나. note 가 있으면 살린다.
+const REALTIME_PRAISE_TASK = `## 할 일 (방금 체크함)
+- 그날 목표를 방금 체크했다. 칭찬 하나. note 가 있으면 살린다.
+JSON 하나만 출력한다:
+${COPY_SHAPE}`;
+
+const REALTIME_ROAST_TASK = `## 할 일 (실패 확정)
+- 그날(dayIndex 번째 날) 체크하지 않아 새벽 4시에 실패로 확정됐다. 지금 처음 확인하는 사람에게 보여줄 돌려까기 하나.
+- 그날을 "어제"라고 불러도 된다.
 JSON 하나만 출력한다:
 ${COPY_SHAPE}`;

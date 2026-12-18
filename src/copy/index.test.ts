@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FALLBACK_COPIES, pickFallback } from "./fallback.ts";
 import {
-	generateDawnCopies,
+	commonCopy,
+	fromPregen,
+	generatePregenCopies,
 	generateRealtimeCopy,
 	type CopyContext,
 	type CopyDeps,
@@ -14,8 +16,13 @@ const context: CopyContext = {
 	progress: { dayIndex: 3, joinedDays: 10, successDays: 2, streak: 2 },
 	bets: { success: 5, fail: 3, bettorNames: ["가람", "나래"] },
 };
-const realtime: RealtimeCopyInput = { ...context, note: "손가락 아픔", checkedAt: Date.UTC(2026, 11, 24, 12) };
-const spare = { text: "새벽에 만든 칭찬", meme: { memeId: "m1", top: "위", bottom: "아래" } };
+const realtime: RealtimeCopyInput = {
+	...context,
+	kind: "praise",
+	note: "손가락 아픔",
+	checkedAt: Date.UTC(2026, 11, 24, 12),
+};
+const spare = { text: "미리 만든 칭찬", meme: { memeId: "m1", top: "위", bottom: "아래" } };
 
 type Moderation = { input?: unknown; output?: unknown };
 const clean: Moderation = { input: { flagged: false }, output: { flagged: false } };
@@ -151,66 +158,76 @@ describe("generateRealtimeCopy", () => {
 	});
 });
 
-describe("generateDawnCopies", () => {
-	it("어제 성공이면 예비 칭찬만, AI 1번", async () => {
-		const deps = depsWith(aiResponse({ praise: praiseJson, roast: null }));
-		const out = await generateDawnCopies({ ...context, yesterdayFailed: false }, deps);
-		expect(out).toEqual({ praiseSpare: { kind: "praise", source: "ai", text: praiseJson.text }, aiCalls: 1 });
-	});
-
-	it("어제 실패면 같은 호출로 돌려까기도 받는다", async () => {
+describe("generatePregenCopies", () => {
+	it("AI 1번으로 그날의 칭찬과 돌려까기를 함께 받는다", async () => {
 		const deps = depsWith(aiResponse({ praise: praiseJson, roast: roastJson }));
-		const out = await generateDawnCopies({ ...context, yesterdayFailed: true }, deps);
-		expect(out.roast).toEqual({ kind: "roast", source: "ai", text: roastJson.text });
+		const out = await generatePregenCopies(context, deps);
+		expect(out).toEqual({ ok: true, praise: { text: praiseJson.text }, roast: { text: roastJson.text }, aiCalls: 1 });
 		expect(deps.fetch).toHaveBeenCalledTimes(1);
 	});
 
-	it("실패하면 1번만 재시도한다", async () => {
-		const deps = depsWith(new TypeError("network"), aiResponse({ praise: praiseJson, roast: null }));
-		const out = await generateDawnCopies({ ...context, yesterdayFailed: false }, deps);
-		expect(out.praiseSpare.source).toBe("ai");
-		expect(out.aiCalls).toBe(2);
+	it("실패하면 재시도하지 않고 실패를 돌려준다(다음 실행에서 다시)", async () => {
+		const deps = depsWith(new TypeError("network"), aiResponse({ praise: praiseJson, roast: roastJson }));
+		const out = await generatePregenCopies(context, deps);
+		expect(out).toEqual({ ok: false, reason: "ai_error", aiCalls: 1 });
+		expect(deps.fetch).toHaveBeenCalledTimes(1);
 	});
 
-	it("두 번 다 실패하면 공용 문구, 호출은 최대 2번", async () => {
-		const deps = depsWith(new TypeError("a"), new TypeError("b"), aiResponse({ praise: praiseJson, roast: null }));
-		const out = await generateDawnCopies({ ...context, yesterdayFailed: true }, deps);
-		expect(out.praiseSpare).toMatchObject({ source: "common", reason: "ai_error" });
-		expect(FALLBACK_COPIES.roast).toContain(out.roast?.text);
-		expect(out.aiCalls).toBe(2);
-		expect(deps.fetch).toHaveBeenCalledTimes(2);
-	});
-
-	it("돌려까기가 필요한데 빠지면 검사 탈락으로 보고 재시도", async () => {
-		const deps = depsWith(
-			aiResponse({ praise: praiseJson, roast: null }),
-			aiResponse({ praise: praiseJson, roast: roastJson }),
+	it("둘 중 하나라도 검사에 걸리거나 빠지면 bad_output", async () => {
+		const missingRoast = await generatePregenCopies(context, depsWith(aiResponse({ praise: praiseJson, roast: null })));
+		expect(missingRoast).toEqual({ ok: false, reason: "bad_output", aiCalls: 1 });
+		const longRoast = await generatePregenCopies(
+			context,
+			depsWith(aiResponse({ praise: praiseJson, roast: { text: "가".repeat(61), meme: null } })),
 		);
-		const out = await generateDawnCopies({ ...context, yesterdayFailed: true }, deps);
-		expect(out.roast?.source).toBe("ai");
-		expect(out.aiCalls).toBe(2);
+		expect(longRoast).toMatchObject({ ok: false, reason: "bad_output" });
 	});
 
-	it("입력이 검사에 걸리면 재시도하지 않는다", async () => {
+	it("검사 결과가 없으면 쓰지 않는다", async () => {
+		const out = await generatePregenCopies(context, depsWith(aiResponse({ praise: praiseJson, roast: roastJson }, null)));
+		expect(out).toMatchObject({ ok: false, reason: "bad_output" });
+	});
+
+	it("입력이 검사에 걸리면 input_blocked(호출하는 쪽은 재시도하지 않는다)", async () => {
 		const flagged = { input: { flagged: true }, output: { flagged: false } };
-		const deps = depsWith(aiResponse({ praise: praiseJson, roast: null }, flagged));
-		const out = await generateDawnCopies({ ...context, yesterdayFailed: false }, deps);
-		expect(out).toMatchObject({ praiseSpare: { reason: "input_blocked" }, aiCalls: 1 });
+		const out = await generatePregenCopies(context, depsWith(aiResponse({ praise: praiseJson, roast: roastJson }, flagged)));
+		expect(out).toEqual({ ok: false, reason: "input_blocked", aiCalls: 1 });
 	});
 
 	it("상한 초과면 부르지 않는다", async () => {
 		const deps = { ...depsWith(), aiAllowed: false };
-		const out = await generateDawnCopies({ ...context, yesterdayFailed: true }, deps);
-		expect(out).toMatchObject({ praiseSpare: { reason: "ai_off" }, roast: { reason: "ai_off" }, aiCalls: 0 });
+		expect(await generatePregenCopies(context, deps)).toEqual({ ok: false, reason: "ai_off", aiCalls: 0 });
 		expect(deps.fetch).not.toHaveBeenCalled();
 	});
 
 	it("친구 이름에 욕설이 있으면 부르지 않는다", async () => {
 		const deps = depsWith();
 		const bets = { success: 1, fail: 0, bettorNames: ["병신"] };
-		const out = await generateDawnCopies({ ...context, bets, yesterdayFailed: false }, deps);
-		expect(out.praiseSpare.reason).toBe("input_blocked");
+		expect(await generatePregenCopies({ ...context, bets }, deps)).toMatchObject({ ok: false, reason: "input_blocked" });
 		expect(deps.fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe("조회 시점 생성", () => {
+	it("실패 확정인데 사전 생성 문구가 없으면 돌려까기를 만든다", async () => {
+		const deps = depsWith(aiResponse(roastJson));
+		const out = await generateRealtimeCopy({ ...context, kind: "roast" }, deps);
+		expect(out).toEqual({ copy: { kind: "roast", source: "ai", text: roastJson.text }, aiCalls: 1 });
+		const body = JSON.parse(deps.fetch.mock.calls[0]![1]!.body as string);
+		expect(body.input[0].content).toContain("실패 확정");
+	});
+
+	it("돌려까기 생성이 실패하면 공용 돌려까기", async () => {
+		const out = await generateRealtimeCopy({ ...context, kind: "roast" }, depsWith(new TypeError("x")));
+		expect(out.copy).toMatchObject({ kind: "roast", source: "common", reason: "ai_error" });
+		expect(FALLBACK_COPIES.roast).toContain(out.copy.text);
+	});
+});
+
+describe("공용·사전 생성 문구 감싸기", () => {
+	it("commonCopy 는 공용 풀, fromPregen 은 출처 spare", () => {
+		expect(commonCopy("praise", 0, "ai_off")).toMatchObject({ source: "common", reason: "ai_off" });
+		expect(fromPregen("roast", { text: "미리 만든 문구" })).toEqual({ kind: "roast", source: "spare", text: "미리 만든 문구" });
 	});
 });
 
