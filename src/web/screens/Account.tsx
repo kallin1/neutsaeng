@@ -8,7 +8,7 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { monthDay } from "../format.ts";
 import { me } from "../mock.ts";
-import { type Me } from "../session.ts";
+import { logout, type Me } from "../session.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Account.module.css";
 
@@ -54,8 +54,7 @@ export function Account() {
 			</div>
 
 			<ScreenFooter>
-				{/* 실제 로그아웃은 아직 없다 */}
-				<OutlineButton to="/">로그아웃</OutlineButton>
+				<OutlineButton onClick={() => void logout().then(() => navigate("/"))}>로그아웃</OutlineButton>
 				<button type="button" className={styles.leave} onClick={() => setLeaving(true)}>
 					탈퇴하기
 				</button>

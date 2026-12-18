@@ -232,3 +232,19 @@ describe("POST /auth/refresh", () => {
 		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM refresh_sessions").get()).toEqual({ n: 1 });
 	});
 });
+
+describe("POST /auth/logout", () => {
+	it("이 기기의 세션을 지우고 기록은 남긴다", async () => {
+		const session = await loggedIn();
+		const res = await post("/auth/logout", session);
+		expect(res.status).toBe(200);
+		expect(setCookies(res).every((c) => c.includes("Max-Age=0"))).toBe(true);
+		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM refresh_sessions").get()).toEqual({ n: 0 });
+		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 1 });
+		expect((await post("/auth/refresh", session)).status).toBe(401);
+	});
+
+	it("세션이 없어도 성공으로 답한다", async () => {
+		expect((await post("/auth/logout")).status).toBe(200);
+	});
+});

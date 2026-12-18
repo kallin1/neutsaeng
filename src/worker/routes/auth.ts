@@ -11,7 +11,7 @@ import {
 	type OAuthDeps,
 	type Provider,
 } from "../oauth.ts";
-import { clearSessionCookies, issueSession, rotateSession } from "../session.ts";
+import { clearSessionCookies, issueSession, revokeSession, rotateSession } from "../session.ts";
 
 const defaultDeps: OAuthDeps = { fetch: (input, init) => fetch(input, init), now: () => new Date() };
 
@@ -23,13 +23,12 @@ export async function handleAuth(request: Request, env: AppEnv, url: URL, deps: 
 		return login[2] ? handleCallback(request, env, url, provider, deps) : startLogin(env, provider);
 	}
 
-	if (request.method === "POST" && url.pathname === "/auth/refresh") {
+	if (request.method === "POST" && (url.pathname === "/auth/refresh" || url.pathname === "/auth/logout")) {
 		if (!isSameOrigin(request, env)) return json({ ok: false, error: "forbidden" }, { status: 403 });
-		return refresh(request, env, deps);
+		return url.pathname === "/auth/refresh" ? refresh(request, env, deps) : logout(request, env);
 	}
 
 	// TODO: 가입 확인 — 만 14세 이상, 약관·개인정보 동의(AI 문구용 데이터가 OpenAI(국외)로 전송됨 고지)
-	// TODO: POST /auth/logout                          로그아웃 — 세션만 폐기, 기록은 그대로
 	// TODO: POST /auth/withdraw                        탈퇴 — users 삭제(CASCADE: 목표·기록·베팅·카드), 소셜 연결 해제
 	return notFound();
 }
@@ -48,6 +47,12 @@ async function refresh(request: Request, env: AppEnv, deps: OAuthDeps): Promise<
 	const rotated = await rotateSession(request, env, deps.now());
 	if (!rotated) return withCookies(json({ ok: false, error: "unauthorized" }, { status: 401 }), clearSessionCookies(env));
 	return withCookies(json({ ok: true }), rotated.cookies);
+}
+
+/** 이 기기의 세션만 지운다. 기록은 그대로. */
+async function logout(request: Request, env: AppEnv): Promise<Response> {
+	await revokeSession(request, env);
+	return withCookies(json({ ok: true }), clearSessionCookies(env));
 }
 
 function withCookies(res: Response, setCookies: readonly string[]): Response {
