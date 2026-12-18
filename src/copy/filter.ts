@@ -8,9 +8,15 @@ import { MAX_CAPTION_LENGTH, MAX_COPY_LENGTH } from "./prompt.ts";
  *  - 한 토큰 안에 있으면: 강한 욕은 막는다. 애매한 말은 토큰이 그 말로 시작하고 뒤가 조사·욕 접미어일 때만 막는다.
  *  - 여러 토큰에 걸치면: 강한 욕은 토큰 경계에서 시작하거나 끝날 때, 애매한 말은 양쪽 다 맞을 때만 막는다.
  * 자음만 쓴 욕(ㅅㅂ)은 따로 본다.
+ *
+ * 어디에 쓰나
+ *  - 본인 기록(목표·한 줄 기록): 혐오·괴롭힘·폭력·성적·자해는 OpenAI 검사가 카테고리로 판단한다(openai.ts).
+ *    여기서는 OpenAI 가 놓칠 수 있는 한국어 혐오 은어(HATE_SLANG)만 본다. 일반 욕설(ㅅㅂ, 시발)은 통과.
+ *  - 친구 이름: AI 가 이름을 부를 수 있어 모든 욕을 막는다.
+ *  - AI 문구 출력: 모든 욕·거친 말·서비스 금지어를 막는다.
  */
 
-/** 강한 욕·혐오 표현. 다른 단어 안에 들어 있어도 막는다. 입력·출력 모두. */
+/** 강한 욕·혐오 표현. 다른 단어 안에 들어 있어도 잡는다. 친구 이름·AI 문구에서 막는다. */
 export const BLOCKED_WORDS: readonly string[] = [
 	"씨발",
 	"씨팔",
@@ -35,14 +41,9 @@ export const BLOCKED_WORDS: readonly string[] = [
 	"쌍놈",
 	"창녀",
 	"걸레년",
-	"한남충",
-	"김치녀",
-	"틀딱",
-	"급식충",
-	"맘충",
 ];
 
-/** 정상 단어 앞부분과 겹치는 욕. 그 말로 시작하는 토큰(뒤는 조사·욕 접미어)일 때만 막는다. 입력·출력 모두. */
+/** 정상 단어 앞부분과 겹치는 욕. 그 말로 시작하는 토큰(뒤는 조사·욕 접미어)일 때만 잡는다. 친구 이름·AI 문구에서 막는다. */
 export const AMBIGUOUS_WORDS: readonly string[] = ["시발", "니미", "애미", "애비", "지랄"];
 
 /** 애매한 말 뒤에 붙으면 욕으로 보는 말(빈 문자열 = 그 말 단독) */
@@ -72,10 +73,28 @@ const AMBIGUOUS_SUFFIXES: readonly string[] = [
 	"하지마",
 ];
 
-/** 자음만 쓴 욕. 입력·출력 모두. */
+/** 자음만 쓴 욕. 친구 이름·AI 문구에서 막는다. */
 export const BLOCKED_JAMO: readonly string[] = ["ㅅㅂ", "ㅆㅂ", "ㅂㅅ", "ㅄ", "ㅈㄹ", "ㄱㅅㄲ", "ㅅㄲ", "ㅈ같"];
 
-/** 사용자 입력엔 허용하지만 AI 문구엔 쓰지 않는 거친 말. 출력에만 검사. */
+/**
+ * 한국어 혐오 은어. OpenAI 검사가 놓칠 수 있어 본인 기록(목표·한 줄 기록)에서도 막는다.
+ * 실제 키 테스트에서 OpenAI 가 잘 잡으면 지운다.
+ */
+export const HATE_SLANG: readonly string[] = [
+	"한남충",
+	"김치녀",
+	"된장녀",
+	"꼴페미",
+	"틀딱",
+	"급식충",
+	"맘충",
+	"짱깨",
+	"쪽바리",
+	"전라디언",
+	"개독",
+];
+
+/** 친구 이름엔 쓸 수 있지만 AI 문구엔 쓰지 않는 거친 말. 출력에만 검사. */
 export const OUTPUT_ONLY_WORDS: readonly string[] = ["존나", "졸라", "ㅈㄴ", "닥쳐", "꺼져", "등신", "찐따", "멍청"];
 
 /**
@@ -136,9 +155,9 @@ function spansTokens(starts: Set<number>, s: number, e: number): boolean {
 	return false;
 }
 
-function hasStrongWord(text: string): boolean {
+function hasStrongWord(text: string, words: readonly string[]): boolean {
 	const { joined, starts, ends } = joinTokens(tokensOf(text));
-	return BLOCKED_WORDS.some((w) =>
+	return words.some((w) =>
 		indexesOf(joined, w).some((s) => {
 			const e = s + w.length;
 			return !spansTokens(starts, s, e) || starts.has(s) || ends.has(e);
@@ -172,14 +191,27 @@ function containsAny(text: string, words: readonly string[]): boolean {
 	return words.some((w) => t.includes(cleanKeepJamo(w)));
 }
 
-/** 욕·혐오 표현이 있는지(입력·출력 공통) */
+/** 욕·혐오 표현이 있는지(친구 이름·AI 문구용) */
 export function hasProfanity(text: string): boolean {
-	return hasStrongWord(text) || hasAmbiguousWord(text) || hasJamoWord(text, BLOCKED_JAMO);
+	return (
+		hasStrongWord(text, BLOCKED_WORDS) ||
+		hasStrongWord(text, HATE_SLANG) ||
+		hasAmbiguousWord(text) ||
+		hasJamoWord(text, BLOCKED_JAMO)
+	);
 }
 
-/** 사용자 입력(목표, 한 줄 기록, 친구 이름)이 AI 에 보내도 되는지 */
+/**
+ * 본인 기록(목표, 한 줄 기록)을 AI 에 보내도 되는지. 한국어 혐오 은어만 본다.
+ * 혐오·괴롭힘·폭력·성적·자해는 생성 요청 안의 OpenAI 검사가 판단한다(걸리면 input_blocked).
+ */
 export function isInputAllowed(...texts: readonly (string | undefined)[]): boolean {
-	return texts.every((t) => t === undefined || !hasProfanity(t));
+	return texts.every((t) => t === undefined || !hasStrongWord(t, HATE_SLANG));
+}
+
+/** 친구 표시 이름을 AI 에 보내도 되는지. AI 가 이름을 부를 수 있어 모든 욕을 막는다. */
+export function isNameAllowed(...names: readonly string[]): boolean {
+	return names.every((n) => !hasProfanity(n));
 }
 
 /** 목표가 위험한 목표인지 */

@@ -90,11 +90,23 @@ describe("generateRealtimeCopy", () => {
 		expect(deps.fetch).not.toHaveBeenCalled();
 	});
 
-	it("입력에 욕설이 있으면 부르지 않는다", async () => {
+	it("입력에 한국어 혐오 은어가 있으면 부르지 않는다", async () => {
 		const deps = depsWith();
-		const out = await generateRealtimeCopy({ ...realtime, note: "아 씨 발 힘들다" }, deps);
+		const out = await generateRealtimeCopy({ ...realtime, note: "틀딱 소리 듣기 싫어서 함" }, deps);
 		expect(out.copy).toMatchObject({ source: "common", reason: "input_blocked" });
 		expect(deps.fetch).not.toHaveBeenCalled();
+	});
+
+	it("한 줄 기록의 일반 욕설은 그대로 AI 에 넘긴다", async () => {
+		const deps = depsWith(aiResponse({ text: "추위를 이긴 자, 오늘의 주인공", meme: null }));
+		const out = await generateRealtimeCopy({ ...realtime, note: "아 씨 발 추워 ㅅㅂ" }, deps);
+		expect(out.copy).toMatchObject({ source: "ai", text: "추위를 이긴 자, 오늘의 주인공" });
+	});
+
+	it("AI 가 욕을 따라 쓰면 그 문구는 버리고 대체한다", async () => {
+		const deps = depsWith(aiResponse({ text: "ㅅㅂ 추운데 해냄", meme: null }));
+		const out = await generateRealtimeCopy({ ...realtime, note: "아 씨 발 추워", spare }, deps);
+		expect(out.copy).toMatchObject({ source: "spare", reason: "bad_output" });
 	});
 
 	it("5초를 넘기면 재시도 없이 예비 문구", async () => {
