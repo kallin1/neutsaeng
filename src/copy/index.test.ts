@@ -9,7 +9,7 @@ import {
 	type CopyDeps,
 	type RealtimeCopyInput,
 } from "./index.ts";
-import { COPY_MODEL, MODERATION_MODEL, OPENAI_RESPONSES_URL, REALTIME_TIMEOUT_MS } from "./openai.ts";
+import { COPY_MODEL, MODERATION_MODEL, OPENAI_RESPONSES_URL, REALTIME_REASONING_EFFORT, REALTIME_TIMEOUT_MS } from "./openai.ts";
 
 const context: CopyContext = {
 	goal: "매일 기타 연습 20분",
@@ -71,6 +71,7 @@ describe("generateRealtimeCopy", () => {
 		expect(body.text.format.type).toBe("json_schema");
 		expect((init!.headers as Record<string, string>).authorization).toBe("Bearer test-key");
 		expect(init!.signal).toBeInstanceOf(AbortSignal);
+		expect(body.reasoning).toEqual({ effort: REALTIME_REASONING_EFFORT });
 	});
 
 	it("목록에 있는 짤은 붙이고, 없는 짤은 빼고 문구만 쓴다", async () => {
@@ -171,6 +172,13 @@ describe("generateRealtimeCopy", () => {
 });
 
 describe("generatePregenCopies", () => {
+	it("요청: 시간이 넉넉하니 추론 강도를 낮추지 않는다", async () => {
+		const deps = depsWith(aiResponse({ praise: praiseJson, roast: roastJson }));
+		await generatePregenCopies(context, deps);
+		const body = JSON.parse(deps.fetch.mock.calls[0]![1]!.body as string);
+		expect(body.reasoning).toBeUndefined();
+	});
+
 	it("AI 1번으로 그날의 칭찬과 돌려까기를 함께 받는다", async () => {
 		const deps = depsWith(aiResponse({ praise: praiseJson, roast: roastJson }));
 		const out = await generatePregenCopies(context, deps);

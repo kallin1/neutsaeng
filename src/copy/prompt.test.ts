@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildPregenPrompt, buildRealtimePrompt, MAX_BETTOR_NAMES, praiseLevel } from "./prompt.ts";
+import { MEME_PHRASES } from "./memes.ts";
+import {
+	buildPregenPrompt,
+	buildRealtimePrompt,
+	MAX_BETTOR_NAMES,
+	MEME_HINT_COUNT,
+	pickMemeHints,
+	praiseLevel,
+} from "./prompt.ts";
 import type { CopyContext, RealtimeCopyInput } from "./types.ts";
 
 const context: CopyContext = {
@@ -84,14 +92,44 @@ describe("praiseLevel", () => {
 		progress: { dayIndex, joinedDays, successDays: streak, streak },
 	});
 
-	it("연속 성공일수록 오르고 5를 넘지 않는다", () => {
-		expect(praiseLevel(at(1, 0))).toBe(1);
+	it("첫날도 3부터, 연속 성공일수록 오르고 5를 넘지 않는다", () => {
+		expect(praiseLevel(at(1, 0))).toBe(3);
 		expect(praiseLevel(at(5, 4))).toBe(3);
+		expect(praiseLevel(at(6, 5))).toBe(4);
 		expect(praiseLevel(at(9, 9))).toBe(5);
 	});
 
 	it("마지막 날은 연속과 상관없이 5", () => {
 		expect(praiseLevel(at(10, 0))).toBe(5);
 		expect(praiseLevel(at(1, 0, 1))).toBe(5);
+	});
+});
+
+describe("pickMemeHints", () => {
+	it("그 종류 목록에서 서로 다른 후보를 정해진 개수만큼 고른다", () => {
+		for (const kind of ["praise", "roast"] as const) {
+			const hints = pickMemeHints(kind, () => 0.999);
+			expect(hints).toHaveLength(MEME_HINT_COUNT);
+			expect(new Set(hints).size).toBe(MEME_HINT_COUNT);
+			for (const h of hints) expect(MEME_PHRASES[kind]).toContain(h);
+		}
+	});
+
+	it("무작위 값이 다르면 다른 후보가 나온다", () => {
+		expect(pickMemeHints("praise", () => 0)).not.toEqual(pickMemeHints("praise", () => 0.5));
+	});
+
+	it("실시간은 그 종류 후보를, 사전 생성은 칭찬·돌려까기 후보를 각각 데이터에 넣는다", () => {
+		const r = () => 0;
+		expect(dataOf(buildRealtimePrompt(realtime, undefined, r)).memeHints).toEqual(pickMemeHints("praise", r));
+		const pregen = dataOf(buildPregenPrompt(context, undefined, r)).memeHints;
+		expect(pregen.praise).toEqual(pickMemeHints("praise", r));
+		expect(pregen.roast).toEqual(pickMemeHints("roast", r));
+	});
+
+	it("후보는 사용자 데이터에만 들어가 지시문(캐시되는 앞부분)은 그대로다", () => {
+		const a = buildRealtimePrompt(realtime, undefined, () => 0);
+		const b = buildRealtimePrompt(realtime, undefined, () => 0.5);
+		expect(a[0]!.content).toBe(b[0]!.content);
 	});
 });
