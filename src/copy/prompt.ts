@@ -64,10 +64,10 @@ function contextData(c: CopyContext) {
 	};
 }
 
-/** 칭찬 강도 1~5. 연속 성공일수록 오르고 마지막 날은 최고. */
+/** 칭찬 강도 1~5. 연속 성공일수록 오르고 마지막 날은 최고. 칭찬은 그날 성공한 경우라 그날까지 센다(streak + 1). */
 export function praiseLevel(c: CopyContext): number {
 	if (c.progress.dayIndex >= c.progress.joinedDays) return 5;
-	return Math.min(5, 1 + Math.floor(c.progress.streak / 2));
+	return Math.min(5, 1 + Math.floor((c.progress.streak + 1) / 2));
 }
 
 /** epoch ms → 한국 시각 "HH:MM" */
@@ -95,7 +95,7 @@ const BASE_INSTRUCTIONS = `너는 "늦생"의 문구 담당이다. 늦생은 연
 
 ## 재료 쓰는 법
 - goal: 목표. 자연스럽게 녹인다.
-- dayIndex/joinedDays: 참여 며칠째/전체 참여 일수. successDays: 지금까지 성공 일수. streak: 연속 성공.
+- dayIndex/joinedDays: 참여 며칠째/전체 참여 일수. successDays: 그 전날까지 성공 일수. streak: 그 전날까지 연속 성공(그날은 넣지 않은 값).
 - praiseLevel(1~5): 칭찬 강도. 5면 최고 강도. isLastDay 면 마지막 날이다.
 - bets: 친구들이 성공/실패에 건 수. bettorNames 중 최대 1명만 "○○ 님"으로 부를 수 있다. 친구를 깎아내리지 않는다.
 - note: 오늘 한 줄 기록(있을 때). checkedAtKst: 체크한 한국 시각(새벽이면 아슬아슬함을 살린다).

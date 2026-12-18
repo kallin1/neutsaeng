@@ -8,6 +8,7 @@ description: src/copy 의 칭찬·돌려까기 문구 생성(AI 프롬프트, �
 ## 범위
 - src/copy/**
   - index.ts: generatePregenCopies(사전 생성, 실패 시 { ok: false }) / generateRealtimeCopy(재생성·조회 시점 생성)
+  - plan.ts(흐름 판단, 순수 함수): progressOf, isAiAllowed/pregenBatchLimit(하루 상한), pickPregenTargets/nextPregenState/tallyPregen(사전 생성 대상·재시도 상태·지표), planCopy/resolveCopy(문구 조회), copyLogFields(로그 필드). DB·cron·API 연결은 Worker 쪽이 한다.
   - prompt.ts(지시문·데이터 구성), openai.ts(호출·응답 읽기), output.ts(스키마·출력 파싱), filter.ts(금칙어)
   - examples.ts(톤 예시), memes.ts(밈 표현), fallback.ts(공용 문구), result.ts(결과 총평 템플릿)
 - 모델: gpt-6-luna(OpenAI Responses API), 검사: 생성 요청 안의 omni-moderation-latest

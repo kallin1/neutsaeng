@@ -18,6 +18,7 @@ import type {
 export type * from "./types.ts";
 export { isDangerousGoal } from "./filter.ts";
 export { resultComment } from "./result.ts";
+export * from "./plan.ts";
 
 /**
  * 사전 생성(cron, 사람 1명, 그날 하루분). AI 1번 호출로 칭찬과 돌려까기를 함께 받는다.
