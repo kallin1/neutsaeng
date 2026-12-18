@@ -10,15 +10,18 @@
 /** praise: 체크했을 때 칭찬 / roast: 안 했을 때 돌려까기 */
 export type CopyKind = "praise" | "roast";
 
-/** 지금까지의 달성 현황 */
+/**
+ * 지금까지의 달성 현황.
+ * successDays·streak 은 문구를 쓸 그날의 전날까지 확정된 값이다(그날은 아직 판정 전이라 넣지 않는다).
+ */
 export interface Progress {
 	/** 참여 몇 번째 날인지(등록한 날이 1) */
 	dayIndex: number;
 	/** 참여 일수(등록한 날 ~ 12/31) */
 	joinedDays: number;
-	/** 확정된 성공 일수 */
+	/** 전날까지 확정된 성공 일수 */
 	successDays: number;
-	/** 지금 이어지는 연속 성공 일수. 칭찬 강도에 쓴다. */
+	/** 전날까지 이어진 연속 성공 일수. 칭찬 강도에 쓴다. */
 	streak: number;
 }
 
