@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiFetch } from "./session.ts";
+import { apiFetch, fetchMe } from "./session.ts";
 
 /** 경로별로 차례대로 줄 응답 상태 */
 function stubFetch(responses: Record<string, number[]>) {
@@ -35,5 +35,19 @@ describe("apiFetch", () => {
 		const fetch = stubFetch({ "/api/me": [401, 401, 200, 200], "/auth/refresh": [200] });
 		await Promise.all([apiFetch("/api/me"), apiFetch("/api/me")]);
 		expect(paths(fetch).filter((p) => p === "/auth/refresh")).toHaveLength(1);
+	});
+});
+
+describe("fetchMe", () => {
+	it("로그인했으면 내 정보, 아니면 null", async () => {
+		stubFetch({ "/api/me": [200] });
+		expect(await fetchMe()).toEqual({ displayName: "참여자", provider: "kakao" });
+		stubFetch({ "/api/me": [401], "/auth/refresh": [401] });
+		expect(await fetchMe()).toBeNull();
+	});
+
+	it("네트워크 오류도 null", async () => {
+		vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
+		expect(await fetchMe()).toBeNull();
 	});
 });

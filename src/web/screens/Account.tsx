@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useRouteLoaderData } from "react-router";
 import { Avatar } from "../components/Avatar.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { Card } from "../components/Card.tsx";
@@ -8,6 +8,7 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { monthDay } from "../format.ts";
 import { me } from "../mock.ts";
+import { type Me } from "../session.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Account.module.css";
 
@@ -17,6 +18,8 @@ export function Account() {
 	const navigate = useNavigate();
 	const { name } = useMockState();
 	const [leaving, setLeaving] = useState(false);
+	// 로컬 개발용 사용자는 제공자가 없어 예시 값을 쓴다.
+	const provider = (useRouteLoaderData("session") as Me | undefined)?.provider ?? me.loginProvider;
 
 	return (
 		<Screen label="내 계정">
@@ -31,7 +34,7 @@ export function Account() {
 					<div className={styles.profileText}>
 						<div className={styles.name}>{name}</div>
 						<div className={styles.meta}>
-							<span className={styles.provider}>{PROVIDER_LABEL[me.loginProvider]}</span>로 로그인 ·{" "}
+							<span className={styles.provider}>{PROVIDER_LABEL[provider]}</span>로 로그인 ·{" "}
 							{monthDay(me.joinedDate)} 가입
 						</div>
 					</div>

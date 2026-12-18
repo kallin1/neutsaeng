@@ -2,6 +2,12 @@
  * 세션(로그인 상태) 클라이언트. 세션 토큰은 HttpOnly 쿠키라 화면에서 읽지 않고, API 응답으로만 판단한다.
  */
 
+export interface Me {
+	displayName: string;
+	/** 로컬 개발용 사용자는 null */
+	provider: "kakao" | "google" | null;
+}
+
 let refreshing: Promise<boolean> | null = null;
 
 /**
@@ -25,4 +31,16 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
 	const res = await send();
 	if (res.status !== 401 || !(await refreshSession())) return res;
 	return send();
+}
+
+/** 로그인했으면 내 정보, 아니면 null(네트워크 오류 포함) */
+export async function fetchMe(): Promise<Me | null> {
+	try {
+		const res = await apiFetch("/api/me");
+		if (!res.ok) return null;
+		const body = (await res.json()) as { user?: Me };
+		return body.user ?? null;
+	} catch {
+		return null;
+	}
 }
