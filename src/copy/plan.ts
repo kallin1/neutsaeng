@@ -8,7 +8,7 @@
 // 문구 조회(/api/copy):
 //   저장된 문구가 없으면 resolveCopy → shouldSave 면 결과를 저장(다음 조회부터 그대로 반환).
 
-import { daysBetween } from "../shared/day.ts";
+import { addDays, daysBetween } from "../shared/day.ts";
 import { fromPregen, generateRealtimeCopy } from "./index.ts";
 import type {
 	CopyContext,
@@ -45,6 +45,25 @@ export function progressOf(
 		successDays: confirmed.successDays,
 		streak: confirmed.streak,
 	};
+}
+
+/** 확정된 판정 한 건 */
+export interface JudgmentRow {
+	judgeDate: string;
+	success: boolean;
+}
+
+/** 그날의 전날까지 확정된 성공 일수와 연속 성공 일수(그날 이후 판정은 무시) */
+export function confirmedProgressOf(
+	judgments: readonly JudgmentRow[],
+	judgeDate: string,
+): { successDays: number; streak: number } {
+	const before = judgments.filter((j) => j.judgeDate < judgeDate);
+	const successDays = before.filter((j) => j.success).length;
+	const byDate = new Map(before.map((j) => [j.judgeDate, j.success]));
+	let streak = 0;
+	for (let d = addDays(judgeDate, -1); byDate.get(d) === true; d = addDays(d, -1)) streak++;
+	return { successDays, streak };
 }
 
 // ── 하루 AI 상한 ────────────────────────────────────────
@@ -113,11 +132,11 @@ export function isPregenTarget(c: PregenCandidate, today: string): boolean {
 }
 
 /** 대상만 골라 최근 접속순으로 limit 명. 같은 날 접속이면 시도가 적은 사람 먼저. */
-export function pickPregenTargets(
-	candidates: readonly PregenCandidate[],
+export function pickPregenTargets<C extends PregenCandidate>(
+	candidates: readonly C[],
 	today: string,
 	limit: number = PREGEN_BATCH_SIZE,
-): PregenCandidate[] {
+): C[] {
 	return candidates
 		.filter((c) => isPregenTarget(c, today))
 		.sort(
@@ -218,6 +237,8 @@ export interface CopyRequest {
 	note?: string;
 	/** 체크 시각(praise 만, 서버가 저장한 epoch ms) */
 	checkedAt?: number;
+	/** 공용 문구를 고를 seed(fallbackSeed(userId, judgeDate)) */
+	fallbackSeed?: number;
 }
 
 export type CopyPlan =
@@ -233,6 +254,10 @@ function hasNote(note: string | undefined): note is string {
 	return note !== undefined && note.trim().length > 0;
 }
 
+function seedOf(req: CopyRequest): { fallbackSeed?: number } {
+	return req.fallbackSeed === undefined ? {} : { fallbackSeed: req.fallbackSeed };
+}
+
 /** 어떤 문구를 보여줄지 정한다(AI 를 부르지 않음) */
 export function planCopy(req: CopyRequest): CopyPlan {
 	if (req.stored) return { action: "stored", copy: req.stored };
@@ -246,6 +271,7 @@ export function planCopy(req: CopyRequest): CopyPlan {
 				note: req.note.trim(),
 				checkedAt: req.checkedAt,
 				spare: req.pregen,
+				...seedOf(req),
 			},
 		};
 	}
@@ -258,6 +284,7 @@ export function planCopy(req: CopyRequest): CopyPlan {
 			...req.context,
 			kind: req.kind,
 			...(req.kind === "praise" ? { checkedAt: req.checkedAt } : {}),
+			...seedOf(req),
 		},
 	};
 }
