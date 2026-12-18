@@ -1,5 +1,5 @@
 import { pickFallback } from "./fallback.ts";
-import { isInputAllowed } from "./filter.ts";
+import { isInputAllowed, isNameAllowed } from "./filter.ts";
 import { callOpenAI, PREGEN_TIMEOUT_MS, REALTIME_TIMEOUT_MS } from "./openai.ts";
 import { parseCopyItem, PREGEN_SCHEMA, REALTIME_SCHEMA } from "./output.ts";
 import { buildPregenPrompt, buildRealtimePrompt } from "./prompt.ts";
@@ -27,7 +27,7 @@ export * from "./plan.ts";
  */
 export async function generatePregenCopies(input: PregenCopyInput, deps: CopyDeps): Promise<PregenCopyResult> {
 	if (!deps.aiAllowed) return { ok: false, reason: "ai_off", aiCalls: 0 };
-	if (!isInputAllowed(input.goal, ...(input.bets?.bettorNames ?? []))) {
+	if (!isInputAllowed(input.goal) || !isNameAllowed(...(input.bets?.bettorNames ?? []))) {
 		return { ok: false, reason: "input_blocked", aiCalls: 0 };
 	}
 
@@ -50,7 +50,7 @@ export async function generatePregenCopies(input: PregenCopyInput, deps: CopyDep
  */
 export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyDeps): Promise<RealtimeCopyResult> {
 	if (!deps.aiAllowed) return { copy: fallbackFor(input, "ai_off"), aiCalls: 0 };
-	if (!isInputAllowed(input.goal, input.note, ...(input.bets?.bettorNames ?? []))) {
+	if (!isInputAllowed(input.goal, input.note) || !isNameAllowed(...(input.bets?.bettorNames ?? []))) {
 		return { copy: fallbackFor(input, "input_blocked"), aiCalls: 0 };
 	}
 

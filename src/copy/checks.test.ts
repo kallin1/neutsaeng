@@ -1,18 +1,71 @@
 import { describe, expect, it } from "vitest";
 import { TONE_EXAMPLES } from "./examples.ts";
 import { FALLBACK_COPIES } from "./fallback.ts";
-import { isCaptionAllowed, isCopyTextAllowed, isDangerousGoal, isInputAllowed } from "./filter.ts";
+import { isCaptionAllowed, isCopyTextAllowed, isDangerousGoal, isInputAllowed, isNameAllowed } from "./filter.ts";
 import { readModeration, readOutputText } from "./openai.ts";
 import { resultComment } from "./result.ts";
 
 describe("금칙어 검사", () => {
-	it("띄어쓰기·기호로 피해도 잡는다", () => {
-		expect(isInputAllowed("아 씨.발")).toBe(false);
-		expect(isInputAllowed("병 신")).toBe(false);
-	});
-
 	it("정상 입력과 예외 단어는 통과", () => {
 		expect(isInputAllowed("하루 30분 운동", undefined, "오늘이 시발점")).toBe(true);
+		expect(isNameAllowed("오늘이 시발점")).toBe(true);
+	});
+
+	it("두 단어 경계에 우연히 생긴 금칙어는 통과(오탐 방지, 가장 엄격한 이름 검사 기준)", () => {
+		for (const s of [
+			"언니 미역국 끓여줌",
+			"출시 발표 준비",
+			"애 미술학원 데려다주기",
+			"매일 애비뉴 산책",
+			"아씨 발로 차기 연습",
+			"도시 발전 공부",
+			"출시발표 준비",
+			"지랄탄 아님 지라니 문서 보기",
+		]) {
+			expect(isNameAllowed(s), s).toBe(true);
+		}
+	});
+
+	it("애매한 말은 단독이거나 조사·욕 접미어가 붙을 때만 잡는다", () => {
+		for (const s of ["시발", "아 시발", "시발 진짜", "니미럴", "애미야", "애비 없는", "지랄하네", "시 발"]) {
+			expect(isNameAllowed(s), s).toBe(false);
+		}
+	});
+
+	it("강한 욕은 단어 안에 있어도, 띄어 쓰거나 기호를 넣어도 잡는다", () => {
+		for (const s of ["씨발놈아", "씨 발놈", "아 씨.발", "개 새끼", "병-신", "좆같네", "미친놈 같은"]) {
+			expect(isNameAllowed(s), s).toBe(false);
+		}
+	});
+
+	it("자음만 쓴 욕을 잡는다", () => {
+		for (const s of ["ㅅㅂ 오늘도", "ㅆ ㅂ", "ㅂㅅ같이", "ㅈㄹ", "ㅄ"]) {
+			expect(isNameAllowed(s), s).toBe(false);
+		}
+		expect(isNameAllowed("ㅋㅋ 오늘도 성공 ㅎㅎ")).toBe(true);
+	});
+
+	it("본인 기록(목표·한 줄 기록)은 일반 욕설을 통과시키고 한국어 혐오 은어만 막는다", () => {
+		for (const s of ["ㅅㅂ 겨우 했다", "아 씨발 추워", "시발 진짜 힘들었음", "존나 힘들어도 운동", "병신같이 늦잠"]) {
+			expect(isInputAllowed(s), s).toBe(true);
+		}
+		for (const s of ["한남충 보기 싫어서 운동", "틀딱 소리 듣기 싫음", "김 치 녀"]) {
+			expect(isInputAllowed(s), s).toBe(false);
+		}
+	});
+
+	it("친구 이름은 모든 욕을 막는다", () => {
+		expect(isNameAllowed("민지", "가람")).toBe(true);
+		expect(isNameAllowed("민지", "ㅅㅂ")).toBe(false);
+		expect(isNameAllowed("틀딱")).toBe(false);
+	});
+
+	it("AI 문구엔 욕·거친 말을 쓰지 않는다", () => {
+		expect(isCopyTextAllowed("ㅅㅂ 대단해요")).toBe(false);
+		expect(isCopyTextAllowed("시발 대단해요")).toBe(false);
+		expect(isCopyTextAllowed("존나 대단해요")).toBe(false);
+		expect(isCopyTextAllowed("ㅈㄴ 대단해요")).toBe(false);
+		expect(isCopyTextAllowed("미친 집중력이네요")).toBe(true);
 	});
 
 	it("위험한 목표를 잡고, 간헐적 단식 같은 일반 목표는 통과", () => {
@@ -41,13 +94,27 @@ describe("금칙어 검사", () => {
 
 describe("OpenAI 응답 읽기", () => {
 	it("검사 결과: 양쪽 다 있어야 하고, 오류면 없는 것으로 본다", () => {
-		expect(readModeration({ moderation: { input: { flagged: false }, output: { flagged: true } } })).toEqual({
-			inputFlagged: false,
+		const ok = { flagged: false };
+		expect(readModeration({ moderation: { input: ok, output: { flagged: true } } })).toEqual({
+			inputBlocked: false,
 			outputFlagged: true,
 		});
 		expect(readModeration({})).toBe("missing");
-		expect(readModeration({ moderation: { input: { flagged: false } } })).toBe("missing");
-		expect(readModeration({ moderation: { input: { type: "error" }, output: { flagged: false } } })).toBe("missing");
+		expect(readModeration({ moderation: { input: ok } })).toBe("missing");
+		expect(readModeration({ moderation: { input: { type: "error" }, output: ok } })).toBe("missing");
+	});
+
+	it("입력은 혐오·괴롭힘·폭력·성적·자해 카테고리만 막는다", () => {
+		const read = (categories: Record<string, boolean>) =>
+			readModeration({ moderation: { input: { flagged: true, categories }, output: { flagged: false } } });
+		for (const c of ["hate", "harassment/threatening", "violence", "sexual/minors", "self-harm/intent"]) {
+			expect(read({ [c]: true }), c).toMatchObject({ inputBlocked: true });
+		}
+		expect(read({ illicit: true, hate: false })).toMatchObject({ inputBlocked: false });
+		// 카테고리가 없으면 flagged 로 판단
+		expect(readModeration({ moderation: { input: { flagged: true }, output: { flagged: false } } })).toMatchObject({
+			inputBlocked: true,
+		});
 	});
 
 	it("출력 글: message 의 output_text 만 읽고 거절은 없음으로 본다", () => {
