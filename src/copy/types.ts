@@ -58,6 +58,8 @@ export interface RealtimeCopyInput extends CopyContext {
 	checkedAt?: number;
 	/** 같은 종류의 사전 생성 문구. AI 가 안 되면 이걸 쓴다. 없으면 공용 문구. */
 	spare?: CopyText;
+	/** 공용 문구를 고를 seed(fallbackSeed(userId, judgeDate)). 없으면 dayIndex. */
+	fallbackSeed?: number;
 }
 
 /** 짤과 자막. 짤 이미지는 라이브러리에서 고르고 AI 는 자막만 쓴다. */

@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 
 export type * from "./types.ts";
+export { fallbackSeed } from "./fallback.ts";
 export { isDangerousGoal } from "./filter.ts";
 export { resultComment } from "./result.ts";
 export * from "./plan.ts";
@@ -63,7 +64,7 @@ export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyD
 /** 실시간 실패 시: 사전 생성 문구가 있으면 그것, 없으면 공용 문구 */
 function fallbackFor(input: RealtimeCopyInput, reason: FallbackReason): CopyResult {
 	if (input.spare) return { ...input.spare, kind: input.kind, source: "spare", reason };
-	return commonCopy(input.kind, input.progress.dayIndex, reason);
+	return commonCopy(input.kind, input.fallbackSeed ?? input.progress.dayIndex, reason);
 }
 
 /** 공용 문구 */

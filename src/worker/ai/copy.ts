@@ -5,6 +5,7 @@
 import {
 	confirmedProgressOf,
 	copyLogFields,
+	fallbackSeed,
 	isAiAllowed,
 	progressOf,
 	resolveCopy,
@@ -90,6 +91,7 @@ export async function getCopy(deps: AiServiceDeps, userId: string, judgeDate: st
 				// TODO: 베팅 테이블이 생기면 나한테 건 베팅 현황(bets)을 넣는다.
 			},
 			pregen: pregenCopy,
+			fallbackSeed: fallbackSeed(userId, judgeDate),
 			...(checkRow ? { note: checkRow.note ?? undefined, checkedAt: checkRow.checked_at } : {}),
 		},
 		{

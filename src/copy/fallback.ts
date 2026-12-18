@@ -20,7 +20,7 @@ export const FALLBACK_COPIES: Record<CopyKind, readonly string[]> = {
 	],
 	roast: [
 		"어제는 쉬셨군요. 목표도 같이 쉬었대요. 오늘은 둘 다 출근해 볼까요?",
-		"오늘 하루를 온전히 휴식에 바친 그 결단력, 존경합니다.",
+		"어제 하루를 온전히 휴식에 바친 그 결단력, 존경합니다.",
 		"목표가 어제 하루 종일 기다렸대요. 연락은 없었고요.",
 		"내일부터 한다던 그 다짐, 오늘이 그 내일이에요.",
 		"어제 체크 버튼이 손가락 기다리다 잠들었대요.",
@@ -31,6 +31,19 @@ export const FALLBACK_COPIES: Record<CopyKind, readonly string[]> = {
 		"역시 이불 밖은 위험했나 봐요. 오늘은 한 발만 나와 볼까요?",
 	],
 };
+
+/**
+ * 공용 문구를 고를 때 쓰는 seed. 사용자·판정일마다 달라서 같은 날 여러 명이 대체돼도 문구가 섞인다.
+ * (FNV-1a 32비트. 보안 용도 아님)
+ */
+export function fallbackSeed(...parts: readonly string[]): number {
+	let h = 0x811c9dc5;
+	for (const ch of parts.join("|")) {
+		h ^= ch.codePointAt(0)!;
+		h = Math.imul(h, 0x01000193) >>> 0;
+	}
+	return h;
+}
 
 /** 대체 문구 하나를 고른다. seed 가 같으면 같은 문구. */
 export function pickFallback(kind: CopyKind, seed = 0): string {

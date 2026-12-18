@@ -237,6 +237,8 @@ export interface CopyRequest {
 	note?: string;
 	/** 체크 시각(praise 만, 서버가 저장한 epoch ms) */
 	checkedAt?: number;
+	/** 공용 문구를 고를 seed(fallbackSeed(userId, judgeDate)) */
+	fallbackSeed?: number;
 }
 
 export type CopyPlan =
@@ -252,6 +254,10 @@ function hasNote(note: string | undefined): note is string {
 	return note !== undefined && note.trim().length > 0;
 }
 
+function seedOf(req: CopyRequest): { fallbackSeed?: number } {
+	return req.fallbackSeed === undefined ? {} : { fallbackSeed: req.fallbackSeed };
+}
+
 /** 어떤 문구를 보여줄지 정한다(AI 를 부르지 않음) */
 export function planCopy(req: CopyRequest): CopyPlan {
 	if (req.stored) return { action: "stored", copy: req.stored };
@@ -265,6 +271,7 @@ export function planCopy(req: CopyRequest): CopyPlan {
 				note: req.note.trim(),
 				checkedAt: req.checkedAt,
 				spare: req.pregen,
+				...seedOf(req),
 			},
 		};
 	}
@@ -277,6 +284,7 @@ export function planCopy(req: CopyRequest): CopyPlan {
 			...req.context,
 			kind: req.kind,
 			...(req.kind === "praise" ? { checkedAt: req.checkedAt } : {}),
+			...seedOf(req),
 		},
 	};
 }

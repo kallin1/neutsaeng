@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CopyContext, CopyDeps, CopyResult, PregenCopyResult } from "./index.ts";
+import { pickFallback } from "./fallback.ts";
+import { fallbackSeed, type CopyContext, type CopyDeps, type CopyResult, type PregenCopyResult } from "./index.ts";
 import {
 	confirmedProgressOf,
 	copyLogFields,
@@ -275,5 +276,22 @@ describe("copyLogFields", () => {
 		const fields = copyLogFields({ kind: "praise", text: "비밀 문구", source: "spare", reason: "timeout" }, 1);
 		expect(fields).toEqual({ kind: "praise", source: "spare", reason: "timeout", hasMeme: false, aiCalls: 1 });
 		expect(JSON.stringify(fields)).not.toContain("비밀 문구");
+	});
+});
+
+describe("공용 문구 섞기", () => {
+	it("사용자·판정일이 다르면 seed 가 달라 같은 날에도 문구가 섞인다", () => {
+		const texts = new Set(
+			Array.from({ length: 20 }, (_, i) => pickFallback("praise", fallbackSeed(`user-${i}`, "2026-12-24"))),
+		);
+		expect(texts.size).toBeGreaterThan(3);
+		expect(fallbackSeed("u", "2026-12-24")).toBe(fallbackSeed("u", "2026-12-24"));
+		expect(fallbackSeed("u", "2026-12-24")).not.toBe(fallbackSeed("u", "2026-12-25"));
+	});
+
+	it("AI 실패로 공용 문구가 나갈 때 넘긴 seed 로 고른다", async () => {
+		const seed = fallbackSeed("u", "2026-12-24");
+		const r = await resolveCopy({ kind: "roast", context, fallbackSeed: seed }, { ...aiDeps(), aiAllowed: false });
+		expect(r.copy.text).toBe(pickFallback("roast", seed));
 	});
 });
