@@ -4,6 +4,8 @@ import type { CopyContext, CopyKind, MemeOption, PregenCopyInput, RealtimeCopyIn
 
 /** 문구 최대 길이 */
 export const MAX_COPY_LENGTH = 60;
+/** 모델에게 주는 목표 길이. 상한(60자)을 그대로 주면 넘기는 일이 잦아(실측 12개 중 2개) 버려지므로 낮게 잡는다. */
+export const TARGET_COPY_LENGTH = 35;
 /** 짤 자막 한 줄 최대 길이(제안값) */
 export const MAX_CAPTION_LENGTH = 20;
 /** 프롬프트에 넣는 건 친구 이름 최대 개수 */
@@ -42,12 +44,14 @@ export function buildRealtimePrompt(
 ): PromptMessage[] {
 	const memeHints = pickMemeHints(input.kind, random);
 	if (input.kind === "roast") return build(REALTIME_ROAST_TASK, { ...contextData(input), memeHints }, memes);
+	const note = input.note?.trim() ? input.note : null;
 	return build(
 		REALTIME_PRAISE_TASK,
 		{
 			...contextData(input),
 			memeHints,
-			note: input.note ?? null,
+			style: note === null ? null : pickPraiseStyle(random),
+			note,
 			checkedAtKst: input.checkedAt === undefined ? null : kstTime(input.checkedAt),
 		},
 		memes,
@@ -103,6 +107,18 @@ export function pickMemeHints(kind: CopyKind, random: () => number = Math.random
 	return picked;
 }
 
+/**
+ * 한 줄 기록이 있는 칭찬에서 기록 대신 밈으로만 쓰는 비율.
+ * 매번 기록만 받아 쓰면 뻔해져서 가끔 비튼다. 모델에게 "가끔"을 맡기면 한쪽으로 몰려서 서버가 정한다.
+ */
+export const MEME_ONLY_PRAISE_RATE = 0.3;
+
+export type PraiseStyle = "note" | "meme";
+
+export function pickPraiseStyle(random: () => number = Math.random): PraiseStyle {
+	return random() < MEME_ONLY_PRAISE_RATE ? "meme" : "note";
+}
+
 /** epoch ms → 한국 시각 "HH:MM" */
 function kstTime(ms: number): string {
 	return new Date(ms + 9 * 60 * 60 * 1000).toISOString().slice(11, 16);
@@ -119,7 +135,7 @@ const BASE_INSTRUCTIONS = `너는 "늦생"의 문구 담당이다. 늦생은 연
 체크하면 과하게 칭찬하고, 안 하면 칭찬하는 척 돌려깐다. 세계관 없이 말투로 웃긴다. B급 개그.
 
 ## 지킬 것
-- 한국어 존댓말, 한 문구 ${MAX_COPY_LENGTH}자 이하, 한두 문장.
+- 한국어 존댓말, 한두 문장. 한 문구 ${TARGET_COPY_LENGTH}자 안팎. ${MAX_COPY_LENGTH}자를 넘으면 버려지니 길면 밈이나 재료 하나를 뺀다.
 - 칭찬은 과하게. 돌려까기는 칭찬하는 척하면서 꼬집는다. 목표는 상처가 아니라 웃음이다.
 - 다루지 않는 주제: 외모, 성격, 가정사, 건강, 성별, 지역, 종교, 정치. 사용자 가족을 언급하지 않는다.
 - 돈, 포인트, 상금, 배당, 환급을 말하지 않는다. 베팅은 친구들의 예측일 뿐이다.
@@ -172,7 +188,9 @@ JSON 하나만 출력한다:
 
 const REALTIME_PRAISE_TASK = `## 할 일 (방금 체크함)
 - 그날 목표를 방금 체크했다. 칭찬 하나.
-- note 가 있으면 반드시 note 를 중심 재료로 쓴다. 이 칭찬은 note 를 쓴 사람에게만 새로 만드는 것이라, note 를 안 쓰면 만들 이유가 없다.
+- style 이 "note" 면 note 를 중심 재료로 쓴다.
+- style 이 "meme" 이면 note 는 쓰지 않고, memeHints 중 하나를 살려 짧고 세게 웃긴다(한 문장도 좋다).
+- style 이 null 이면 note 가 없는 것이다. 목표와 진행 상황으로 쓴다.
 JSON 하나만 출력한다:
 ${COPY_SHAPE}`;
 

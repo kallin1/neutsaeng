@@ -5,7 +5,9 @@ import {
 	buildRealtimePrompt,
 	MAX_BETTOR_NAMES,
 	MEME_HINT_COUNT,
+	MEME_ONLY_PRAISE_RATE,
 	pickMemeHints,
+	pickPraiseStyle,
 	praiseLevel,
 } from "./prompt.ts";
 import type { CopyContext, RealtimeCopyInput } from "./types.ts";
@@ -102,6 +104,33 @@ describe("praiseLevel", () => {
 	it("마지막 날은 연속과 상관없이 5", () => {
 		expect(praiseLevel(at(10, 0))).toBe(5);
 		expect(praiseLevel(at(1, 0, 1))).toBe(5);
+	});
+});
+
+describe("칭찬 방식(style)", () => {
+	it("비율보다 작으면 밈 위주, 크거나 같으면 기록 위주", () => {
+		expect(pickPraiseStyle(() => 0)).toBe("meme");
+		expect(pickPraiseStyle(() => MEME_ONLY_PRAISE_RATE - 0.01)).toBe("meme");
+		expect(pickPraiseStyle(() => MEME_ONLY_PRAISE_RATE)).toBe("note");
+		expect(pickPraiseStyle(() => 0.99)).toBe("note");
+	});
+
+	it("기록이 있으면 방식을 넣고, 밈 위주여도 기록 값은 데이터에 남는다", () => {
+		expect(dataOf(buildRealtimePrompt(realtime, undefined, () => 0.99)).style).toBe("note");
+		const meme = dataOf(buildRealtimePrompt(realtime, undefined, () => 0));
+		expect(meme.style).toBe("meme");
+		expect(meme.note).toBe(injection);
+	});
+
+	it("기록이 없거나 공백뿐이면 방식은 null", () => {
+		expect(dataOf(buildRealtimePrompt({ ...realtime, note: undefined })).style).toBeNull();
+		const blank = dataOf(buildRealtimePrompt({ ...realtime, note: "   " }));
+		expect(blank.style).toBeNull();
+		expect(blank.note).toBeNull();
+	});
+
+	it("돌려까기에는 방식이 없다", () => {
+		expect(dataOf(buildRealtimePrompt({ ...context, kind: "roast" })).style).toBeUndefined();
 	});
 });
 
