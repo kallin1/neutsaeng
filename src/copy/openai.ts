@@ -11,6 +11,11 @@ export const MODERATION_MODEL = "omni-moderation-latest";
 export const REALTIME_TIMEOUT_MS = 5_000;
 /** 사전 생성 제한 시간(제안값 — 사용자가 기다리지 않으므로 넉넉하게) */
 export const PREGEN_TIMEOUT_MS = 20_000;
+/**
+ * 실시간 추론 강도. 기본 추론은 1.5~4.6초가 걸려 5초 제한에 자주 걸리고, none 은 1.2~1.6초로 안정적이다(실측).
+ * 사전 생성은 시간이 넉넉하니 기본 추론을 쓴다.
+ */
+export const REALTIME_REASONING_EFFORT = "none";
 
 export type CallResult = { ok: true; json: unknown } | { ok: false; reason: FallbackReason };
 
@@ -23,6 +28,7 @@ export async function callOpenAI(
 	schema: { name: string; schema: Record<string, unknown> },
 	deps: CopyDeps,
 	timeoutMs: number,
+	reasoningEffort?: string,
 ): Promise<CallResult> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -37,6 +43,7 @@ export async function callOpenAI(
 				text: { format: { type: "json_schema", strict: true, ...schema } },
 				moderation: { model: MODERATION_MODEL },
 				store: false,
+				...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
 			}),
 			signal: controller.signal,
 		});

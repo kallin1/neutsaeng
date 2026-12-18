@@ -1,6 +1,6 @@
 import { pickFallback } from "./fallback.ts";
 import { isInputAllowed, isNameAllowed } from "./filter.ts";
-import { callOpenAI, PREGEN_TIMEOUT_MS, REALTIME_TIMEOUT_MS } from "./openai.ts";
+import { callOpenAI, PREGEN_TIMEOUT_MS, REALTIME_REASONING_EFFORT, REALTIME_TIMEOUT_MS } from "./openai.ts";
 import { parseCopyItem, PREGEN_SCHEMA, REALTIME_SCHEMA } from "./output.ts";
 import { buildPregenPrompt, buildRealtimePrompt } from "./prompt.ts";
 import type {
@@ -54,7 +54,13 @@ export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyD
 		return { copy: fallbackFor(input, "input_blocked"), aiCalls: 0 };
 	}
 
-	const res = await callOpenAI(buildRealtimePrompt(input, deps.memes), REALTIME_SCHEMA, deps, REALTIME_TIMEOUT_MS);
+	const res = await callOpenAI(
+		buildRealtimePrompt(input, deps.memes),
+		REALTIME_SCHEMA,
+		deps,
+		REALTIME_TIMEOUT_MS,
+		REALTIME_REASONING_EFFORT,
+	);
 	if (!res.ok) return { copy: fallbackFor(input, res.reason), aiCalls: 1 };
 	const item = parseCopyItem(res.json, deps.memes);
 	if (!item) return { copy: fallbackFor(input, "bad_output"), aiCalls: 1 };
