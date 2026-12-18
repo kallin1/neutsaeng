@@ -1,4 +1,4 @@
-import { createUser, findAccount } from "../accounts.ts";
+import { createUser, findAccount, saveGoogleRefreshToken, tokenContext } from "../accounts.ts";
 import type { AppEnv } from "../env.ts";
 import { json, notFound, redirect } from "../http.ts";
 import {
@@ -8,10 +8,14 @@ import {
 	newState,
 	oauthCookie,
 	readOAuthCookie,
+	revokeGoogle,
+	unlinkKakao,
 	type OAuthDeps,
 	type Provider,
+	type ProviderIdentity,
 } from "../oauth.ts";
-import { clearSessionCookies, issueSession, revokeSession, rotateSession } from "../session.ts";
+import { clearSessionCookies, issueSession, readSessionUserId, revokeSession, rotateSession } from "../session.ts";
+import { decryptToken } from "../token-crypto.ts";
 
 const defaultDeps: OAuthDeps = { fetch: (input, init) => fetch(input, init), now: () => new Date() };
 
@@ -23,13 +27,15 @@ export async function handleAuth(request: Request, env: AppEnv, url: URL, deps: 
 		return login[2] ? handleCallback(request, env, url, provider, deps) : startLogin(env, provider);
 	}
 
-	if (request.method === "POST" && (url.pathname === "/auth/refresh" || url.pathname === "/auth/logout")) {
+	const post = request.method === "POST" ? url.pathname : null;
+	if (post === "/auth/refresh" || post === "/auth/logout" || post === "/auth/withdraw") {
 		if (!isSameOrigin(request, env)) return json({ ok: false, error: "forbidden" }, { status: 403 });
-		return url.pathname === "/auth/refresh" ? refresh(request, env, deps) : logout(request, env);
+		if (post === "/auth/refresh") return refresh(request, env, deps);
+		if (post === "/auth/logout") return logout(request, env);
+		return withdraw(request, env, deps);
 	}
 
 	// TODO: 가입 확인 — 만 14세 이상, 약관·개인정보 동의(AI 문구용 데이터가 OpenAI(국외)로 전송됨 고지)
-	// TODO: POST /auth/withdraw                        탈퇴 — users 삭제(CASCADE: 목표·기록·베팅·카드), 소셜 연결 해제
 	return notFound();
 }
 
@@ -87,13 +93,69 @@ async function handleCallback(
 	if (!identity) return fail("provider");
 
 	try {
-		const now = deps.now();
-		const found = await findAccount(env.DB, provider, identity.providerUserId);
-		const userId = found?.userId ?? (await createUser(env.DB, provider, identity.providerUserId, now));
-		const cookies = await issueSession(env, userId, now);
-		return redirect(found?.hasGoal ? "/home" : "/goal", [cleared, ...cookies]);
+		return await finishLogin(env, provider, identity, deps, cleared);
 	} catch (e) {
 		console.log(JSON.stringify({ event: "auth.login_failed", provider, error: e instanceof Error ? e.message : "unknown" }));
 		return fail("server");
+	}
+}
+
+async function finishLogin(
+	env: AppEnv,
+	provider: Provider,
+	identity: ProviderIdentity,
+	deps: OAuthDeps,
+	cleared: string,
+): Promise<Response> {
+	const now = deps.now();
+	const found = await findAccount(env.DB, provider, identity.providerUserId);
+	const userId = found?.userId ?? (await createUser(env.DB, provider, identity.providerUserId, now));
+	if (provider === "google" && identity.refreshToken) {
+		await saveGoogleRefreshToken(env.DB, env.PROVIDER_TOKEN_KEY, identity.providerUserId, identity.refreshToken);
+	}
+	const cookies = await issueSession(env, userId, now);
+	return redirect(found?.hasGoal ? "/home" : "/goal", [cleared, ...cookies]);
+}
+
+/**
+ * 탈퇴(계정 화면). 소셜 연결을 해제하고 사용자를 지운다(목표·기록·세션 등은 CASCADE).
+ * 카카오는 어드민 키로, 구글은 저장해 둔 리프레시 토큰으로 해제한다. 개발용 사용자로 대신하지 않는다(실제 세션만).
+ * 연결 해제가 실패해도 데이터는 지운다(탈퇴하면 즉시 삭제). 실패는 회원번호 없이 남긴다.
+ */
+async function withdraw(request: Request, env: AppEnv, deps: OAuthDeps): Promise<Response> {
+	const userId = await readSessionUserId(request, env, deps.now());
+	if (!userId) return json({ ok: false, error: "unauthorized" }, { status: 401 });
+	try {
+		const account = await env.DB.prepare(
+			"SELECT provider, provider_user_id, refresh_token_enc FROM accounts WHERE user_id = ? LIMIT 1",
+		)
+			.bind(userId)
+			.first<LinkedProviderAccount>();
+		if (account && !(await unlink(env, account, deps))) {
+			console.log(JSON.stringify({ event: "auth.unlink_failed", provider: account.provider }));
+		}
+		await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId).run();
+	} catch (e) {
+		console.log(JSON.stringify({ event: "auth.withdraw_failed", error: e instanceof Error ? e.message : "unknown" }));
+		return json({ ok: false, error: "server" }, { status: 500 });
+	}
+	return withCookies(json({ ok: true }), clearSessionCookies(env));
+}
+
+interface LinkedProviderAccount {
+	provider: Provider;
+	provider_user_id: string;
+	refresh_token_enc: string | null;
+}
+
+async function unlink(env: AppEnv, account: LinkedProviderAccount, deps: OAuthDeps): Promise<boolean> {
+	try {
+		if (account.provider === "kakao") return await unlinkKakao(env, account.provider_user_id, deps);
+		// 구글이 리프레시 토큰을 주지 않은 계정(이미 동의한 상태로 다시 가입)은 해제할 수 없다.
+		if (!account.refresh_token_enc) return false;
+		const token = await decryptToken(env.PROVIDER_TOKEN_KEY, account.refresh_token_enc, tokenContext("google", account.provider_user_id));
+		return token !== null && (await revokeGoogle(token, deps));
+	} catch {
+		return false;
 	}
 }

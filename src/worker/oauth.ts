@@ -1,4 +1,4 @@
-// 카카오·구글 OAuth 인가 코드 흐름. 제공자 토큰은 사용자 ID 를 얻는 데만 쓰고 저장하지 않는다.
+// 카카오·구글 OAuth 인가 코드 흐름. 제공자 토큰은 사용자 ID 를 얻는 데 쓰고, 구글 리프레시 토큰만 탈퇴 때 연결 해제용으로 남긴다.
 
 import { getCookie, serializeCookie } from "./cookie.ts";
 import type { AppEnv } from "./env.ts";
@@ -31,6 +31,8 @@ export function authorizeUrl(env: AppEnv, provider: Provider, state: string): st
 					redirect_uri: redirectUri(env, provider),
 					response_type: "code",
 					scope: "openid",
+					// 탈퇴 때 다시 로그인하지 않고 연결을 해제하려고 리프레시 토큰을 받는다.
+					access_type: "offline",
 					state,
 				};
 	const base = provider === "kakao" ? "https://kauth.kakao.com/oauth/authorize" : "https://accounts.google.com/o/oauth2/v2/auth";
@@ -67,6 +69,8 @@ export function readOAuthCookie(request: Request): { provider: Provider; state: 
 /** 제공자 사용자 ID. 실패하면 null. */
 export interface ProviderIdentity {
 	providerUserId: string;
+	/** 구글이 처음 동의할 때만 준다. */
+	refreshToken?: string;
 }
 
 export async function exchangeCode(
@@ -125,7 +129,7 @@ async function googleIdentity(env: AppEnv, code: string, deps: OAuthDeps): Promi
 	if (claims.aud !== env.GOOGLE_CLIENT_ID) return null;
 	if (typeof exp !== "number" || exp * 1000 <= deps.now().getTime()) return null;
 	if (typeof sub !== "string" || sub.length === 0) return null;
-	return { providerUserId: sub };
+	return { providerUserId: sub, refreshToken: stringField(token, "refresh_token") };
 }
 
 function decodeJwtPayload(jwt: string | undefined): Record<string, unknown> | null {
@@ -158,4 +162,31 @@ function stringField(v: unknown, key: string): string | undefined {
 
 function isRecord(v: unknown): v is Record<string, unknown> {
 	return typeof v === "object" && v !== null;
+}
+
+// ── 연결 해제(탈퇴) ──
+
+/** 카카오: 어드민 키로 회원번호의 연결을 끊는다. */
+export async function unlinkKakao(env: AppEnv, providerUserId: string, deps: OAuthDeps): Promise<boolean> {
+	const res = await deps.fetch("https://kapi.kakao.com/v1/user/unlink", {
+		method: "POST",
+		headers: {
+			authorization: `KakaoAK ${env.KAKAO_ADMIN_KEY}`,
+			"content-type": "application/x-www-form-urlencoded;charset=utf-8",
+		},
+		body: new URLSearchParams({ target_id_type: "user_id", target_id: providerUserId }),
+		signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+	});
+	return res.ok;
+}
+
+/** 구글: 저장해 둔 리프레시 토큰을 폐기하면 이 앱에 준 권한이 함께 없어진다. */
+export async function revokeGoogle(refreshToken: string, deps: OAuthDeps): Promise<boolean> {
+	const res = await deps.fetch("https://oauth2.googleapis.com/revoke", {
+		method: "POST",
+		headers: { "content-type": "application/x-www-form-urlencoded;charset=utf-8" },
+		body: new URLSearchParams({ token: refreshToken }),
+		signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+	});
+	return res.ok;
 }

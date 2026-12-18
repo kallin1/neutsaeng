@@ -3,6 +3,7 @@ import { createUser, DEFAULT_DISPLAY_NAME } from "../accounts.ts";
 import { createTestD1, type TestD1 } from "../ai/d1-sqlite.test-helper.ts";
 import type { AppEnv } from "../env.ts";
 import { getSessionUserId } from "../session.ts";
+import { decryptToken } from "../token-crypto.ts";
 import { handleAuth } from "./auth.ts";
 
 const NOW = new Date(Date.UTC(2026, 11, 24, 3));
@@ -24,6 +25,7 @@ function env(): AppEnv {
 		KAKAO_ADMIN_KEY: "kakao-admin",
 		GOOGLE_CLIENT_ID: "google-client",
 		GOOGLE_CLIENT_SECRET: "google-secret",
+		PROVIDER_TOKEN_KEY: "test-token-key",
 	} as unknown as AppEnv;
 }
 
@@ -73,12 +75,15 @@ function idToken(claims: Record<string, unknown>): string {
 
 const googleClaims = { iss: "https://accounts.google.com", aud: "google-client", sub: "g-sub-1", exp: NOW.getTime() / 1000 + 3600 };
 
-function googleRoute(claims: Record<string, unknown>): Route {
+function googleRoute(claims: Record<string, unknown>, refreshToken?: string): Route {
 	return (url) =>
 		url === "https://oauth2.googleapis.com/token"
-			? Response.json({ access_token: "google-token", id_token: idToken(claims) })
+			? Response.json({ access_token: "google-token", id_token: idToken(claims), refresh_token: refreshToken })
 			: new Response("unexpected", { status: 500 });
 }
+
+const storedToken = () =>
+	(db.sql.prepare("SELECT refresh_token_enc FROM accounts").get() as { refresh_token_enc: string | null }).refresh_token_enc;
 
 describe("로그인 시작", () => {
 	it("카카오 인가 화면으로 보내고 state 쿠키를 둔다", async () => {
@@ -94,10 +99,11 @@ describe("로그인 시작", () => {
 		expect(setCookies(res)).toEqual([`ns_oauth=kakao.${state}; Path=/auth; Max-Age=600; HttpOnly; SameSite=Lax; Secure`]);
 	});
 
-	it("구글은 openid 범위만 요청한다", async () => {
+	it("구글은 openid 범위만 요청하고 리프레시 토큰을 받는다", async () => {
 		const { location } = await begin("google");
 		expect(location.origin + location.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
 		expect(location.searchParams.get("scope")).toBe("openid");
+		expect(location.searchParams.get("access_type")).toBe("offline");
 		expect(location.searchParams.get("client_id")).toBe("google-client");
 	});
 });
@@ -172,6 +178,24 @@ describe("구글 콜백", () => {
 		]);
 	});
 
+	it("리프레시 토큰을 받으면 암호화해 두고, 다음 로그인에 없으면 그대로 둔다", async () => {
+		const first = await begin("google");
+		await call(`/auth/google/callback?code=c1&state=${first.state}`, deps(googleRoute(googleClaims, "google-refresh")), first.cookie);
+		const sealed = storedToken();
+		expect(sealed).not.toContain("google-refresh");
+		expect(await decryptToken("test-token-key", sealed!, "google:g-sub-1")).toBe("google-refresh");
+
+		const again = await begin("google");
+		await call(`/auth/google/callback?code=c2&state=${again.state}`, deps(googleRoute(googleClaims)), again.cookie);
+		expect(storedToken()).toBe(sealed);
+	});
+
+	it("카카오는 토큰을 남기지 않는다", async () => {
+		const { state, cookie } = await begin("kakao");
+		await call(`/auth/kakao/callback?code=c1&state=${state}`, deps(kakaoOk), cookie);
+		expect(storedToken()).toBeNull();
+	});
+
 	it.each([
 		["다른 클라이언트", { aud: "someone-else" }],
 		["다른 발급자", { iss: "https://evil.example" }],
@@ -194,12 +218,12 @@ describe("createUser", () => {
 	});
 });
 
-async function post(path: string, cookie?: string, origin: string | null = ORIGIN): Promise<Response> {
+async function post(path: string, cookie?: string, origin: string | null = ORIGIN, d = noFetch()): Promise<Response> {
 	const url = new URL(path, ORIGIN);
 	const headers: Record<string, string> = {};
 	if (cookie) headers.cookie = cookie;
 	if (origin) headers.origin = origin;
-	return handleAuth(new Request(url, { method: "POST", headers }), env(), url, noFetch());
+	return handleAuth(new Request(url, { method: "POST", headers }), env(), url, d);
 }
 
 /** 카카오로 처음 로그인한 세션 쿠키 */
@@ -246,5 +270,81 @@ describe("POST /auth/logout", () => {
 
 	it("세션이 없어도 성공으로 답한다", async () => {
 		expect((await post("/auth/logout")).status).toBe(200);
+	});
+});
+
+describe("POST /auth/withdraw", () => {
+	const unlinkRoute = (status = 200): Route => (url) =>
+		url === "https://kapi.kakao.com/v1/user/unlink" || url === "https://oauth2.googleapis.com/revoke"
+			? new Response("{}", { status })
+			: new Response("unexpected", { status: 500 });
+
+	function addGoal() {
+		const userId = (db.sql.prepare("SELECT id FROM users").get() as { id: string }).id;
+		db.sql
+			.prepare("INSERT INTO goals (user_id, text, start_date, end_date, created_at, updated_at) VALUES (?, '운동', '2026-12-22', '2026-12-31', 0, 0)")
+			.run(userId);
+	}
+
+	const count = (table: string) => (db.sql.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+	async function googleLoggedIn(refreshToken?: string): Promise<string> {
+		const { state, cookie } = await begin("google");
+		const res = await call(`/auth/google/callback?code=c1&state=${state}`, deps(googleRoute(googleClaims, refreshToken)), cookie);
+		return cookieHeader(setCookies(res));
+	}
+
+	it("세션이 없으면 401 이고 아무것도 지우지 않는다", async () => {
+		await loggedIn();
+		expect((await post("/auth/withdraw")).status).toBe(401);
+		expect(count("users")).toBe(1);
+	});
+
+	it("다시 로그인하지 않고 카카오 연결을 끊고 데이터를 지운다", async () => {
+		const session = await loggedIn();
+		addGoal();
+		const d = deps(unlinkRoute());
+		const res = await post("/auth/withdraw", session, ORIGIN, d);
+
+		expect(res.status).toBe(200);
+		expect(setCookies(res).every((c) => c.includes("Max-Age=0"))).toBe(true);
+		for (const table of ["users", "accounts", "goals", "refresh_sessions"]) expect(count(table)).toBe(0);
+		expect(d.calls).toHaveBeenCalledTimes(1);
+		const [url, init] = d.calls.mock.calls[0]!;
+		expect(String(url)).toBe("https://kapi.kakao.com/v1/user/unlink");
+		expect(init!.headers).toMatchObject({ authorization: "KakaoAK kakao-admin" });
+		expect(Object.fromEntries(new URLSearchParams(String(init!.body)))).toEqual({ target_id_type: "user_id", target_id: "4242" });
+	});
+
+	it("구글은 저장해 둔 리프레시 토큰을 폐기한다", async () => {
+		const session = await googleLoggedIn("google-refresh");
+		const d = deps(unlinkRoute());
+		const res = await post("/auth/withdraw", session, ORIGIN, d);
+
+		expect(res.status).toBe(200);
+		expect(count("users")).toBe(0);
+		const [url, init] = d.calls.mock.calls[0]!;
+		expect(String(url)).toBe("https://oauth2.googleapis.com/revoke");
+		expect(String(init!.body)).toBe("token=google-refresh");
+	});
+
+	it("구글 토큰이 없으면 폐기하지 못해도 데이터는 지운다", async () => {
+		const session = await googleLoggedIn();
+		const d = deps(unlinkRoute());
+		expect((await post("/auth/withdraw", session, ORIGIN, d)).status).toBe(200);
+		expect(d.calls).not.toHaveBeenCalled();
+		expect(count("users")).toBe(0);
+	});
+
+	it("연결 해제가 실패해도 데이터는 지운다", async () => {
+		const session = await loggedIn();
+		expect((await post("/auth/withdraw", session, ORIGIN, deps(unlinkRoute(500)))).status).toBe(200);
+		expect(count("users")).toBe(0);
+	});
+
+	it("다른 사이트에서 온 요청은 403 이고 지우지 않는다", async () => {
+		const session = await loggedIn();
+		expect((await post("/auth/withdraw", session, "https://evil.example")).status).toBe(403);
+		expect(count("users")).toBe(1);
 	});
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiFetch, fetchMe } from "./session.ts";
+import { apiFetch, fetchMe, withdraw } from "./session.ts";
 
 /** 경로별로 차례대로 줄 응답 상태 */
 function stubFetch(responses: Record<string, number[]>) {
@@ -49,5 +49,21 @@ describe("fetchMe", () => {
 	it("네트워크 오류도 null", async () => {
 		vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
 		expect(await fetchMe()).toBeNull();
+	});
+});
+
+describe("withdraw", () => {
+	it("액세스 토큰이 만료됐으면 갱신하고 다시 보낸다", async () => {
+		const fetch = stubFetch({ "/auth/withdraw": [401, 200], "/auth/refresh": [200] });
+		expect(await withdraw()).toBe(true);
+		expect(paths(fetch)).toEqual(["/auth/withdraw", "/auth/refresh", "/auth/withdraw"]);
+		expect(fetch.mock.calls[0]![1]).toMatchObject({ method: "POST" });
+	});
+
+	it("실패하면 false", async () => {
+		stubFetch({ "/auth/withdraw": [500] });
+		expect(await withdraw()).toBe(false);
+		vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
+		expect(await withdraw()).toBe(false);
 	});
 });

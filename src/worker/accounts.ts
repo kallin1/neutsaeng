@@ -1,4 +1,5 @@
 import type { Provider } from "./oauth.ts";
+import { encryptToken } from "./token-crypto.ts";
 
 /** 처음 로그인한 사용자의 표시 이름. 제공자 닉네임은 받지 않으므로, 목표 등록 화면의 이름 칸에서 바꾼다. */
 export const DEFAULT_DISPLAY_NAME = "참여자";
@@ -38,4 +39,18 @@ export async function createUser(db: D1Database, provider: Provider, providerUse
 	const existing = await findAccount(db, provider, providerUserId);
 	if (!existing) throw new Error("account link vanished");
 	return existing.userId;
+}
+
+/** 암호화할 때 묶는 저장 위치. 다른 계정 행으로 옮긴 토큰은 풀리지 않는다. */
+export function tokenContext(provider: Provider, providerUserId: string): string {
+	return `${provider}:${providerUserId}`;
+}
+
+/** 구글 리프레시 토큰을 암호화해 둔다(탈퇴 때 연결 해제용). 새로 받으면 덮어쓴다. */
+export async function saveGoogleRefreshToken(db: D1Database, secret: string, providerUserId: string, token: string): Promise<void> {
+	const sealed = await encryptToken(secret, token, tokenContext("google", providerUserId));
+	await db
+		.prepare("UPDATE accounts SET refresh_token_enc = ? WHERE provider = 'google' AND provider_user_id = ?")
+		.bind(sealed, providerUserId)
+		.run();
 }

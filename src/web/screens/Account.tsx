@@ -8,7 +8,7 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { monthDay } from "../format.ts";
 import { me } from "../mock.ts";
-import { logout, type Me } from "../session.ts";
+import { logout, withdraw, type Me } from "../session.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Account.module.css";
 
@@ -18,8 +18,21 @@ export function Account() {
 	const navigate = useNavigate();
 	const { name } = useMockState();
 	const [leaving, setLeaving] = useState(false);
+	const [notice, setNotice] = useState<string | null>(null);
+	const [withdrawing, setWithdrawing] = useState(false);
 	// 로컬 개발용 사용자는 제공자가 없어 예시 값을 쓴다.
 	const provider = (useRouteLoaderData("session") as Me | undefined)?.provider ?? me.loginProvider;
+
+	const confirmWithdraw = async () => {
+		setWithdrawing(true);
+		if (await withdraw()) {
+			navigate("/", { replace: true });
+			return;
+		}
+		setWithdrawing(false);
+		setLeaving(false);
+		setNotice("탈퇴하지 못했어요. 다시 시도해 주세요.");
+	};
 
 	return (
 		<Screen label="내 계정">
@@ -54,6 +67,11 @@ export function Account() {
 			</div>
 
 			<ScreenFooter>
+				{notice && (
+					<p className={styles.notice} role="alert">
+						{notice}
+					</p>
+				)}
 				<OutlineButton onClick={() => void logout().then(() => navigate("/"))}>로그아웃</OutlineButton>
 				<button type="button" className={styles.leave} onClick={() => setLeaving(true)}>
 					탈퇴하기
@@ -67,14 +85,14 @@ export function Account() {
 			<BottomSheet open={leaving} onClose={() => setLeaving(false)} label="탈퇴 확인" thick>
 				<SheetTitle size="lg">진짜 탈퇴할까요?</SheetTitle>
 				<SheetText tone="ink">
-					기록, 한 줄 기록, 결과 카드가 모두 지워지고 되돌릴 수 없어요. 카카오 연결도 함께 끊겨요.
+					기록, 한 줄 기록, 결과 카드가 모두 지워지고 되돌릴 수 없어요. {PROVIDER_LABEL[provider]} 연결도
+					함께 끊겨요.
 				</SheetText>
 				<div className={styles.sheetButtons}>
 					<button type="button" className={styles.stay} onClick={() => setLeaving(false)}>
 						남을래요
 					</button>
-					{/* 실제 탈퇴는 아직 없다 */}
-					<button type="button" className={styles.confirmLeave} onClick={() => navigate("/")}>
+					<button type="button" className={styles.confirmLeave} disabled={withdrawing} onClick={() => void confirmWithdraw()}>
 						탈퇴
 					</button>
 				</div>

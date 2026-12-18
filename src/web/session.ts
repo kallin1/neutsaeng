@@ -48,3 +48,12 @@ export async function fetchMe(): Promise<Me | null> {
 export async function logout(): Promise<void> {
 	await fetch("/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
 }
+
+/** 탈퇴. 서버가 소셜 연결을 해제하고 데이터를 지운다. 성공하면 true(네트워크 오류는 false). */
+export async function withdraw(): Promise<boolean> {
+	try {
+		return (await apiFetch("/auth/withdraw", { method: "POST" })).ok;
+	} catch {
+		return false;
+	}
+}
