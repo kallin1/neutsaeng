@@ -8,7 +8,7 @@
 // 문구 조회(/api/copy):
 //   저장된 문구가 없으면 resolveCopy → shouldSave 면 결과를 저장(다음 조회부터 그대로 반환).
 
-import { daysBetween } from "../shared/day.ts";
+import { addDays, daysBetween } from "../shared/day.ts";
 import { fromPregen, generateRealtimeCopy } from "./index.ts";
 import type {
 	CopyContext,
@@ -45,6 +45,25 @@ export function progressOf(
 		successDays: confirmed.successDays,
 		streak: confirmed.streak,
 	};
+}
+
+/** 확정된 판정 한 건 */
+export interface JudgmentRow {
+	judgeDate: string;
+	success: boolean;
+}
+
+/** 그날의 전날까지 확정된 성공 일수와 연속 성공 일수(그날 이후 판정은 무시) */
+export function confirmedProgressOf(
+	judgments: readonly JudgmentRow[],
+	judgeDate: string,
+): { successDays: number; streak: number } {
+	const before = judgments.filter((j) => j.judgeDate < judgeDate);
+	const successDays = before.filter((j) => j.success).length;
+	const byDate = new Map(before.map((j) => [j.judgeDate, j.success]));
+	let streak = 0;
+	for (let d = addDays(judgeDate, -1); byDate.get(d) === true; d = addDays(d, -1)) streak++;
+	return { successDays, streak };
 }
 
 // ── 하루 AI 상한 ────────────────────────────────────────
@@ -113,11 +132,11 @@ export function isPregenTarget(c: PregenCandidate, today: string): boolean {
 }
 
 /** 대상만 골라 최근 접속순으로 limit 명. 같은 날 접속이면 시도가 적은 사람 먼저. */
-export function pickPregenTargets(
-	candidates: readonly PregenCandidate[],
+export function pickPregenTargets<C extends PregenCandidate>(
+	candidates: readonly C[],
 	today: string,
 	limit: number = PREGEN_BATCH_SIZE,
-): PregenCandidate[] {
+): C[] {
 	return candidates
 		.filter((c) => isPregenTarget(c, today))
 		.sort(

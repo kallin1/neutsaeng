@@ -1,0 +1,279 @@
+// AI 문구용 D1 읽기·쓰기. SQL 은 모두 prepare().bind() 로만.
+// 테이블: migrations/0001_init.sql(goals, checks, judgments, copies, ai_usage), 0002_ai_copy.sql(나머지)
+
+import {
+	type CopyKind,
+	type CopyResult,
+	type CopyText,
+	type JudgmentRow,
+	type PregenCandidate,
+	type PregenMetrics,
+	type PregenState,
+	type PregenStatus,
+	PREGEN_ACTIVE_DAYS,
+	PREGEN_MAX_ATTEMPTS,
+} from "../../copy/index.ts";
+import { addDays } from "../../shared/day.ts";
+
+// ── 하루 AI 호출 수 ─────────────────────────────────────
+
+export async function getAiUsed(db: D1Database, judgeDate: string): Promise<number> {
+	const row = await db.prepare("SELECT calls FROM ai_usage WHERE judge_date = ?").bind(judgeDate).first<{ calls: number }>();
+	return row?.calls ?? 0;
+}
+
+export function addAiCallsStmt(db: D1Database, judgeDate: string, calls: number): D1PreparedStatement {
+	return db
+		.prepare(
+			"INSERT INTO ai_usage (judge_date, calls) VALUES (?, ?) ON CONFLICT(judge_date) DO UPDATE SET calls = calls + excluded.calls",
+		)
+		.bind(judgeDate, calls);
+}
+
+// ── 마지막 접속일 ───────────────────────────────────────
+
+/** 로그인한 요청마다 부른다. 날짜가 같으면 쓰지 않는다(무료 쓰기 한도 절약). */
+export async function touchLastSeen(db: D1Database, userId: string, judgeDate: string): Promise<void> {
+	await db
+		.prepare(
+			`INSERT INTO last_seen (user_id, judge_date) VALUES (?, ?)
+			 ON CONFLICT(user_id) DO UPDATE SET judge_date = excluded.judge_date
+			 WHERE last_seen.judge_date < excluded.judge_date`,
+		)
+		.bind(userId, judgeDate)
+		.run();
+}
+
+// ── 판정 ────────────────────────────────────────────────
+
+interface JudgmentDbRow {
+	user_id: string;
+	judge_date: string;
+	success: number;
+}
+
+function toJudgment(r: JudgmentDbRow): JudgmentRow {
+	return { judgeDate: r.judge_date, success: r.success === 1 };
+}
+
+/** 여러 사용자의 그날 전 판정(사전 생성 대상 한꺼번에) */
+export async function getJudgmentsBefore(
+	db: D1Database,
+	userIds: readonly string[],
+	judgeDate: string,
+): Promise<Map<string, JudgmentRow[]>> {
+	const map = new Map<string, JudgmentRow[]>(userIds.map((id) => [id, []]));
+	if (userIds.length === 0) return map;
+	// 자리표시자 개수만 만들고 값은 bind 로 넘긴다.
+	const marks = userIds.map(() => "?").join(", ");
+	const { results } = await db
+		.prepare(`SELECT user_id, judge_date, success FROM judgments WHERE judge_date < ? AND user_id IN (${marks})`)
+		.bind(judgeDate, ...userIds)
+		.all<JudgmentDbRow>();
+	for (const r of results) map.get(r.user_id)?.push(toJudgment(r));
+	return map;
+}
+
+// ── 사전 생성 ───────────────────────────────────────────
+
+/** 사전 생성 후보 + 문구 재료(목표 문장) */
+export interface PregenCandidateRow extends PregenCandidate {
+	goal: string;
+}
+
+interface CandidateDbRow {
+	user_id: string;
+	goal: string;
+	start_date: string;
+	end_date: string;
+	last_seen: string;
+	status: PregenStatus;
+	attempts: number;
+}
+
+/**
+ * 오늘 사전 생성 후보. 조건은 plan.ts 의 isPregenTarget 과 같다(호출하는 쪽에서 한 번 더 거른다).
+ * 체크한 사람은 checks 를 붙여 빼므로 checkedToday 는 항상 false.
+ */
+export async function listPregenCandidates(db: D1Database, today: string, limit: number): Promise<PregenCandidateRow[]> {
+	if (limit <= 0) return [];
+	const { results } = await db
+		.prepare(
+			`SELECT g.user_id, g.text AS goal, g.start_date, g.end_date, s.judge_date AS last_seen,
+			        COALESCE(p.status, 'none') AS status, COALESCE(p.attempts, 0) AS attempts
+			 FROM last_seen s
+			 JOIN goals g ON g.user_id = s.user_id
+			 LEFT JOIN checks c ON c.user_id = s.user_id AND c.judge_date = ?1
+			 LEFT JOIN pregen_copies p ON p.user_id = s.user_id AND p.judge_date = ?1
+			 WHERE s.judge_date >= ?2
+			   AND g.start_date <= ?1 AND g.end_date >= ?1
+			   AND c.user_id IS NULL
+			   AND COALESCE(p.status, 'none') IN ('none', 'failed')
+			   AND COALESCE(p.attempts, 0) < ?3
+			 ORDER BY s.judge_date DESC, attempts ASC, g.user_id ASC
+			 LIMIT ?4`,
+		)
+		.bind(today, addDays(today, -PREGEN_ACTIVE_DAYS), PREGEN_MAX_ATTEMPTS, limit)
+		.all<CandidateDbRow>();
+	return results.map((r) => ({
+		userId: r.user_id,
+		goal: r.goal,
+		startDate: r.start_date,
+		endDate: r.end_date,
+		lastSeenDate: r.last_seen,
+		checkedToday: false,
+		pregen: { status: r.status, attempts: r.attempts },
+	}));
+}
+
+/** 사전 생성 상태 저장. 문구는 성공했을 때만 넘긴다(안 넘기면 저장된 문구는 그대로 두고 상태만 바꾼다). */
+export function savePregenStmt(
+	db: D1Database,
+	userId: string,
+	judgeDate: string,
+	state: PregenState,
+	copies: { praise: CopyText; roast: CopyText } | null,
+	now: number,
+): D1PreparedStatement {
+	return db
+		.prepare(
+			`INSERT INTO pregen_copies (user_id, judge_date, status, attempts, praise_json, roast_json, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)
+			 ON CONFLICT(user_id, judge_date) DO UPDATE SET
+			   status = excluded.status,
+			   attempts = excluded.attempts,
+			   praise_json = COALESCE(excluded.praise_json, pregen_copies.praise_json),
+			   roast_json = COALESCE(excluded.roast_json, pregen_copies.roast_json),
+			   updated_at = excluded.updated_at`,
+		)
+		.bind(
+			userId,
+			judgeDate,
+			state.status,
+			state.attempts,
+			copies ? JSON.stringify(copies.praise) : null,
+			copies ? JSON.stringify(copies.roast) : null,
+			now,
+		);
+}
+
+export function getPregenCopyStmt(db: D1Database, userId: string, judgeDate: string): D1PreparedStatement {
+	return db
+		.prepare("SELECT praise_json, roast_json FROM pregen_copies WHERE user_id = ? AND judge_date = ? AND status = 'done'")
+		.bind(userId, judgeDate);
+}
+
+/** 저장된 JSON 을 CopyText 로. 깨졌으면 없는 것으로 본다. */
+export function parseCopyTextJson(json: string | null | undefined): CopyText | undefined {
+	if (!json) return undefined;
+	try {
+		const v: unknown = JSON.parse(json);
+		if (typeof v !== "object" || v === null || typeof (v as { text?: unknown }).text !== "string") return undefined;
+		return v as CopyText;
+	} catch {
+		return undefined;
+	}
+}
+
+export function addPregenMetricsStmt(db: D1Database, judgeDate: string, m: PregenMetrics): D1PreparedStatement {
+	return db
+		.prepare(
+			`INSERT INTO pregen_metrics (judge_date, processed, succeeded, failed, blocked, skipped, timeout, ai_error, bad_output, ai_calls)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			 ON CONFLICT(judge_date) DO UPDATE SET
+			   processed = processed + excluded.processed,
+			   succeeded = succeeded + excluded.succeeded,
+			   failed = failed + excluded.failed,
+			   blocked = blocked + excluded.blocked,
+			   skipped = skipped + excluded.skipped,
+			   timeout = timeout + excluded.timeout,
+			   ai_error = ai_error + excluded.ai_error,
+			   bad_output = bad_output + excluded.bad_output,
+			   ai_calls = ai_calls + excluded.ai_calls`,
+		)
+		.bind(
+			judgeDate,
+			m.processed,
+			m.succeeded,
+			m.failed,
+			m.blocked,
+			m.skipped,
+			m.timeout,
+			m.aiError,
+			m.badOutput,
+			m.aiCalls,
+		);
+}
+
+// ── 보여준 문구 ─────────────────────────────────────────
+
+interface CopyDbRow {
+	kind: CopyKind;
+	text: string;
+	image_id: string | null;
+	meme_top: string | null;
+	meme_bottom: string | null;
+	source: CopyResult["source"];
+	reason: string | null;
+}
+
+export function getStoredCopyStmt(db: D1Database, userId: string, judgeDate: string): D1PreparedStatement {
+	return db
+		.prepare(
+			"SELECT kind, text, image_id, meme_top, meme_bottom, source, reason FROM copies WHERE user_id = ? AND judge_date = ?",
+		)
+		.bind(userId, judgeDate);
+}
+
+export function toCopyResult(r: CopyDbRow): CopyResult {
+	return {
+		kind: r.kind,
+		text: r.text,
+		source: r.source,
+		...(r.reason ? { reason: r.reason as NonNullable<CopyResult["reason"]> } : {}),
+		...(r.image_id
+			? {
+					meme: {
+						memeId: r.image_id,
+						...(r.meme_top ? { top: r.meme_top } : {}),
+						...(r.meme_bottom ? { bottom: r.meme_bottom } : {}),
+					},
+				}
+			: {}),
+	};
+}
+
+export async function getStoredCopy(db: D1Database, userId: string, judgeDate: string): Promise<CopyResult | undefined> {
+	const row = await getStoredCopyStmt(db, userId, judgeDate).first<CopyDbRow>();
+	return row ? toCopyResult(row) : undefined;
+}
+
+/** 1인 1판정일 1문구. 이미 있으면 덮어쓰지 않는다(동시에 두 요청이 와도 먼저 저장된 것이 남는다). */
+export function saveCopyStmt(
+	db: D1Database,
+	userId: string,
+	judgeDate: string,
+	copy: CopyResult,
+	now: number,
+): D1PreparedStatement {
+	return db
+		.prepare(
+			`INSERT OR IGNORE INTO copies (user_id, judge_date, kind, text, image_id, fallback, created_at, source, reason, meme_top, meme_bottom)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		)
+		.bind(
+			userId,
+			judgeDate,
+			copy.kind,
+			copy.text,
+			copy.meme?.memeId ?? null,
+			copy.source === "ai" ? 0 : 1,
+			now,
+			copy.source,
+			copy.reason ?? null,
+			copy.meme?.top ?? null,
+			copy.meme?.bottom ?? null,
+		);
+}
+
+export type { CopyDbRow };

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CopyContext, CopyDeps, CopyResult, PregenCopyResult } from "./index.ts";
 import {
+	confirmedProgressOf,
 	copyLogFields,
 	isAiAllowed,
 	isPregenTarget,
@@ -66,6 +67,22 @@ describe("progressOf", () => {
 	it("12/31 에 등록하면 참여 1일", () => {
 		const goal = { startDate: "2026-12-31", endDate: "2026-12-31" };
 		expect(progressOf(goal, "2026-12-31", { successDays: 0, streak: 0 })).toMatchObject({ dayIndex: 1, joinedDays: 1 });
+	});
+});
+
+describe("confirmedProgressOf", () => {
+	const j = (judgeDate: string, success: boolean) => ({ judgeDate, success });
+
+	it("전날까지 성공 일수와 전날부터 거꾸로 이어진 연속 성공", () => {
+		const rows = [j("2026-12-22", true), j("2026-12-23", false), j("2026-12-24", true), j("2026-12-25", true)];
+		expect(confirmedProgressOf(rows, "2026-12-26")).toEqual({ successDays: 3, streak: 2 });
+		expect(confirmedProgressOf(rows, "2026-12-24")).toEqual({ successDays: 1, streak: 0 });
+	});
+
+	it("그날과 그 뒤 판정은 세지 않고, 빠진 날이 있으면 연속이 끊긴다", () => {
+		expect(confirmedProgressOf([j("2026-12-24", true)], "2026-12-24")).toEqual({ successDays: 0, streak: 0 });
+		expect(confirmedProgressOf([j("2026-12-22", true)], "2026-12-24")).toEqual({ successDays: 1, streak: 0 });
+		expect(confirmedProgressOf([], "2026-12-22")).toEqual({ successDays: 0, streak: 0 });
 	});
 });
 
