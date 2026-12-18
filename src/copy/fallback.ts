@@ -1,7 +1,7 @@
 import type { CopyKind } from "./types.ts";
 
 /**
- * 새벽 예비 문구도 없을 때 쓰는 공용 문구 풀(AI 한도 초과, 오류, 검사 탈락).
+ * 사전 생성 문구도 없을 때 쓰는 공용 문구 풀(AI 한도 초과, 오류, 검사 탈락).
  * TODO: 문구를 더 채운다.
  */
 export const FALLBACK_COPIES: Record<CopyKind, readonly string[]> = {
