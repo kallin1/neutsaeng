@@ -1,22 +1,17 @@
-// 로컬 개발용 AI 문구 API(/api/dev/*). 로그인이 붙기 전까지 화면에서 실제 문구 흐름을 시험하려고 둔다.
-// APP_ORIGIN 이 localhost 일 때만 열리고, 운영에서는 404. 사용자는 고정된 개발용 사용자 하나.
-// TODO: 로그인이 병합되면 /api/copy 가 세션 사용자로 getCopy 를 부르게 하고, 이 파일은 지운다.
+// 로컬 개발용(/api/dev/*): 아직 없는 목표 등록·체크·판정 단계를 개발용 사용자로 대신 채운다.
+// 문구 자체는 배포용 /api/copy 로 받는다. APP_ORIGIN 이 localhost 일 때만 열리고, 운영에서는 404.
+// TODO: /api/goal·/api/check·판정 cron 이 생기면 화면은 그걸 쓰고, 이 파일은 지운다.
 
 import { addDays, daysBetween, judgeDateOf, SEASON_LAST_DAY } from "../../shared/day.ts";
-import { getCopy } from "../ai/copy.ts";
 import { aiDepsFromEnv } from "../ai/deps.ts";
 import { runPregen } from "../ai/pregen.ts";
 import { touchLastSeen } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
+import { DEV_USER_ID, isLocalDev } from "../session.ts";
 
-const DEV_USER_ID = "dev-local";
 const MAX_GOAL = 20;
 const MAX_NOTE = 40;
-
-export function isLocalDev(env: AppEnv): boolean {
-	return env.APP_ORIGIN.startsWith("http://localhost");
-}
 
 export async function handleDevCopy(request: Request, env: AppEnv, url: URL): Promise<Response> {
 	if (!isLocalDev(env)) return notFound();
@@ -27,8 +22,8 @@ export async function handleDevCopy(request: Request, env: AppEnv, url: URL): Pr
 	const route = `${request.method} ${url.pathname}`;
 
 	switch (route) {
-		// 오늘 체크(한 줄 기록 선택) → 오늘 칭찬
-		case "POST /api/dev/copy/today": {
+		// 오늘 체크(한 줄 기록 선택) — /api/check 대신
+		case "POST /api/dev/check": {
 			const body = await readBody(request);
 			const goal = text(body.goal, MAX_GOAL);
 			if (!goal) return json({ ok: false, error: "goal_required" }, { status: 400 });
@@ -38,11 +33,11 @@ export async function handleDevCopy(request: Request, env: AppEnv, url: URL): Pr
 				.prepare("INSERT OR IGNORE INTO checks (user_id, judge_date, checked_at, note) VALUES (?, ?, ?, ?)")
 				.bind(DEV_USER_ID, today, now.getTime(), note)
 				.run();
-			return json({ ok: true, judgeDate: today, copy: await getCopy(deps, DEV_USER_ID, today) });
+			return json({ ok: true, judgeDate: today });
 		}
 
-		// 어제 체크 안 해서 실패로 확정됐다고 치고 → 어제 돌려까기
-		case "POST /api/dev/copy/roast": {
+		// 어제 체크 안 해서 실패로 확정 — 판정 cron 대신
+		case "POST /api/dev/fail-yesterday": {
 			const body = await readBody(request);
 			const goal = text(body.goal, MAX_GOAL);
 			if (!goal) return json({ ok: false, error: "goal_required" }, { status: 400 });
@@ -54,7 +49,7 @@ export async function handleDevCopy(request: Request, env: AppEnv, url: URL): Pr
 					.prepare("INSERT OR REPLACE INTO judgments (user_id, judge_date, success) VALUES (?, ?, 0)")
 					.bind(DEV_USER_ID, yesterday),
 			]);
-			return json({ ok: true, judgeDate: yesterday, copy: await getCopy(deps, DEV_USER_ID, yesterday) });
+			return json({ ok: true, judgeDate: yesterday });
 		}
 
 		// 사전 생성 1회 실행(cron 대신). 개발용 사용자를 오늘 대상으로 만든 뒤 돌린다.

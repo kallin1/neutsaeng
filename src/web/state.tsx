@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import type { CopyView, DevResult } from "./devCopy.ts";
+import type { CopyView, DevResult } from "./copyApi.ts";
 import { me, type HomeScenarioId, type ShareStateId } from "./mock.ts";
 
 /** 화면 사이에서 이어지는 예시 상태(백엔드 대신). 새로고침하면 처음으로 돌아간다. */
@@ -15,7 +15,7 @@ interface MockState {
 	todayDone: boolean;
 	todayNote: string;
 	completeToday: (note: string) => void;
-	/** 개발 서버에서 받아 온 오늘 칭찬(없으면 예시 문구) */
+	/** 서버에서 받아 온 오늘 칭찬(없으면 예시 문구) */
 	todayCopy: CopyView | null;
 	setTodayCopy: (copy: CopyView | null) => void;
 	/** DEV 패널에 보여줄 마지막 AI 문구 작업 결과 */

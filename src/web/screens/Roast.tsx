@@ -7,7 +7,7 @@ import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TopBar, TopBarText } from "../components/TopBar.tsx";
 import { monthDayWeekday } from "../format.ts";
-import { describeCopy, devCopyEnabled, fetchRoastCopy, memeOf, type CopyView } from "../devCopy.ts";
+import { describeCopy, devFailYesterday, devToolsEnabled, fetchYesterdayCopy, memeOf, type CopyView } from "../copyApi.ts";
 import { homeScenarios, roast } from "../mock.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Roast.module.css";
@@ -16,13 +16,14 @@ import styles from "./Roast.module.css";
 export function Roast() {
 	const { goal, setDevResult } = useMockState();
 	const [copy, setCopy] = useState<CopyView | null>(null);
-	const [loading, setLoading] = useState(devCopyEnabled);
+	const [loading, setLoading] = useState(true);
 
-	// 개발 서버: 어제 실패로 치고 실제 돌려까기(사전 생성 → 없으면 생성 → 실패면 공용 문구)를 받아 온다.
+	// 어제 돌려까기를 서버에서 받는다(사전 생성 → 없으면 생성 → 실패면 공용 문구). 실패하거나 로그인 전이면 예시 문구.
 	useEffect(() => {
-		if (!devCopyEnabled) return;
 		let alive = true;
-		void fetchRoastCopy(goal).then((c) => {
+		// TODO: 판정 cron 이 생기면 지운다. 지금은 로컬에서만 어제를 실패로 확정해 둔다.
+		const ready = devToolsEnabled ? devFailYesterday(goal) : Promise.resolve(true);
+		void ready.then(fetchYesterdayCopy).then((c) => {
 			if (!alive) return;
 			setCopy(c);
 			setLoading(false);

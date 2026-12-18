@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { resetDev, runDevPregen } from "../devCopy.ts";
+import { resetDev, runDevPregen } from "../copyApi.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./DevPanel.module.css";
 
