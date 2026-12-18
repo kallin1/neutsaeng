@@ -1,6 +1,6 @@
 import { createUser, findAccount } from "../accounts.ts";
 import type { AppEnv } from "../env.ts";
-import { notFound, redirect } from "../http.ts";
+import { json, notFound, redirect } from "../http.ts";
 import {
 	authorizeUrl,
 	clearOAuthCookie,
@@ -11,7 +11,7 @@ import {
 	type OAuthDeps,
 	type Provider,
 } from "../oauth.ts";
-import { issueSession } from "../session.ts";
+import { clearSessionCookies, issueSession, rotateSession } from "../session.ts";
 
 const defaultDeps: OAuthDeps = { fetch: (input, init) => fetch(input, init), now: () => new Date() };
 
@@ -23,11 +23,36 @@ export async function handleAuth(request: Request, env: AppEnv, url: URL, deps: 
 		return login[2] ? handleCallback(request, env, url, provider, deps) : startLogin(env, provider);
 	}
 
+	if (request.method === "POST" && url.pathname === "/auth/refresh") {
+		if (!isSameOrigin(request, env)) return json({ ok: false, error: "forbidden" }, { status: 403 });
+		return refresh(request, env, deps);
+	}
+
 	// TODO: 가입 확인 — 만 14세 이상, 약관·개인정보 동의(AI 문구용 데이터가 OpenAI(국외)로 전송됨 고지)
-	// TODO: POST /auth/refresh                         세션 갱신(리프레시 토큰 회전)
 	// TODO: POST /auth/logout                          로그아웃 — 세션만 폐기, 기록은 그대로
 	// TODO: POST /auth/withdraw                        탈퇴 — users 삭제(CASCADE: 목표·기록·베팅·카드), 소셜 연결 해제
 	return notFound();
+}
+
+/**
+ * 다른 사이트에서 보낸 요청을 막는다. SameSite=Lax 쿠키가 이미 다른 사이트의 POST 에는 실리지 않지만 한 번 더 확인한다.
+ * Origin 이 없는 요청(브라우저 밖)은 쿠키도 없으므로 통과시킨다.
+ */
+function isSameOrigin(request: Request, env: AppEnv): boolean {
+	const origin = request.headers.get("origin");
+	return origin === null || origin === env.APP_ORIGIN;
+}
+
+/** 액세스 토큰이 만료돼 API 가 401 을 주면 웹이 부른다. */
+async function refresh(request: Request, env: AppEnv, deps: OAuthDeps): Promise<Response> {
+	const rotated = await rotateSession(request, env, deps.now());
+	if (!rotated) return withCookies(json({ ok: false, error: "unauthorized" }, { status: 401 }), clearSessionCookies(env));
+	return withCookies(json({ ok: true }), rotated.cookies);
+}
+
+function withCookies(res: Response, setCookies: readonly string[]): Response {
+	for (const c of setCookies) res.headers.append("set-cookie", c);
+	return res;
 }
 
 /** 제공자 인가 화면으로 보낸다. 인앱 브라우저에서 구글을 외부 브라우저로 넘기는 건 웹이 버튼을 누를 때 한다. */

@@ -5,6 +5,7 @@
  *   TODO: /api/check·판정 cron 이 생기면 devCheck·devFailYesterday 를 지운다.
  */
 import { addDays, judgeDateOf } from "../shared/day.ts";
+import { apiFetch } from "./session.ts";
 
 export interface CopyView {
 	kind: "praise" | "roast";
@@ -19,10 +20,10 @@ export const devToolsEnabled = import.meta.env.DEV;
 
 async function post<T>(path: string, body: unknown): Promise<T | null> {
 	try {
-		const res = await fetch(path, {
+		// 액세스 토큰이 만료됐으면 세션을 갱신하고 다시 보낸다.
+		const res = await apiFetch(path, {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			credentials: "same-origin",
 			body: JSON.stringify(body),
 		});
 		if (!res.ok) return null;

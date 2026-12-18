@@ -193,3 +193,42 @@ describe("createUser", () => {
 		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 1 });
 	});
 });
+
+async function post(path: string, cookie?: string, origin: string | null = ORIGIN): Promise<Response> {
+	const url = new URL(path, ORIGIN);
+	const headers: Record<string, string> = {};
+	if (cookie) headers.cookie = cookie;
+	if (origin) headers.origin = origin;
+	return handleAuth(new Request(url, { method: "POST", headers }), env(), url, noFetch());
+}
+
+/** 카카오로 처음 로그인한 세션 쿠키 */
+async function loggedIn(): Promise<string> {
+	const { state, cookie } = await begin("kakao");
+	const res = await call(`/auth/kakao/callback?code=c1&state=${state}`, deps(kakaoOk), cookie);
+	return cookieHeader(setCookies(res));
+}
+
+describe("POST /auth/refresh", () => {
+	it("리프레시 토큰을 새 것으로 바꾸고 새 세션 쿠키를 준다", async () => {
+		const session = await loggedIn();
+		const res = await post("/auth/refresh", session);
+		expect(res.status).toBe(200);
+		const next = cookieHeader(setCookies(res));
+		expect(next).not.toBe(session);
+		expect(await getSessionUserId(new Request(ORIGIN, { headers: { cookie: next } }), env(), NOW)).not.toBeNull();
+		expect((await post("/auth/refresh", session)).status).toBe(401);
+	});
+
+	it("리프레시 토큰이 없으면 401 과 함께 세션 쿠키를 지운다", async () => {
+		const res = await post("/auth/refresh");
+		expect(res.status).toBe(401);
+		expect(setCookies(res).every((c) => c.includes("Max-Age=0"))).toBe(true);
+	});
+
+	it("다른 사이트에서 온 요청은 403", async () => {
+		const session = await loggedIn();
+		expect((await post("/auth/refresh", session, "https://evil.example")).status).toBe(403);
+		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM refresh_sessions").get()).toEqual({ n: 1 });
+	});
+});
