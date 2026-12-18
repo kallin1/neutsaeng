@@ -10,6 +10,7 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextField } from "../components/TextField.tsx";
 import { TopBar } from "../components/TopBar.tsx";
 import { hms, monthDay, monthDayWeekday } from "../format.ts";
+import { describeCopy, devCheck, devToolsEnabled, fetchTodayCopy } from "../copyApi.ts";
 import { homeScenarios, me, RELEASE_DATE, todayPraise } from "../mock.ts";
 import { useMockState } from "../state.tsx";
 import { useMockNow } from "../useMockNow.ts";
@@ -23,6 +24,20 @@ export function Home() {
 	const scenario = homeScenarios[state.homeScenario];
 	const now = useMockNow(scenario.now);
 	const [note, setNote] = useState("");
+	const [loadingCopy, setLoadingCopy] = useState(false);
+
+	async function complete() {
+		const trimmed = note.trim();
+		state.completeToday(trimmed);
+		setLoadingCopy(true);
+		// TODO: /api/check 가 생기면 체크 저장을 그걸로. 지금은 로컬에서만 개발용 사용자로 대신 저장한다.
+		if (devToolsEnabled) await devCheck(state.goal, trimmed);
+		// 체크 저장과 별도 요청. 실패하거나 로그인 전이면 예시 문구.
+		const copy = await fetchTodayCopy();
+		setLoadingCopy(false);
+		state.setTodayCopy(copy);
+		state.setDevResult(copy ? describeCopy(copy) : { label: "칭찬 요청 실패", detail: "예시 문구를 보여줘요" });
+	}
 
 	const today = judgeDateOf(now);
 	const dayIndex = daysBetween(scenario.startDate, today) + 1;
@@ -70,7 +85,9 @@ export function Home() {
 			{state.todayDone ? (
 				<div className={styles.praise}>
 					<div className={styles.praiseLabel}>칭찬 도착</div>
-					<div className={styles.praiseText}>{todayPraise}</div>
+					<div className={styles.praiseText}>
+						{loadingCopy ? "칭찬 만드는 중…" : (state.todayCopy?.text ?? todayPraise)}
+					</div>
 					<div className={styles.praiseNote}>오늘 한 줄: {state.todayNote || "(말없이 해냄)"}</div>
 				</div>
 			) : (
@@ -88,7 +105,7 @@ export function Home() {
 						placeholder="예: 공원 3바퀴 뛰고 옴"
 						gap={10}
 					/>
-					<PrimaryButton size="xl" onClick={() => state.completeToday(note.trim())}>
+					<PrimaryButton size="xl" onClick={() => void complete()}>
 						완료
 					</PrimaryButton>
 				</div>
