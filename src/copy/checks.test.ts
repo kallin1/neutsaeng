@@ -15,6 +15,47 @@ describe("금칙어 검사", () => {
 		expect(isInputAllowed("하루 30분 운동", undefined, "오늘이 시발점")).toBe(true);
 	});
 
+	it("두 단어 경계에 우연히 생긴 금칙어는 통과(오탐 방지)", () => {
+		for (const s of [
+			"언니 미역국 끓여줌",
+			"출시 발표 준비",
+			"애 미술학원 데려다주기",
+			"매일 애비뉴 산책",
+			"아씨 발로 차기 연습",
+			"도시 발전 공부",
+			"출시발표 준비",
+			"지랄탄 아님 지라니 문서 보기",
+		]) {
+			expect(isInputAllowed(s), s).toBe(true);
+		}
+	});
+
+	it("애매한 말은 단독이거나 조사·욕 접미어가 붙을 때만 막는다", () => {
+		for (const s of ["시발", "아 시발", "시발 진짜", "니미럴", "애미야", "애비 없는", "지랄하네", "시 발"]) {
+			expect(isInputAllowed(s), s).toBe(false);
+		}
+	});
+
+	it("강한 욕은 단어 안에 있어도, 띄어 써도 막는다", () => {
+		for (const s of ["씨발놈아", "씨 발놈", "개 새끼", "병-신", "좆같네", "미친놈 같은"]) {
+			expect(isInputAllowed(s), s).toBe(false);
+		}
+	});
+
+	it("자음만 쓴 욕을 막는다", () => {
+		for (const s of ["ㅅㅂ 오늘도", "ㅆ ㅂ", "ㅂㅅ같이", "ㅈㄹ", "ㅄ"]) {
+			expect(isInputAllowed(s), s).toBe(false);
+		}
+		expect(isInputAllowed("ㅋㅋ 오늘도 성공 ㅎㅎ")).toBe(true);
+	});
+
+	it("거친 말은 입력엔 허용하고 AI 문구엔 쓰지 않는다", () => {
+		expect(isInputAllowed("존나 힘들어도 운동")).toBe(true);
+		expect(isCopyTextAllowed("존나 대단해요")).toBe(false);
+		expect(isCopyTextAllowed("ㅈㄴ 대단해요")).toBe(false);
+		expect(isCopyTextAllowed("미친 집중력이네요")).toBe(true);
+	});
+
 	it("위험한 목표를 잡고, 간헐적 단식 같은 일반 목표는 통과", () => {
 		expect(isDangerousGoal("일주일 굶기")).toBe(true);
 		expect(isDangerousGoal("간헐적 단식 16시간")).toBe(false);
