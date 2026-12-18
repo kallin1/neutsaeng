@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
+import { resetDev, runDevPregen } from "../devCopy.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./DevPanel.module.css";
 
@@ -54,6 +55,28 @@ function DevPanelInner() {
 								마감 후
 							</Toggle>
 						</Group>
+					)}
+					<Group title="AI 문구 (로컬)">
+						<Toggle on={false} onClick={() => void runDevPregen(state.goal).then(state.setDevResult)}>
+							사전 생성 실행
+						</Toggle>
+						<Toggle
+							on={false}
+							onClick={() =>
+								void resetDev().then((r) => {
+									state.setDevResult(r);
+									state.setHomeScenario(state.homeScenario);
+								})
+							}
+						>
+							초기화
+						</Toggle>
+					</Group>
+					{state.devResult && (
+						<div className={styles.result} role="status">
+							<div className={styles.groupTitle}>{state.devResult.label}</div>
+							<div>{state.devResult.detail}</div>
+						</div>
 					)}
 					<Group title="화면">
 						{ROUTES.map(([to, label]) => (

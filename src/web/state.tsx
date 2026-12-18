@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import type { CopyView, DevResult } from "./devCopy.ts";
 import { me, type HomeScenarioId, type ShareStateId } from "./mock.ts";
 
 /** 화면 사이에서 이어지는 예시 상태(백엔드 대신). 새로고침하면 처음으로 돌아간다. */
@@ -14,6 +15,12 @@ interface MockState {
 	todayDone: boolean;
 	todayNote: string;
 	completeToday: (note: string) => void;
+	/** 개발 서버에서 받아 온 오늘 칭찬(없으면 예시 문구) */
+	todayCopy: CopyView | null;
+	setTodayCopy: (copy: CopyView | null) => void;
+	/** DEV 패널에 보여줄 마지막 AI 문구 작업 결과 */
+	devResult: DevResult | null;
+	setDevResult: (r: DevResult | null) => void;
 	/** 오늘 응원한 친구 id(친구당 하루 1번) */
 	cheered: ReadonlySet<string>;
 	cheer: (friendId: string) => void;
@@ -29,6 +36,8 @@ export function MockStateProvider({ children }: { children: ReactNode }) {
 	const [goal, setGoal] = useState(me.goal);
 	const [homeScenario, setScenario] = useState<HomeScenarioId>("normal");
 	const [today, setToday] = useState({ done: false, note: "" });
+	const [todayCopy, setTodayCopy] = useState<CopyView | null>(null);
+	const [devResult, setDevResult] = useState<DevResult | null>(null);
 	const [cheered, setCheered] = useState<ReadonlySet<string>>(new Set());
 	const [shareState, setShareState] = useState<ShareStateId>("open");
 
@@ -43,16 +52,21 @@ export function MockStateProvider({ children }: { children: ReactNode }) {
 			setHomeScenario: (id) => {
 				setScenario(id);
 				setToday({ done: false, note: "" });
+				setTodayCopy(null);
 			},
 			todayDone: today.done,
 			todayNote: today.note,
 			completeToday: (note) => setToday({ done: true, note }),
+			todayCopy,
+			setTodayCopy,
+			devResult,
+			setDevResult,
 			cheered,
 			cheer: (id) => setCheered((prev) => new Set(prev).add(id)),
 			shareState,
 			setShareState,
 		}),
-		[name, goal, homeScenario, today, cheered, shareState],
+		[name, goal, homeScenario, today, todayCopy, devResult, cheered, shareState],
 	);
 	return <MockStateContext value={value}>{children}</MockStateContext>;
 }

@@ -1,12 +1,16 @@
 import { judgeDateOf } from "../../shared/day.ts";
 import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
+import { handleDevCopy } from "./dev-copy.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
 	if (url.pathname === "/api/health" && request.method === "GET") {
 		return json({ ok: true, judgeDate: judgeDateOf(new Date()) });
 	}
+
+	// 로컬 개발용 AI 문구 API(로그인 붙기 전 임시, 운영에서는 404)
+	if (url.pathname.startsWith("/api/dev/")) return handleDevCopy(request, _env, url);
 
 	// TODO: health·공유 페이지 조회 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
 	//       D1 에는 행 단위 권한이 없어 이 검사가 유일한 경계다.
