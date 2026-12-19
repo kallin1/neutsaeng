@@ -5,6 +5,8 @@ export interface AiServiceDeps {
 	db: D1Database;
 	fetch: typeof fetch;
 	apiKey: string;
+	/** safety_identifier 를 만드는 HMAC 키. 비어 있으면 safety_identifier 를 보내지 않는다. */
+	safetyKey: string;
 	/** 서비스 하루 AI 호출 상한 */
 	aiCap: number;
 	/** AI 생성 기능 스위치 */
@@ -18,6 +20,7 @@ export function aiDepsFromEnv(env: AppEnv, now: Date, aiEnabled = true): AiServi
 		db: env.DB,
 		fetch: (input, init) => fetch(input, init),
 		apiKey: env.OPENAI_API_KEY,
+		safetyKey: env.SESSION_SIGNING_KEY ?? "",
 		aiCap: Number.isFinite(cap) && cap >= 0 ? cap : 0,
 		// TODO: 기능 스위치 저장 위치가 정해지면(배포 없이 끄고 켜기) 그 값을 읽어 넘긴다.
 		aiEnabled: aiEnabled && Boolean(env.OPENAI_API_KEY),

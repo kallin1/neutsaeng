@@ -49,6 +49,7 @@ curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?w
 npx cf workers secrets update OPENAI_API_KEY --worker neutsaeng --text "<값>"
 # SESSION_SIGNING_KEY, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET, KAKAO_ADMIN_KEY,
 # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET 도 같은 방식
+# DEV_MODE 는 로컬(.dev.vars) 전용이다. 운영에 등록하면 로그인 없이 API 가 열린다.
 
 npm run db:migrate:remote
 npm run deploy

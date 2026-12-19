@@ -52,6 +52,8 @@ export default defineConfig((ctx) => ({
 			KAKAO_ADMIN_KEY: bindings.secret(),
 			GOOGLE_CLIENT_ID: bindings.secret(),
 			GOOGLE_CLIENT_SECRET: bindings.secret(),
+			// 로컬 개발 표시. .dev.vars 에만 DEV_MODE=1 로 둔다. 운영에는 절대 등록하지 않는다(session.ts isLocalDev).
+			DEV_MODE: bindings.secret(),
 		},
 	},
 }));

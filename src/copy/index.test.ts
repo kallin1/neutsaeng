@@ -72,6 +72,14 @@ describe("generateRealtimeCopy", () => {
 		expect((init!.headers as Record<string, string>).authorization).toBe("Bearer test-key");
 		expect(init!.signal).toBeInstanceOf(AbortSignal);
 		expect(body.reasoning).toEqual({ effort: REALTIME_REASONING_EFFORT });
+		expect(body.safety_identifier).toBeUndefined();
+	});
+
+	it("요청: safetyIdentifier 가 있으면 safety_identifier 로 보낸다", async () => {
+		const deps = { ...depsWith(aiResponse(praiseJson)), safetyIdentifier: "abc123" };
+		await generateRealtimeCopy(realtime, deps);
+		const body = JSON.parse(deps.fetch.mock.calls[0]![1]!.body as string);
+		expect(body.safety_identifier).toBe("abc123");
 	});
 
 	it("목록에 있는 짤은 붙이고, 없는 짤은 빼고 문구만 쓴다", async () => {

@@ -43,6 +43,7 @@ export async function callOpenAI(
 				text: { format: { type: "json_schema", strict: true, ...schema } },
 				moderation: { model: MODERATION_MODEL },
 				store: false,
+				...(deps.safetyIdentifier ? { safety_identifier: deps.safetyIdentifier } : {}),
 				...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
 			}),
 			signal: controller.signal,
