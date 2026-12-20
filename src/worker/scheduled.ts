@@ -2,12 +2,13 @@ import { addDays, judgeDateOf } from "../shared/day.ts";
 import { aiDepsFromEnv } from "./ai/deps.ts";
 import { runPregen } from "./ai/pregen.ts";
 import type { AppEnv } from "./env.ts";
+import { judgeDay } from "./judge.ts";
 
 /** cron 표현식으로 어떤 작업인지 나눈다. 표현식은 cloudflare.config.ts 가 트리거와 env 에 같은 값으로 넣는다. */
 export async function handleScheduled(controller: ScheduledController, env: AppEnv): Promise<void> {
 	switch (controller.cron) {
 		case env.JUDGE_CRON:
-			return runJudge(controller);
+			return runJudge(controller, env);
 		case env.PREGEN_CRON:
 			return runPregenCron(controller, env);
 		default:
@@ -18,14 +19,14 @@ export async function handleScheduled(controller: ScheduledController, env: AppE
 /**
  * 매일 KST 04:05 (UTC 19:05) 실행 — 직전 판정일을 확정한다.
  */
-async function runJudge(controller: ScheduledController): Promise<void> {
+async function runJudge(controller: ScheduledController, env: AppEnv): Promise<void> {
 	// 실행 시각의 판정일은 "막 시작된 날"이므로 하루 전이 확정 대상.
+	// 실행이 늦게 시작돼도 예약된 시각으로 계산한다.
 	const judgeDate = addDays(judgeDateOf(new Date(controller.scheduledTime)), -1);
-	console.log(JSON.stringify({ event: "judge.start", judgeDate, cron: controller.cron }));
+	const summary = await judgeDay(env.DB, judgeDate);
+	console.log(JSON.stringify({ event: "judge.done", ...summary }));
 
-	// TODO: 그 판정일에 참여 중인 사용자마다 judgments 에 success(0|1) 기록 (checks 유무, 서버 저장 시각 기준)
 	// TODO: 시즌 마지막 날(12/31) 확정 후 results 집계 + 베팅 적중 집계 → 1/1 04:00 이후 공개
-	// TODO: 멱등성 — 같은 judgeDate 로 다시 돌아도 결과가 같아야 한다(INSERT OR IGNORE 등)
 }
 
 /**
