@@ -9,7 +9,7 @@ import {
 	type CopyDeps,
 	type RealtimeCopyInput,
 } from "./index.ts";
-import { COPY_MODEL, MODERATION_MODEL, OPENAI_RESPONSES_URL, REALTIME_TIMEOUT_MS } from "./openai.ts";
+import { COPY_MODEL, MODERATION_MODEL, OPENAI_RESPONSES_URL, REALTIME_REASONING_EFFORT, REALTIME_TIMEOUT_MS } from "./openai.ts";
 
 const context: CopyContext = {
 	goal: "매일 기타 연습 20분",
@@ -71,6 +71,15 @@ describe("generateRealtimeCopy", () => {
 		expect(body.text.format.type).toBe("json_schema");
 		expect((init!.headers as Record<string, string>).authorization).toBe("Bearer test-key");
 		expect(init!.signal).toBeInstanceOf(AbortSignal);
+		expect(body.reasoning).toEqual({ effort: REALTIME_REASONING_EFFORT });
+		expect(body.safety_identifier).toBeUndefined();
+	});
+
+	it("요청: safetyIdentifier 가 있으면 safety_identifier 로 보낸다", async () => {
+		const deps = { ...depsWith(aiResponse(praiseJson)), safetyIdentifier: "abc123" };
+		await generateRealtimeCopy(realtime, deps);
+		const body = JSON.parse(deps.fetch.mock.calls[0]![1]!.body as string);
+		expect(body.safety_identifier).toBe("abc123");
 	});
 
 	it("목록에 있는 짤은 붙이고, 없는 짤은 빼고 문구만 쓴다", async () => {
@@ -90,11 +99,23 @@ describe("generateRealtimeCopy", () => {
 		expect(deps.fetch).not.toHaveBeenCalled();
 	});
 
-	it("입력에 욕설이 있으면 부르지 않는다", async () => {
+	it("입력에 한국어 혐오 은어가 있으면 부르지 않는다", async () => {
 		const deps = depsWith();
-		const out = await generateRealtimeCopy({ ...realtime, note: "아 씨 발 힘들다" }, deps);
+		const out = await generateRealtimeCopy({ ...realtime, note: "틀딱 소리 듣기 싫어서 함" }, deps);
 		expect(out.copy).toMatchObject({ source: "common", reason: "input_blocked" });
 		expect(deps.fetch).not.toHaveBeenCalled();
+	});
+
+	it("한 줄 기록의 일반 욕설은 그대로 AI 에 넘긴다", async () => {
+		const deps = depsWith(aiResponse({ text: "추위를 이긴 자, 오늘의 주인공", meme: null }));
+		const out = await generateRealtimeCopy({ ...realtime, note: "아 씨 발 추워 ㅅㅂ" }, deps);
+		expect(out.copy).toMatchObject({ source: "ai", text: "추위를 이긴 자, 오늘의 주인공" });
+	});
+
+	it("AI 가 욕을 따라 쓰면 그 문구는 버리고 대체한다", async () => {
+		const deps = depsWith(aiResponse({ text: "ㅅㅂ 추운데 해냄", meme: null }));
+		const out = await generateRealtimeCopy({ ...realtime, note: "아 씨 발 추워", spare }, deps);
+		expect(out.copy).toMatchObject({ source: "spare", reason: "bad_output" });
 	});
 
 	it("5초를 넘기면 재시도 없이 예비 문구", async () => {
@@ -159,6 +180,13 @@ describe("generateRealtimeCopy", () => {
 });
 
 describe("generatePregenCopies", () => {
+	it("요청: 시간이 넉넉하니 추론 강도를 낮추지 않는다", async () => {
+		const deps = depsWith(aiResponse({ praise: praiseJson, roast: roastJson }));
+		await generatePregenCopies(context, deps);
+		const body = JSON.parse(deps.fetch.mock.calls[0]![1]!.body as string);
+		expect(body.reasoning).toBeUndefined();
+	});
+
 	it("AI 1번으로 그날의 칭찬과 돌려까기를 함께 받는다", async () => {
 		const deps = depsWith(aiResponse({ praise: praiseJson, roast: roastJson }));
 		const out = await generatePregenCopies(context, deps);

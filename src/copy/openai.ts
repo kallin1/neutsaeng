@@ -11,6 +11,11 @@ export const MODERATION_MODEL = "omni-moderation-latest";
 export const REALTIME_TIMEOUT_MS = 5_000;
 /** 사전 생성 제한 시간(제안값 — 사용자가 기다리지 않으므로 넉넉하게) */
 export const PREGEN_TIMEOUT_MS = 20_000;
+/**
+ * 실시간 추론 강도. 기본 추론은 1.5~4.6초가 걸려 5초 제한에 자주 걸리고, none 은 1.2~1.6초로 안정적이다(실측).
+ * 사전 생성은 시간이 넉넉하니 기본 추론을 쓴다.
+ */
+export const REALTIME_REASONING_EFFORT = "none";
 
 export type CallResult = { ok: true; json: unknown } | { ok: false; reason: FallbackReason };
 
@@ -23,6 +28,7 @@ export async function callOpenAI(
 	schema: { name: string; schema: Record<string, unknown> },
 	deps: CopyDeps,
 	timeoutMs: number,
+	reasoningEffort?: string,
 ): Promise<CallResult> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -37,6 +43,8 @@ export async function callOpenAI(
 				text: { format: { type: "json_schema", strict: true, ...schema } },
 				moderation: { model: MODERATION_MODEL },
 				store: false,
+				...(deps.safetyIdentifier ? { safety_identifier: deps.safetyIdentifier } : {}),
+				...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
 			}),
 			signal: controller.signal,
 		});
@@ -50,7 +58,7 @@ export async function callOpenAI(
 
 	const moderation = readModeration(body);
 	if (moderation === "missing") return { ok: false, reason: "bad_output" };
-	if (moderation.inputFlagged) return { ok: false, reason: "input_blocked" };
+	if (moderation.inputBlocked) return { ok: false, reason: "input_blocked" };
 	if (moderation.outputFlagged) return { ok: false, reason: "bad_output" };
 
 	const text = readOutputText(body);
@@ -65,22 +73,42 @@ export async function callOpenAI(
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 /**
+ * 사용자 입력을 막는 검사 카테고리(혐오·괴롭힘·폭력·성적·자해). 하위 카테고리(예: hate/threatening)도 포함.
+ * 일반 욕설은 여기에 걸리지 않아 통과한다. 불법 행위(illicit) 등 나머지는 입력에서 막지 않는다.
+ */
+export const INPUT_BLOCK_CATEGORIES: readonly string[] = ["hate", "harassment", "violence", "sexual", "self-harm"];
+
+/**
  * 응답에 함께 온 검사 결과를 읽는다.
  * 공식 가이드 기준 경로: moderation.input / moderation.output (각각 { flagged, categories, ... }).
- * REST 응답의 정확한 경로는 문서끼리 다르다 — 실제 호출로 확인하고 여기만 고친다.
+ * - inputBlocked: 입력이 INPUT_BLOCK_CATEGORIES 중 하나에 걸림. 카테고리가 없으면 flagged 로 판단(안전 쪽).
+ * - outputFlagged: 출력이 어느 카테고리든 걸림(AI 문구는 엄격하게).
  * 한쪽이라도 결과가 없거나 오류(type: "error")면 "missing".
  */
-export function readModeration(body: unknown): { inputFlagged: boolean; outputFlagged: boolean } | "missing" {
+export function readModeration(body: unknown): { inputBlocked: boolean; outputFlagged: boolean } | "missing" {
 	if (!isRecord(body) || !isRecord(body.moderation)) return "missing";
-	const input = flaggedOf(body.moderation.input);
-	const output = flaggedOf(body.moderation.output);
+	const input = resultOf(body.moderation.input);
+	const output = resultOf(body.moderation.output);
 	if (input === undefined || output === undefined) return "missing";
-	return { inputFlagged: input, outputFlagged: output };
+	return { inputBlocked: isInputBlocked(input), outputFlagged: output.flagged };
 }
 
-function flaggedOf(result: unknown): boolean | undefined {
-	if (!isRecord(result) || result.type === "error") return undefined;
-	return typeof result.flagged === "boolean" ? result.flagged : undefined;
+interface ModerationResult {
+	flagged: boolean;
+	categories?: Record<string, unknown>;
+}
+
+function resultOf(result: unknown): ModerationResult | undefined {
+	if (!isRecord(result) || result.type === "error" || typeof result.flagged !== "boolean") return undefined;
+	return { flagged: result.flagged, ...(isRecord(result.categories) ? { categories: result.categories } : {}) };
+}
+
+function isInputBlocked(r: ModerationResult): boolean {
+	if (!r.flagged) return false;
+	if (!r.categories) return true;
+	return Object.entries(r.categories).some(
+		([name, hit]) => hit === true && INPUT_BLOCK_CATEGORIES.some((c) => name === c || name.startsWith(`${c}/`)),
+	);
 }
 
 /** 응답 본문에서 모델이 쓴 글(output[].content[] 의 output_text)을 꺼낸다. 거절(refusal)이면 undefined. */

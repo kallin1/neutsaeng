@@ -1,5 +1,6 @@
 // AI 문구용 D1 읽기·쓰기. SQL 은 모두 prepare().bind() 로만.
-// 테이블: migrations/0001_init.sql(goals, checks, judgments, copies, ai_usage), 0002_ai_copy.sql(나머지)
+// 테이블: migrations/0001_init.sql(goals, checks, judgments, copies, ai_usage), 0002_ai_copy.sql(나머지),
+//         0003_pregen_claim.sql(pregen_copies.claimed_at)
 
 import {
 	type CopyKind,
@@ -94,8 +95,14 @@ interface CandidateDbRow {
 /**
  * 오늘 사전 생성 후보. 조건은 plan.ts 의 isPregenTarget 과 같다(호출하는 쪽에서 한 번 더 거른다).
  * 체크한 사람은 checks 를 붙여 빼므로 checkedToday 는 항상 false.
+ * 다른 실행이 잡고 있는 사람(claimed_at 이 claimStaleBefore 보다 뒤)은 빼서 다른 사람에게 자리를 준다.
  */
-export async function listPregenCandidates(db: D1Database, today: string, limit: number): Promise<PregenCandidateRow[]> {
+export async function listPregenCandidates(
+	db: D1Database,
+	today: string,
+	limit: number,
+	claimStaleBefore: number,
+): Promise<PregenCandidateRow[]> {
 	if (limit <= 0) return [];
 	const { results } = await db
 		.prepare(
@@ -110,10 +117,11 @@ export async function listPregenCandidates(db: D1Database, today: string, limit:
 			   AND c.user_id IS NULL
 			   AND COALESCE(p.status, 'none') IN ('none', 'failed')
 			   AND COALESCE(p.attempts, 0) < ?3
+			   AND (p.claimed_at IS NULL OR p.claimed_at <= ?5)
 			 ORDER BY s.judge_date DESC, attempts ASC, g.user_id ASC
 			 LIMIT ?4`,
 		)
-		.bind(today, addDays(today, -PREGEN_ACTIVE_DAYS), PREGEN_MAX_ATTEMPTS, limit)
+		.bind(today, addDays(today, -PREGEN_ACTIVE_DAYS), PREGEN_MAX_ATTEMPTS, limit, claimStaleBefore)
 		.all<CandidateDbRow>();
 	return results.map((r) => ({
 		userId: r.user_id,
@@ -124,6 +132,34 @@ export async function listPregenCandidates(db: D1Database, today: string, limit:
 		checkedToday: false,
 		pregen: { status: r.status, attempts: r.attempts },
 	}));
+}
+
+/**
+ * 사전 생성 대상을 처리 중으로 잡는다. 실제로 잡힌 user_id 만 돌려준다.
+ * 겹친 실행이 같은 사람을 골랐어도 D1 은 쓰기를 하나씩 처리하므로 한쪽만 잡힌다.
+ * 조건(아직 문구 없음·재시도 상한 전·안 잡혔거나 오래됨)을 쓰는 순간 다시 확인한다.
+ */
+export async function claimPregenTargets(
+	db: D1Database,
+	judgeDate: string,
+	userIds: readonly string[],
+	now: number,
+	claimStaleBefore: number,
+): Promise<Set<string>> {
+	if (userIds.length === 0) return new Set();
+	const { results } = await db
+		.prepare(
+			`INSERT INTO pregen_copies (user_id, judge_date, status, attempts, updated_at, claimed_at)
+			 SELECT value, ?1, 'none', 0, ?2, ?2 FROM json_each(?3) WHERE true
+			 ON CONFLICT(user_id, judge_date) DO UPDATE SET claimed_at = excluded.claimed_at
+			 WHERE pregen_copies.status IN ('none', 'failed')
+			   AND pregen_copies.attempts < ?4
+			   AND (pregen_copies.claimed_at IS NULL OR pregen_copies.claimed_at <= ?5)
+			 RETURNING user_id`,
+		)
+		.bind(judgeDate, now, JSON.stringify(userIds), PREGEN_MAX_ATTEMPTS, claimStaleBefore)
+		.all<{ user_id: string }>();
+	return new Set(results.map((r) => r.user_id));
 }
 
 /** 사전 생성 상태 저장. 문구는 성공했을 때만 넘긴다(안 넘기면 저장된 문구는 그대로 두고 상태만 바꾼다). */
@@ -144,7 +180,8 @@ export function savePregenStmt(
 			   attempts = excluded.attempts,
 			   praise_json = COALESCE(excluded.praise_json, pregen_copies.praise_json),
 			   roast_json = COALESCE(excluded.roast_json, pregen_copies.roast_json),
-			   updated_at = excluded.updated_at`,
+			   updated_at = excluded.updated_at,
+			   claimed_at = NULL`,
 		)
 		.bind(
 			userId,

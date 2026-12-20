@@ -74,3 +74,13 @@
 	color: var(--ink);
 	border-color: var(--lime);
 }
+
+.result {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 6px;
+	border-radius: var(--radius-sm);
+	border: 1px dashed var(--line-dashed);
+	word-break: keep-all;
+}

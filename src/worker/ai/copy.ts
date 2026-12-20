@@ -15,6 +15,7 @@ import {
 } from "../../copy/index.ts";
 import { daysBetween, judgeDateOf } from "../../shared/day.ts";
 import type { AiServiceDeps } from "./deps.ts";
+import { safetyIdentifierOf } from "./safety-id.ts";
 import {
 	addAiCallsStmt,
 	getPregenCopyStmt,
@@ -77,6 +78,7 @@ export async function getCopy(deps: AiServiceDeps, userId: string, judgeDate: st
 	const pregenRow = first<PregenRow>(pregen);
 	const pregenCopy: CopyText | undefined = parseCopyTextJson(kind === "praise" ? pregenRow?.praise_json : pregenRow?.roast_json);
 	const used = first<UsageRow>(usage)?.calls ?? 0;
+	const safetyIdentifier = await safetyIdentifierOf(deps.safetyKey, userId);
 
 	const { copy, aiCalls, shouldSave } = await resolveCopy(
 		{
@@ -97,6 +99,7 @@ export async function getCopy(deps: AiServiceDeps, userId: string, judgeDate: st
 		{
 			fetch: deps.fetch,
 			apiKey: deps.apiKey,
+			...(safetyIdentifier ? { safetyIdentifier } : {}),
 			aiAllowed: isAiAllowed({ used, cap: deps.aiCap, enabled: deps.aiEnabled }),
 		},
 	);

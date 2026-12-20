@@ -14,7 +14,7 @@ description: D1 스키마 변경, migrations/*.sql 작성, 쿼리 검토가 필�
 - 모든 user_id 는 users(id) ON DELETE CASCADE. 탈퇴하면 목표·기록·베팅·카드가 모두 지워져야 한다.
 - 시각은 INTEGER(epoch ms), 판정일은 TEXT(YYYY-MM-DD).
 - SQL 은 항상 prepare().bind(). 문자열을 이어 붙이지 않는다.
-- 저장하는 개인정보는 제공자 사용자 ID 와 표시 이름뿐(이메일·제공자 토큰 저장 금지).
+- 저장하는 개인정보는 제공자 사용자 ID 와 표시 이름뿐(이메일 저장 금지. 제공자 토큰은 구글 리프레시 토큰만 암호화해 accounts.refresh_token_enc 에).
 - 중복 방지는 기본키·유니크로 강제한다: 체크 1인 1일 1회, 베팅 목표당 1인 1회, 응원 친구 1명당 하루 1회.
 
 ## 끝내기 전

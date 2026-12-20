@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from "react-router";
+import { createBrowserRouter, Navigate, Outlet, redirect, ScrollRestoration } from "react-router";
 import { DevPanel } from "./components/DevPanel.tsx";
 import { Account } from "./screens/Account.tsx";
 import { DayCard } from "./screens/DayCard.tsx";
@@ -14,6 +14,7 @@ import { ResultCard } from "./screens/ResultCard.tsx";
 import { Roast } from "./screens/Roast.tsx";
 import { Share } from "./screens/Share.tsx";
 import { Start } from "./screens/Start.tsx";
+import { fetchMe } from "./session.ts";
 
 function Layout() {
 	return (
@@ -25,20 +26,34 @@ function Layout() {
 	);
 }
 
+/** 로그인해야 들어가는 화면. 들어올 때 한 번 확인하고, 안 했으면 로그인 화면으로. */
+async function requireLogin() {
+	const me = await fetchMe();
+	if (!me) throw redirect("/login");
+	return me;
+}
+
 export const router = createBrowserRouter([
 	{
 		element: <Layout />,
 		children: [
 			{ path: "/", element: <Landing /> },
 			{ path: "/login", element: <Login /> },
-			{ path: "/goal", element: <Goal /> },
-			{ path: "/start", element: <Start /> },
-			{ path: "/goal/edit", element: <EditGoal /> },
-			{ path: "/home", element: <Home /> },
-			{ path: "/roast", element: <Roast /> },
-			{ path: "/account", element: <Account /> },
-			{ path: "/friends", element: <Friends /> },
-			{ path: "/bets", element: <MyBets /> },
+			{
+				id: "session",
+				loader: requireLogin,
+				HydrateFallback: () => null,
+				children: [
+					{ path: "/goal", element: <Goal /> },
+					{ path: "/start", element: <Start /> },
+					{ path: "/goal/edit", element: <EditGoal /> },
+					{ path: "/home", element: <Home /> },
+					{ path: "/roast", element: <Roast /> },
+					{ path: "/account", element: <Account /> },
+					{ path: "/friends", element: <Friends /> },
+					{ path: "/bets", element: <MyBets /> },
+				],
+			},
 			{ path: "/s/:id", element: <Share /> },
 			{ path: "/card/day", element: <DayCard /> },
 			{ path: "/card/result", element: <ResultCard /> },

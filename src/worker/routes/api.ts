@@ -1,12 +1,24 @@
 import { judgeDateOf } from "../../shared/day.ts";
 import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
+import { handleCopy } from "./copy.ts";
+import { handleDevCopy } from "./dev-copy.ts";
+import { handleMe } from "./me.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
 	if (url.pathname === "/api/health" && request.method === "GET") {
 		return json({ ok: true, judgeDate: judgeDateOf(new Date()) });
 	}
+
+	// 로그인 상태(세션 사용자)
+	if (url.pathname === "/api/me" && request.method === "GET") return handleMe(request, _env);
+
+	// 문구 받기(세션 사용자)
+	if (url.pathname === "/api/copy" && request.method === "POST") return handleCopy(request, _env);
+
+	// 로컬 개발용: 아직 없는 목표 등록·체크·판정을 대신 채운다(운영에서는 404)
+	if (url.pathname.startsWith("/api/dev/")) return handleDevCopy(request, _env, url);
 
 	// TODO: health·공유 페이지 조회 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
 	//       D1 에는 행 단위 권한이 없어 이 검사가 유일한 경계다.
@@ -15,7 +27,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// TODO: 기능 스위치(AI 생성, 짤, 베팅)를 배포 없이 끄고 켤 수 있게 읽어서 반영
 	//
 	// 나
-	// TODO: GET    /api/me             내 정보·목표·오늘 상태·기록판·남은 날
+	// 일부: GET /api/me — 표시 이름·로그인 제공자(routes/me.ts). TODO: 목표·오늘 상태·기록판·남은 날
 	// TODO: PATCH  /api/me             이름 변경(10자)
 	// 목표
 	// TODO: POST   /api/goal           목표 등록(20자). 등록한 판정일부터 바로 시작, 끝은 12/31.
@@ -25,7 +37,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	//                                  수정하면 이전 베팅은 '목표 바뀜' 기록으로만 남는다.
 	// 체크·문구
 	// TODO: POST   /api/check          오늘 체크 저장만(1인 1일 1회, 중복이면 기존 값 반환). 판정일은 서버 시각으로.
-	// TODO: POST   /api/copy           오늘 문구 — 체크와 별도 요청이라 문구가 실패해도 체크는 남는다.
+	// 완료: POST   /api/copy           오늘 문구(routes/copy.ts) — 체크와 별도 요청이라 문구가 실패해도 체크는 남는다.
 	//                                  저장된 문구가 있으면 그대로 반환(재생성 금지).
 	//                                  실패했거나 한 줄 기록 없이 성공했으면 사전 생성 문구. 한 줄 기록을 쓴 성공자나 사전 생성 문구가 없으면 생성(5초, 재시도 없음) → 실패면 사전 생성 문구 → 없으면 공용 문구.
 	// 결과

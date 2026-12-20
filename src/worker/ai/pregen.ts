@@ -1,5 +1,6 @@
 // 사전 생성 실행 1회(한국 09:00~18:00 cron 이 1분마다 부른다).
-// D1 쿼리는 실행 1회에 4번(호출 수, 후보, 판정, 저장 batch)으로 무료 한도(실행당 50) 안에 둔다.
+// D1 쿼리는 실행 1회에 5번(호출 수, 후보, 잡기, 판정, 저장 batch)으로 무료 한도(실행당 50) 안에 둔다.
+// 앞 실행이 1분 안에 안 끝나 겹쳐도 같은 사람을 두 번 부르지 않도록, AI 를 부르기 전에 대상을 잡는다.
 
 import {
 	confirmedProgressOf,
@@ -15,14 +16,22 @@ import {
 } from "../../copy/index.ts";
 import { judgeDateOf } from "../../shared/day.ts";
 import type { AiServiceDeps } from "./deps.ts";
+import { safetyIdentifierOf } from "./safety-id.ts";
 import {
 	addAiCallsStmt,
+	claimPregenTargets,
 	addPregenMetricsStmt,
 	getAiUsed,
 	getJudgmentsBefore,
 	listPregenCandidates,
 	savePregenStmt,
 } from "./store.ts";
+
+/**
+ * 잡은 표시가 이 시간보다 오래되면 앞 실행이 죽은 것으로 보고 다시 잡는다.
+ * AI 호출 하나가 최대 20초(PREGEN_TIMEOUT_MS)이고 대상은 동시에 부르므로 실행 1회는 이보다 훨씬 짧다.
+ */
+export const PREGEN_CLAIM_TTL_MS = 3 * 60_000;
 
 export async function runPregen(deps: AiServiceDeps): Promise<PregenMetrics> {
 	const { db, now } = deps;
@@ -32,8 +41,20 @@ export async function runPregen(deps: AiServiceDeps): Promise<PregenMetrics> {
 	const limit = pregenBatchLimit({ used, cap: deps.aiCap, enabled: deps.aiEnabled });
 	if (limit === 0) return EMPTY_PREGEN_METRICS;
 
-	const rows = await listPregenCandidates(db, today, limit);
-	const targets = pickPregenTargets(rows, today, limit);
+	const at = now.getTime();
+	const claimStaleBefore = at - PREGEN_CLAIM_TTL_MS;
+	const rows = await listPregenCandidates(db, today, limit, claimStaleBefore);
+	const picked = pickPregenTargets(rows, today, limit);
+	if (picked.length === 0) return EMPTY_PREGEN_METRICS;
+
+	const claimed = await claimPregenTargets(
+		db,
+		today,
+		picked.map((t) => t.userId),
+		at,
+		claimStaleBefore,
+	);
+	const targets = picked.filter((t) => claimed.has(t.userId));
 	if (targets.length === 0) return EMPTY_PREGEN_METRICS;
 
 	const judgments = await getJudgmentsBefore(
@@ -44,21 +65,21 @@ export async function runPregen(deps: AiServiceDeps): Promise<PregenMetrics> {
 
 	// 사람마다 독립적으로 1번씩. 한 명이 실패해도 나머지는 저장한다.
 	const results: PregenCopyResult[] = await Promise.all(
-		targets.map((t) =>
-			generatePregenCopies(
+		targets.map(async (t) => {
+			const safetyIdentifier = await safetyIdentifierOf(deps.safetyKey, t.userId);
+			return generatePregenCopies(
 				{
 					goal: t.goal,
 					progress: progressOf(t, today, confirmedProgressOf(judgments.get(t.userId) ?? [], today)),
 					// TODO: 베팅 테이블이 생기면 나한테 건 베팅 현황(bets)을 넣는다.
 				},
 				// 남은 호출 수는 위에서 limit 으로 이미 확인했다.
-				{ fetch: deps.fetch, apiKey: deps.apiKey, aiAllowed: true },
-			).catch((): PregenCopyResult => ({ ok: false, reason: "ai_error", aiCalls: 1 })),
-		),
+				{ fetch: deps.fetch, apiKey: deps.apiKey, aiAllowed: true, ...(safetyIdentifier ? { safetyIdentifier } : {}) },
+			).catch((): PregenCopyResult => ({ ok: false, reason: "ai_error", aiCalls: 1 }));
+		}),
 	);
 
 	const metrics = tallyPregen(results);
-	const at = now.getTime();
 	await db.batch([
 		...targets.map((t, i) => {
 			const r = results[i]!;

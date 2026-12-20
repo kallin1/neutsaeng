@@ -121,6 +121,11 @@ export interface MemeOption {
 export interface CopyDeps {
 	fetch: typeof fetch;
 	apiKey: string;
+	/**
+	 * OpenAI 에 보내는 사용자 구분값(safety_identifier). 악용 시 조직 전체가 아니라 그 사용자만 막히게 한다.
+	 * 사용자 ID 를 그대로 넣지 않고 부르는 쪽이 HMAC 으로 가린 값을 준다. 없으면 보내지 않는다.
+	 */
+	safetyIdentifier?: string;
 	/** 서비스 하루 상한 초과·AI 생성 스위치 꺼짐·몰림이면 false — AI 를 부르지 않는다 */
 	aiAllowed: boolean;
 	/** 고를 수 있는 짤. 짤 스위치가 꺼졌거나 비어 있으면 짤 없이 문구만. */
