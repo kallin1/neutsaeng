@@ -182,3 +182,60 @@ describe("판정 확정 cron", () => {
 		expect(judgmentsOf("2027-01-01")).toEqual([]);
 	});
 });
+
+describe("시즌 결과 집계(12/31 확정 때)", () => {
+	// 2027-01-01 04:05 KST = 2026-12-31 19:05 UTC → 12-31 확정
+	const LAST_JUDGE_AT = Date.UTC(2026, 11, 31, 19, 5);
+
+	function resultsOf() {
+		return db.sql
+			.prepare("SELECT user_id, success_days, joined_days, computed_at FROM results ORDER BY user_id")
+			.all()
+			.map((r) => ({ ...r }));
+	}
+
+	function addJudgment(id: string, date: string, success: 0 | 1) {
+		db.sql.prepare("INSERT INTO judgments (user_id, judge_date, success) VALUES (?, ?, ?)").run(id, date, success);
+	}
+
+	it("12/31 판정과 함께 사람별 참여 일수·성공 일수를 저장한다", async () => {
+		addGoalUser("a", "2026-12-29"); // 29, 30, 31 → 3일
+		addJudgment("a", "2026-12-29", 1);
+		addJudgment("a", "2026-12-30", 0);
+		addCheck("a", "2026-12-31");
+		addGoalUser("b", "2026-12-31"); // 마지막 날 등록 → 1일, 체크 안 함
+		await handleScheduled(controller(JUDGE_CRON, LAST_JUDGE_AT), env());
+		expect(judgmentsOf("2026-12-31")).toEqual([
+			{ user_id: "a", success: 1 },
+			{ user_id: "b", success: 0 },
+		]);
+		expect(resultsOf()).toEqual([
+			{ user_id: "a", success_days: 2, joined_days: 3, computed_at: LAST_JUDGE_AT },
+			{ user_id: "b", success_days: 0, joined_days: 1, computed_at: LAST_JUDGE_AT },
+		]);
+	});
+
+	it("판정이 빠진 날도 참여 일수에 들어간다(분모는 목표 기간)", async () => {
+		addGoalUser("a", "2026-12-22"); // 22~31 → 10일
+		addJudgment("a", "2026-12-22", 1);
+		addCheck("a", "2026-12-31");
+		await handleScheduled(controller(JUDGE_CRON, LAST_JUDGE_AT), env());
+		expect(resultsOf()).toEqual([{ user_id: "a", success_days: 2, joined_days: 10, computed_at: LAST_JUDGE_AT }]);
+	});
+
+	it("두 번 돌아도 같은 결과", async () => {
+		addGoalUser("a", "2026-12-30");
+		addCheck("a", "2026-12-30");
+		addJudgment("a", "2026-12-30", 1);
+		await handleScheduled(controller(JUDGE_CRON, LAST_JUDGE_AT), env());
+		await handleScheduled(controller(JUDGE_CRON, LAST_JUDGE_AT), env());
+		expect(resultsOf()).toEqual([{ user_id: "a", success_days: 1, joined_days: 2, computed_at: LAST_JUDGE_AT }]);
+	});
+
+	it("12/31 이 아닌 날에는 결과를 쓰지 않는다", async () => {
+		addGoalUser("a", "2026-12-22");
+		await handleScheduled(controller(JUDGE_CRON, Date.UTC(2026, 11, 30, 19, 5)), env()); // 12-30 확정
+		expect(judgmentsOf("2026-12-30")).toEqual([{ user_id: "a", success: 0 }]);
+		expect(resultsOf()).toEqual([]);
+	});
+});

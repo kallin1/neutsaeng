@@ -23,10 +23,9 @@ async function runJudge(controller: ScheduledController, env: AppEnv): Promise<v
 	// 실행 시각의 판정일은 "막 시작된 날"이므로 하루 전이 확정 대상.
 	// 실행이 늦게 시작돼도 예약된 시각으로 계산한다.
 	const judgeDate = addDays(judgeDateOf(new Date(controller.scheduledTime)), -1);
-	const summary = await judgeDay(env.DB, judgeDate);
+	// 12/31 을 확정하는 날(1/1 04:05)엔 시즌 결과도 쓴다. 공개(1/1 04:00 이후)는 결과 API 가 맡는다.
+	const summary = await judgeDay(env.DB, judgeDate, controller.scheduledTime);
 	console.log(JSON.stringify({ event: "judge.done", ...summary }));
-
-	// TODO: 시즌 마지막 날(12/31) 확정 후 results 집계 + 베팅 적중 집계 → 1/1 04:00 이후 공개
 }
 
 /**

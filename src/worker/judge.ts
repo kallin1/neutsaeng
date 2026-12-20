@@ -8,6 +8,8 @@ export interface JudgeSummary {
 	judgeDate: string;
 	/** 이번 실행에서 새로 기록한 판정 수(다시 돌면 0) */
 	judged: number;
+	/** 시즌 결과를 쓴 사람 수(12/31 확정 때만, 아니면 0) */
+	results: number;
 }
 
 /**
@@ -15,10 +17,15 @@ export interface JudgeSummary {
  * 그날 체크가 있으면 성공(1), 없으면 실패(0)를 기록한다.
  * checks.judge_date 는 서버가 저장 시각으로 정한 값이라 마감(04:00) 뒤 체크는 다음 날 몫이다.
  */
-export async function judgeDay(db: D1Database, judgeDate: string): Promise<JudgeSummary> {
-	if (judgeDate > SEASON_LAST_DAY) return { judgeDate, judged: 0 };
-	const r = await judgeDayStmt(db, judgeDate).run();
-	return { judgeDate, judged: r.meta.changes };
+export async function judgeDay(db: D1Database, judgeDate: string, at: number): Promise<JudgeSummary> {
+	if (judgeDate > SEASON_LAST_DAY) return { judgeDate, judged: 0, results: 0 };
+	if (judgeDate < SEASON_LAST_DAY) {
+		const r = await judgeDayStmt(db, judgeDate).run();
+		return { judgeDate, judged: r.meta.changes, results: 0 };
+	}
+	// 마지막 날 판정과 시즌 결과를 한 batch(트랜잭션)로: 판정만 쓰이고 결과가 빠지는 일이 없다.
+	const [judged, results] = await db.batch([judgeDayStmt(db, judgeDate), seasonResultsStmt(db, at)]);
+	return { judgeDate, judged: judged?.meta.changes ?? 0, results: results?.meta.changes ?? 0 };
 }
 
 function judgeDayStmt(db: D1Database, judgeDate: string): D1PreparedStatement {
@@ -31,4 +38,30 @@ function judgeDayStmt(db: D1Database, judgeDate: string): D1PreparedStatement {
 			 WHERE g.start_date <= ?1 AND g.end_date >= ?1`,
 		)
 		.bind(judgeDate);
+}
+
+/**
+ * 사람별 "참여 며칠 중 며칠 성공". 참여 일수는 판정 행 수가 아니라 목표 기간(시작일~12/31)으로 센다.
+ * 판정이 빠진 날이 있어도 분모가 줄어 성공률이 부풀지 않게 하려는 것.
+ * 다시 돌면 같은 값으로 덮어쓴다(빠진 판정을 채운 뒤 다시 돌려 고칠 수 있다).
+ * TODO: 베팅 테이블이 생기면 베팅 적중 집계를 여기에 더한다(목표 바뀐 뒤 건 베팅만 적중 계산).
+ */
+function seasonResultsStmt(db: D1Database, at: number): D1PreparedStatement {
+	return db
+		.prepare(
+			`INSERT INTO results (user_id, success_days, joined_days, computed_at)
+			 SELECT g.user_id,
+			        (SELECT COUNT(*) FROM judgments j
+			          WHERE j.user_id = g.user_id AND j.success = 1
+			            AND j.judge_date BETWEEN g.start_date AND ?1),
+			        CAST(julianday(MIN(g.end_date, ?1)) - julianday(g.start_date) AS INTEGER) + 1,
+			        ?2
+			 FROM goals g
+			 WHERE g.start_date <= ?1
+			 ON CONFLICT(user_id) DO UPDATE SET
+			   success_days = excluded.success_days,
+			   joined_days  = excluded.joined_days,
+			   computed_at  = excluded.computed_at`,
+		)
+		.bind(SEASON_LAST_DAY, at);
 }

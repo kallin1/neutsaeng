@@ -87,7 +87,8 @@ src/
     index.ts               Worker 진입점 (fetch + scheduled)
     env.ts                 Env 타입
     http.ts                JSON 응답 헬퍼
-    scheduled.ts           cron: 직전 판정일 확정 (TODO)
+    scheduled.ts           cron 분기: 판정 확정, 문구 사전 생성
+    judge.ts               판정 확정 SQL(어제 성공·실패, 12/31엔 시즌 결과)
     routes/
       api.ts               /api/*  (GET /api/health)
       auth.ts              /auth/* (카카오·구글 OAuth, 세션 — TODO)
