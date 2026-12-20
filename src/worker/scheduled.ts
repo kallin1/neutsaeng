@@ -1,7 +1,7 @@
 import { addDays, judgeDateOf } from "../shared/day.ts";
 import { aiDepsFromEnv } from "./ai/deps.ts";
 import { runPregen } from "./ai/pregen.ts";
-import { type CronJob, describeError, sendCronAlert } from "./alert.ts";
+import { type CronJob, describeError, notifyCronFailure } from "./alert.ts";
 import type { AppEnv } from "./env.ts";
 import { judgeDay } from "./judge.ts";
 
@@ -24,7 +24,7 @@ export async function handleScheduled(controller: ScheduledController, env: AppE
 }
 
 /**
- * 작업마다 따로 감싸 실패를 디스코드로 알린다.
+ * 작업마다 따로 감싸 실패를 디스코드로 알린다(같은 에러는 묶어서 한 번만).
  * 알린 뒤 에러를 다시 던져 Cloudflare 로그에도 실패한 실행으로 남긴다.
  */
 async function runJob(
@@ -38,7 +38,12 @@ async function runJob(
 		await work();
 	} catch (error) {
 		console.error(JSON.stringify({ event: "cron.failed", job, judgeDate, error: describeError(error) }));
-		await sendCronAlert(env.ALERT_WEBHOOK_URL, { job, judgeDate, scheduledTime: controller.scheduledTime, error });
+		await notifyCronFailure(env.DB, env.ALERT_WEBHOOK_URL, {
+			job,
+			judgeDate,
+			scheduledTime: controller.scheduledTime,
+			error,
+		});
 		throw error;
 	}
 }
