@@ -125,10 +125,10 @@ function BetOpen({ friend }: { friend: Friend }) {
 				<SheetTitle>걸려면 누군지만 알려줘</SheetTitle>
 				<SheetText>내 목표는 안 세워도 걸 수 있어요.</SheetText>
 				<SocialButton provider="kakao" onClick={confirm}>
-					카카오로 계속하기
+					카카오 로그인
 				</SocialButton>
 				<SocialButton provider="google" onClick={confirm}>
-					Google로 계속하기
+					Google로 로그인
 				</SocialButton>
 				<button type="button" className={styles.later} onClick={() => setSheet(false)}>
 					나중에

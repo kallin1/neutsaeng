@@ -23,11 +23,11 @@ export function Login() {
 				<p className={styles.text}>기록을 저장하고 결과 카드를 만들려면 로그인이 필요해요.</p>
 			</div>
 			<ScreenFooter>
-				<SocialButton provider="kakao" withIcon onClick={start}>
-					카카오로 시작하기
+				<SocialButton provider="kakao" onClick={start}>
+					카카오 로그인
 				</SocialButton>
-				<SocialButton provider="google" withIcon onClick={start}>
-					Google로 시작하기
+				<SocialButton provider="google" onClick={start}>
+					Google로 로그인
 				</SocialButton>
 				<p className={styles.terms}>
 					{/* TODO: 약관·개인정보처리방침 문서가 생기면 연결 */}
