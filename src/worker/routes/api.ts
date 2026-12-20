@@ -3,6 +3,7 @@ import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
 import { handleCopy } from "./copy.ts";
 import { handleDevCopy } from "./dev-copy.ts";
+import { handleGoal } from "./goal.ts";
 import { handleMe } from "./me.ts";
 
 /** /api/* */
@@ -13,6 +14,9 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 
 	// 로그인 상태(세션 사용자)
 	if (url.pathname === "/api/me" && request.method === "GET") return handleMe(request, _env);
+
+	// 목표 조회·등록·수정(세션 사용자)
+	if (url.pathname === "/api/goal" && ["GET", "POST", "PUT"].includes(request.method)) return handleGoal(request, _env);
 
 	// 문구 받기(세션 사용자)
 	if (url.pathname === "/api/copy" && request.method === "POST") return handleCopy(request, _env);
@@ -30,11 +34,11 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 일부: GET /api/me — 표시 이름·로그인 제공자(routes/me.ts). TODO: 목표·오늘 상태·기록판·남은 날
 	// TODO: PATCH  /api/me             이름 변경(10자)
 	// 목표
-	// TODO: POST   /api/goal           목표 등록(20자). 등록한 판정일부터 바로 시작, 끝은 12/31.
-	//                                  등록 때 참여 일수·베팅 마감·목표 수정 허용일을 계산해 저장.
-	//                                  위험한 목표(굶기, 자해, 극단적 다이어트)는 막고 도움 안내.
-	// TODO: PUT    /api/goal           목표 수정 — 저장된 허용일 하루에 1번만. 참여 1일이면 없음.
-	//                                  수정하면 이전 베팅은 '목표 바뀜' 기록으로만 남는다.
+	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.
+	// 완료: POST /api/goal 목표 등록(routes/goal.ts) — 등록한 판정일부터 12/31까지.
+	// 완료: PUT /api/goal 목표 수정(routes/goal.ts) — 그날 사전 생성 문구는 지운다.
+	// TODO: 목표 수정 제한 — 베팅 마감 전날 하루에 1번만. 참여 1일이면 없음.
+	// TODO: 목표를 수정하면 이전 베팅은 '목표 바뀜' 기록으로만 남긴다(베팅 테이블이 생기면).
 	// 체크·문구
 	// TODO: POST   /api/check          오늘 체크 저장만(1인 1일 1회, 중복이면 기존 값 반환). 판정일은 서버 시각으로.
 	// 완료: POST   /api/copy           오늘 문구(routes/copy.ts) — 체크와 별도 요청이라 문구가 실패해도 체크는 남는다.
