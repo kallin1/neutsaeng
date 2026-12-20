@@ -3,12 +3,16 @@ import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
 import { handleCopy } from "./copy.ts";
 import { handleDevCopy } from "./dev-copy.ts";
+import { handleMe } from "./me.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
 	if (url.pathname === "/api/health" && request.method === "GET") {
 		return json({ ok: true, judgeDate: judgeDateOf(new Date()) });
 	}
+
+	// 로그인 상태(세션 사용자)
+	if (url.pathname === "/api/me" && request.method === "GET") return handleMe(request, _env);
 
 	// 문구 받기(세션 사용자)
 	if (url.pathname === "/api/copy" && request.method === "POST") return handleCopy(request, _env);
@@ -23,7 +27,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// TODO: 기능 스위치(AI 생성, 짤, 베팅)를 배포 없이 끄고 켤 수 있게 읽어서 반영
 	//
 	// 나
-	// TODO: GET    /api/me             내 정보·목표·오늘 상태·기록판·남은 날
+	// 일부: GET /api/me — 표시 이름·로그인 제공자(routes/me.ts). TODO: 목표·오늘 상태·기록판·남은 날
 	// TODO: PATCH  /api/me             이름 변경(10자)
 	// 목표
 	// TODO: POST   /api/goal           목표 등록(20자). 등록한 판정일부터 바로 시작, 끝은 12/31.

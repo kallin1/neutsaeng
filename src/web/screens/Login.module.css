@@ -29,3 +29,10 @@
 .terms a {
 	text-decoration: underline;
 }
+
+.notice {
+	text-align: center;
+	font-size: var(--fs-body-sm);
+	line-height: var(--lh-body);
+	color: var(--orange);
+}

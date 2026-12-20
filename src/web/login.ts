@@ -1,0 +1,39 @@
+/**
+ * 로그인 버튼이 갈 곳. 구글은 인앱 브라우저(웹뷰)에서 로그인을 막으므로(disallowed_useragent) 외부 브라우저로 넘기거나 안내한다.
+ * 카카오 로그인은 인앱 브라우저에서도 된다.
+ */
+
+export type InAppBrowser = "kakaotalk" | "other";
+
+/** 구글 로그인이 막히는 인앱 브라우저. 카카오톡만 외부 브라우저로 바로 넘길 수 있다. */
+export function inAppBrowserOf(userAgent: string): InAppBrowser | null {
+	if (/KAKAOTALK/i.test(userAgent)) return "kakaotalk";
+	if (/Instagram|FBAN|FBAV|NAVER\(inapp|Line\/|DaumApps|everytimeApp|; wv\)/i.test(userAgent)) return "other";
+	return null;
+}
+
+export type GoogleLogin = { kind: "navigate"; url: string } | { kind: "open-external-browser" };
+
+export function googleLogin(userAgent: string, origin: string): GoogleLogin {
+	const loginUrl = `${origin}/auth/google`;
+	const inApp = inAppBrowserOf(userAgent);
+	if (inApp === "kakaotalk") return { kind: "navigate", url: `kakaotalk://web/openExternal?url=${encodeURIComponent(loginUrl)}` };
+	if (inApp === "other") return { kind: "open-external-browser" };
+	return { kind: "navigate", url: loginUrl };
+}
+
+/** 인증 함수가 /login?error=… 로 돌려보낼 때의 안내 */
+export function loginErrorMessage(code: string | null): string | null {
+	switch (code) {
+		case null:
+			return null;
+		case "cancelled":
+			return "로그인을 취소했어요.";
+		case "provider":
+			return "로그인 서비스와 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+		case "session":
+			return "다시 로그인해 주세요.";
+		default:
+			return "로그인하지 못했어요. 다시 시도해 주세요.";
+	}
+}
