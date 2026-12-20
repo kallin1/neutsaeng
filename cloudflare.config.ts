@@ -2,6 +2,7 @@
 // @cloudflare/vite-plugin 2.x 는 wrangler.jsonc 를 읽지 않으므로 이 파일이 유일한 Worker 설정이다.
 import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
+import { JUDGE_CRON, PREGEN_CRON } from "./src/worker/crons.ts";
 
 /**
  * D1 데이터베이스 ID (자리표시자).
@@ -28,7 +29,9 @@ export default defineConfig((ctx) => ({
 
 		triggers: [
 			// 매일 UTC 19:05 = 한국 시간(KST) 04:05 — 직전 판정일 확정
-			triggers.scheduled({ schedule: "5 19 * * *" }),
+			triggers.scheduled({ schedule: JUDGE_CRON }),
+			// UTC 00:00~08:59 매분 = 한국 09:00~17:59 — 문구 사전 생성
+			triggers.scheduled({ schedule: PREGEN_CRON }),
 		],
 
 		observability: { enabled: true },
