@@ -12,7 +12,7 @@ const PREGEN_CRON = "* 0-8 * * *";
 let db: TestD1;
 let fetchMock: ReturnType<typeof vi.fn>;
 
-function env(): AppEnv {
+function env(extra: Record<string, string> = {}): AppEnv {
 	return {
 		DB: db.d1,
 		APP_ORIGIN: "https://x",
@@ -20,6 +20,7 @@ function env(): AppEnv {
 		OPENAI_API_KEY: "test",
 		JUDGE_CRON,
 		PREGEN_CRON,
+		...extra,
 	} as unknown as AppEnv;
 }
 
@@ -66,6 +67,7 @@ beforeEach(() => {
 	vi.stubGlobal("fetch", fetchMock);
 	vi.spyOn(console, "log").mockImplementation(() => {});
 	vi.spyOn(console, "warn").mockImplementation(() => {});
+	vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -237,5 +239,61 @@ describe("시즌 결과 집계(12/31 확정 때)", () => {
 		await handleScheduled(controller(JUDGE_CRON, Date.UTC(2026, 11, 30, 19, 5)), env()); // 12-30 확정
 		expect(judgmentsOf("2026-12-30")).toEqual([{ user_id: "a", success: 0 }]);
 		expect(resultsOf()).toEqual([]);
+	});
+});
+
+describe("cron 실패 알림", () => {
+	const WEBHOOK = "https://discord.test/api/webhooks/1/abc";
+
+	function alertCalls() {
+		return fetchMock.mock.calls.filter(([url]) => url === WEBHOOK);
+	}
+
+	function alertBody(i = 0) {
+		const init = alertCalls()[i]?.[1] as RequestInit;
+		return JSON.parse(String(init.body)) as {
+			allowed_mentions: unknown;
+			embeds: { title: string; description: string; fields: { name: string; value: string }[] }[];
+		};
+	}
+
+	it("판정 확정이 실패하면 어느 작업이 왜 실패했는지 보내고 에러를 다시 던진다", async () => {
+		db.sql.exec("DROP TABLE judgments");
+		await expect(handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env({ ALERT_WEBHOOK_URL: WEBHOOK }))).rejects.toThrow(
+			/judgments/,
+		);
+		expect(alertCalls()).toHaveLength(1);
+		const body = alertBody();
+		expect(body.embeds[0]?.title).toBe("cron 실패: 판정 확정");
+		expect(body.embeds[0]?.description).toMatch(/no such table: judgments/);
+		expect(body.embeds[0]?.fields).toContainEqual({ name: "판정일", value: JUDGED, inline: true });
+		expect(body.allowed_mentions).toEqual({ parse: [] });
+	});
+
+	it("사전 생성이 실패해도 알린다", async () => {
+		db.sql.exec("DROP TABLE ai_usage");
+		await expect(handleScheduled(controller(PREGEN_CRON), env({ ALERT_WEBHOOK_URL: WEBHOOK }))).rejects.toThrow();
+		expect(alertCalls()).toHaveLength(1);
+		expect(alertBody().embeds[0]?.title).toBe("cron 실패: 문구 사전 생성");
+	});
+
+	it("성공하면 알리지 않는다", async () => {
+		addGoalUser("a", "2026-12-22");
+		await handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env({ ALERT_WEBHOOK_URL: WEBHOOK }));
+		expect(alertCalls()).toHaveLength(0);
+	});
+
+	it("웹훅 URL 이 없으면 보내지 않고 원래 에러만 던진다", async () => {
+		db.sql.exec("DROP TABLE judgments");
+		await expect(handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env())).rejects.toThrow(/judgments/);
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("웹훅 전송이 실패해도 원래 에러를 던진다", async () => {
+		db.sql.exec("DROP TABLE judgments");
+		fetchMock.mockRejectedValue(new Error("network down"));
+		await expect(handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env({ ALERT_WEBHOOK_URL: WEBHOOK }))).rejects.toThrow(
+			/judgments/,
+		);
 	});
 });
