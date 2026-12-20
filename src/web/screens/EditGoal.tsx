@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Card } from "../components/Card.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
+import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
 import { editGoal } from "../mock.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./EditGoal.module.css";
@@ -12,11 +13,42 @@ import styles from "./EditGoal.module.css";
 export function EditGoal() {
 	const navigate = useNavigate();
 	const state = useMockState();
-	// 시안처럼 고치는 중인 예시 값으로 시작한다.
-	const [draft, setDraft] = useState(editGoal.draft);
+	const [current, setCurrent] = useState<string | null>(null);
+	const [draft, setDraft] = useState("");
+	const [saving, setSaving] = useState(false);
+	const [notice, setNotice] = useState<string | null>(null);
 
-	const save = () => {
-		if (draft.trim()) state.setGoal(draft.trim());
+	useEffect(() => {
+		let active = true;
+		fetchGoal().then((result) => {
+			if (!active) return;
+			if (!result.ok) {
+				if (result.error === "no_goal") return navigate("/goal", { replace: true });
+				if (result.error === "unauthorized") return navigate("/login");
+				return setNotice(goalErrorMessage(result.error));
+			}
+			setCurrent(result.goal.text);
+			setDraft(result.goal.text);
+			if (!result.goal.editableToday) {
+				setNotice(goalErrorMessage(result.goal.edited ? "already_edited" : "edit_not_allowed"));
+			}
+		});
+		return () => {
+			active = false;
+		};
+	}, [navigate]);
+
+	const save = async () => {
+		if (saving) return;
+		setSaving(true);
+		const result = await saveGoal("PUT", draft);
+		setSaving(false);
+		if (!result.ok) {
+			if (result.error === "no_goal") return navigate("/goal");
+			if (result.error === "unauthorized") return navigate("/login");
+			return setNotice(goalErrorMessage(result.error));
+		}
+		state.setGoal(result.goal.text);
 		navigate("/home");
 	};
 
@@ -27,10 +59,10 @@ export function EditGoal() {
 			</TextButton>
 			<div className={styles.head}>
 				<h1 className={styles.title}>목표 고치기</h1>
-				<div className={styles.sub}>베팅 마감 전날 하루, 한 번만 고칠 수 있어요.</div>
+				<div className={styles.sub}>베팅 마감 전날까지 한 번만 고칠 수 있어요.</div>
 			</div>
 			<TextField id="goal" label="목표" value={draft} onChange={setDraft} maxLength={20} size="lg">
-				<FieldHint>지금 목표: {state.goal}</FieldHint>
+				{current && <FieldHint>지금 목표: {current}</FieldHint>}
 			</TextField>
 			<Card tone="orangeSoft" shadow={false} padding="14px 16px" gap={6}>
 				<div className={styles.warnTitle}>친구 {editGoal.bettorCount}명이 이미 걸었어요</div>
@@ -39,6 +71,11 @@ export function EditGoal() {
 				</div>
 			</Card>
 			<ScreenFooter>
+				{notice && (
+					<p className={styles.notice} role="alert">
+						{notice}
+					</p>
+				)}
 				<PrimaryButton onClick={save}>저장</PrimaryButton>
 				<TextButton to="/home">그냥 둘래요</TextButton>
 			</ScreenFooter>
