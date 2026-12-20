@@ -1,18 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestD1, type TestD1 } from "./ai/d1-sqlite.test-helper.ts";
-import { JUDGE_CRON, PREGEN_CRON } from "./crons.ts";
 import type { AppEnv } from "./env.ts";
 import { handleScheduled } from "./scheduled.ts";
 
 // 2026-12-24 12:00 KST = 03:00 UTC (사전 생성 시간대 안)
 const NOW = Date.UTC(2026, 11, 24, 3);
 const TODAY = "2026-12-24";
+const JUDGE_CRON = "5 19 * * *";
+const PREGEN_CRON = "* 0-8 * * *";
 
 let db: TestD1;
 let fetchMock: ReturnType<typeof vi.fn>;
 
 function env(): AppEnv {
-	return { DB: db.d1, APP_ORIGIN: "https://x", AI_DAILY_CAP: "100", OPENAI_API_KEY: "test" } as unknown as AppEnv;
+	return {
+		DB: db.d1,
+		APP_ORIGIN: "https://x",
+		AI_DAILY_CAP: "100",
+		OPENAI_API_KEY: "test",
+		JUDGE_CRON,
+		PREGEN_CRON,
+	} as unknown as AppEnv;
 }
 
 function controller(cron: string, scheduledTime = NOW): ScheduledController {

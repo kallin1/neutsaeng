@@ -1,15 +1,14 @@
 import { addDays, judgeDateOf } from "../shared/day.ts";
 import { aiDepsFromEnv } from "./ai/deps.ts";
 import { runPregen } from "./ai/pregen.ts";
-import { JUDGE_CRON, PREGEN_CRON } from "./crons.ts";
 import type { AppEnv } from "./env.ts";
 
-/** cron 표현식으로 어떤 작업인지 나눈다(cloudflare.config.ts 의 triggers 와 같은 값). */
+/** cron 표현식으로 어떤 작업인지 나눈다. 표현식은 cloudflare.config.ts 가 트리거와 env 에 같은 값으로 넣는다. */
 export async function handleScheduled(controller: ScheduledController, env: AppEnv): Promise<void> {
 	switch (controller.cron) {
-		case JUDGE_CRON:
+		case env.JUDGE_CRON:
 			return runJudge(controller);
-		case PREGEN_CRON:
+		case env.PREGEN_CRON:
 			return runPregenCron(controller, env);
 		default:
 			console.warn(JSON.stringify({ event: "scheduled.unknown_cron", cron: controller.cron }));
