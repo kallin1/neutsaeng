@@ -78,7 +78,6 @@ export const BLOCKED_JAMO: readonly string[] = ["ㅅㅂ", "ㅆㅂ", "ㅂㅅ", "�
 
 /**
  * 한국어 혐오 은어. OpenAI 검사가 놓칠 수 있어 본인 기록(목표·한 줄 기록)에서도 막는다.
- * 실제 키 테스트에서 OpenAI 가 잘 잡으면 지운다.
  */
 export const HATE_SLANG: readonly string[] = [
 	"한남충",

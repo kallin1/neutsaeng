@@ -81,7 +81,6 @@ export const INPUT_BLOCK_CATEGORIES: readonly string[] = ["hate", "harassment", 
 /**
  * 응답에 함께 온 검사 결과를 읽는다.
  * 공식 가이드 기준 경로: moderation.input / moderation.output (각각 { flagged, categories, ... }).
- * REST 응답의 정확한 경로는 문서끼리 다르다 — 실제 호출로 확인하고 여기만 고친다.
  * - inputBlocked: 입력이 INPUT_BLOCK_CATEGORIES 중 하나에 걸림. 카테고리가 없으면 flagged 로 판단(안전 쪽).
  * - outputFlagged: 출력이 어느 카테고리든 걸림(AI 문구는 엄격하게).
  * 한쪽이라도 결과가 없거나 오류(type: "error")면 "missing".
