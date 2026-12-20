@@ -43,17 +43,29 @@ async function send(method: Method, body: unknown, userId: string | undefined, n
 }
 
 describe("POST /api/goal", () => {
-	it("오늘 판정일부터 12/31까지 저장한다", async () => {
+	it("오늘 판정일부터 12/31까지, 베팅 마감일을 저장한다", async () => {
 		const userId = await login(REGISTER_AT);
 		const res = await send("POST", { text: "  하루 30분 운동  " }, userId, REGISTER_AT);
 		expect(res).toEqual({
 			status: 200,
-			body: { ok: true, goal: { text: "하루 30분 운동", startDate: "2026-12-22", endDate: "2026-12-31", joinedDays: 10 } },
+			body: {
+				ok: true,
+				goal: {
+					text: "하루 30분 운동",
+					startDate: "2026-12-22",
+					endDate: "2026-12-31",
+					joinedDays: 10,
+					betDeadlineDate: "2026-12-26",
+					edited: false,
+					editableToday: true,
+				},
+			},
 		});
-		expect(db.sql.prepare("SELECT text, start_date, end_date FROM goals WHERE user_id = ?").get(userId)).toEqual({
+		expect(db.sql.prepare("SELECT text, start_date, end_date, bet_deadline_date FROM goals WHERE user_id = ?").get(userId)).toEqual({
 			text: "하루 30분 운동",
 			start_date: "2026-12-22",
 			end_date: "2026-12-31",
+			bet_deadline_date: "2026-12-26",
 		});
 	});
 
@@ -64,11 +76,11 @@ describe("POST /api/goal", () => {
 		expect(res.body.goal).toMatchObject({ startDate: "2026-12-22", joinedDays: 10 });
 	});
 
-	it("12/31 에 등록하면 참여 1일", async () => {
+	it("12/31 에 등록하면 참여 1일, 베팅과 수정 없음", async () => {
 		const now = kst("2026-12-31T12:00:00");
 		const userId = await login(now);
 		const res = await send("POST", { text: "책 20쪽 읽기" }, userId, now);
-		expect(res.body.goal).toMatchObject({ startDate: "2026-12-31", joinedDays: 1 });
+		expect(res.body.goal).toMatchObject({ startDate: "2026-12-31", joinedDays: 1, betDeadlineDate: null, editableToday: false });
 	});
 
 	it("1/1 새벽 4시부터는 시즌 종료", async () => {
@@ -124,10 +136,58 @@ describe("PUT /api/goal", () => {
 
 	it("고치면 새 목표로 바뀌고 기간은 그대로", async () => {
 		const userId = await registered();
-		expect(await send("PUT", { text: "하루 40분 운동" }, userId, EDIT_AT)).toEqual({
+		expect(await send("PUT", { text: "하루 40분 운동" }, userId, EDIT_AT)).toMatchObject({
 			status: 200,
-			body: { ok: true, goal: { text: "하루 40분 운동", startDate: "2026-12-22", endDate: "2026-12-31", joinedDays: 10 } },
+			body: { goal: { text: "하루 40분 운동", startDate: "2026-12-22", betDeadlineDate: "2026-12-26", edited: true } },
 		});
+	});
+
+	it("등록 당일에도 고칠 수 있다", async () => {
+		const userId = await registered();
+		expect((await send("PUT", { text: "하루 40분 운동" }, userId, REGISTER_AT)).status).toBe(200);
+	});
+
+	it("마감 판정일 경계: 12/27 03:59:59 까지는 12/26 몫, 04:00:00 부터는 안 된다", async () => {
+		const a = await registered();
+		expect((await send("PUT", { text: "하루 40분 운동" }, a, kst("2026-12-27T03:59:59"))).status).toBe(200);
+		const b = await registered();
+		expect(await send("PUT", { text: "하루 40분 운동" }, b, kst("2026-12-27T04:00:00"))).toMatchObject({
+			status: 403,
+			body: { error: "edit_not_allowed" },
+		});
+	});
+
+	it("마감일 전에 고치면 베팅 마감일은 그대로", async () => {
+		const userId = await registered();
+		expect((await send("PUT", { text: "하루 40분 운동" }, userId, EDIT_AT)).body.goal).toMatchObject({ betDeadlineDate: "2026-12-26" });
+	});
+
+	it("마감일에 고치면 베팅 마감일이 하루 늘어난다", async () => {
+		const userId = await registered();
+		const res = await send("PUT", { text: "하루 40분 운동" }, userId, kst("2026-12-26T10:00:00"));
+		expect(res.body.goal).toMatchObject({ betDeadlineDate: "2026-12-27", edited: true });
+		expect(db.sql.prepare("SELECT bet_deadline_date FROM goals WHERE user_id = ?").get(userId)).toEqual({ bet_deadline_date: "2026-12-27" });
+	});
+
+	it("참여 2일이면 등록 당일에 고칠 수 있고, 고치면 마감이 12/31", async () => {
+		const now = kst("2026-12-30T12:00:00");
+		const userId = await login(now);
+		await send("POST", { text: "책 20쪽 읽기" }, userId, now);
+		expect((await send("PUT", { text: "책 30쪽 읽기" }, userId, now)).body.goal).toMatchObject({ betDeadlineDate: "2026-12-31" });
+	});
+
+	it("한 번 고치면 다시는 못 고친다", async () => {
+		const userId = await registered();
+		await send("PUT", { text: "하루 40분 운동" }, userId, EDIT_AT);
+		expect(await send("PUT", { text: "하루 50분 운동" }, userId, EDIT_AT)).toMatchObject({ status: 409, body: { error: "already_edited" } });
+		expect(db.sql.prepare("SELECT text FROM goals WHERE user_id = ?").get(userId)).toEqual({ text: "하루 40분 운동" });
+	});
+
+	it("참여 1일이면 고칠 수 없다", async () => {
+		const now = kst("2026-12-31T12:00:00");
+		const userId = await login(now);
+		await send("POST", { text: "책 20쪽 읽기" }, userId, now);
+		expect((await send("PUT", { text: "책 30쪽 읽기" }, userId, now)).status).toBe(403);
 	});
 
 	it("같은 문구면 고친 것으로 치지 않는다", async () => {
@@ -170,6 +230,13 @@ describe("PUT /api/goal", () => {
 		await send("PUT", { text: "하루 30분 운동" }, userId, EDIT_AT);
 		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM pregen_copies WHERE user_id = ?").get(userId)).toEqual({ n: 1 });
 	});
+
+	it("마감이 지나 거절되면 사전 생성 문구도 그대로", async () => {
+		const userId = await registered();
+		db.sql.prepare("INSERT INTO pregen_copies (user_id, judge_date, status, updated_at) VALUES (?, '2026-12-27', 'done', 0)").run(userId);
+		await send("PUT", { text: "하루 40분 운동" }, userId, kst("2026-12-27T10:00:00"));
+		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM pregen_copies WHERE user_id = ?").get(userId)).toEqual({ n: 1 });
+	});
 });
 
 describe("GET /api/goal", () => {
@@ -178,16 +245,36 @@ describe("GET /api/goal", () => {
 		await send("POST", { text: "하루 30분 운동" }, userId, REGISTER_AT);
 		expect(await send("GET", null, userId, kst("2026-12-23T12:00:00"))).toEqual({
 			status: 200,
-			body: { ok: true, goal: { text: "하루 30분 운동", startDate: "2026-12-22", endDate: "2026-12-31", joinedDays: 10 } },
+			body: {
+				ok: true,
+				goal: {
+					text: "하루 30분 운동",
+					startDate: "2026-12-22",
+					endDate: "2026-12-31",
+					joinedDays: 10,
+					betDeadlineDate: "2026-12-26",
+					edited: false,
+					editableToday: true,
+				},
+			},
 		});
 	});
 
-	it("고친 뒤에는 고친 목표를 돌려준다", async () => {
+	it("오늘 고칠 수 있는지는 서버 시각의 판정일로 정한다", async () => {
+		const userId = await login(REGISTER_AT);
+		await send("POST", { text: "하루 30분 운동" }, userId, REGISTER_AT);
+		const editable = async (at: string) => ((await send("GET", null, userId, kst(at))).body.goal as { editableToday: boolean }).editableToday;
+		expect(await editable("2026-12-22T21:00:00")).toBe(true);
+		expect(await editable("2026-12-27T03:59:59")).toBe(true);
+		expect(await editable("2026-12-27T04:00:00")).toBe(false);
+	});
+
+	it("고친 뒤에는 고친 목표를 돌려주고, 오늘 다시 고칠 수 없다", async () => {
 		const userId = await login(REGISTER_AT);
 		await send("POST", { text: "하루 30분 운동" }, userId, REGISTER_AT);
 		const editAt = kst("2026-12-25T10:00:00");
 		await send("PUT", { text: "하루 40분 운동" }, userId, editAt);
-		expect((await send("GET", null, userId, editAt)).body.goal).toMatchObject({ text: "하루 40분 운동" });
+		expect((await send("GET", null, userId, editAt)).body.goal).toMatchObject({ text: "하루 40분 운동", edited: true, editableToday: false });
 	});
 
 	it("목표가 없으면 404", async () => {

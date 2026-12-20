@@ -35,9 +35,8 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// TODO: PATCH  /api/me             이름 변경(10자)
 	// 목표
 	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.
-	// 완료: POST /api/goal 목표 등록(routes/goal.ts) — 등록한 판정일부터 12/31까지.
-	// 완료: PUT /api/goal 목표 수정(routes/goal.ts) — 그날 사전 생성 문구는 지운다.
-	// TODO: 목표 수정 제한 — 베팅 마감 전날 하루에 1번만. 참여 1일이면 없음.
+	// 완료: POST /api/goal 목표 등록(routes/goal.ts) — 등록한 판정일부터 12/31까지, 베팅 마감일을 함께 저장.
+	// 완료: PUT /api/goal 목표 수정(routes/goal.ts) — 베팅 마감일까지 1번만, 마감일에 고치면 베팅 마감 하루 연장. 그날 사전 생성 문구는 지운다.
 	// TODO: 목표를 수정하면 이전 베팅은 '목표 바뀜' 기록으로만 남긴다(베팅 테이블이 생기면).
 	// 체크·문구
 	// TODO: POST   /api/check          오늘 체크 저장만(1인 1일 1회, 중복이면 기존 값 반환). 판정일은 서버 시각으로.
