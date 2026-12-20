@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCopy } from "./copy.ts";
 import { createTestD1, type TestD1 } from "./d1-sqlite.test-helper.ts";
 import type { AiServiceDeps } from "./deps.ts";
-import { runPregen } from "./pregen.ts";
+import { PREGEN_CLAIM_TTL_MS, runPregen } from "./pregen.ts";
 import { getAiUsed, touchLastSeen } from "./store.ts";
 
 // 2026-12-24 12:00 KST = 03:00 UTC
@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 describe("마이그레이션", () => {
-	it("0001·0002 가 함께 적용된다", () => {
+	it("0001~0003 이 함께 적용된다", () => {
 		const names = (db.sql.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(
 			(r) => r.name,
 		);
@@ -137,6 +137,54 @@ describe("runPregen", () => {
 		};
 		const data = JSON.parse(body.input.at(-1)!.content) as Record<string, unknown>;
 		expect(data).toMatchObject({ dayIndex: 3, joinedDays: 10, successDays: 2, streak: 2 });
+	});
+
+	describe("실행이 겹칠 때", () => {
+		function claim(id: string, claimedAt: number) {
+			db.sql
+				.prepare("INSERT INTO pregen_copies (user_id, judge_date, status, attempts, updated_at, claimed_at) VALUES (?, ?, 'none', 0, 0, ?)")
+				.run(id, TODAY, claimedAt);
+		}
+		const claimedAt = (id: string) =>
+			(db.sql.prepare("SELECT claimed_at FROM pregen_copies WHERE user_id = ? AND judge_date = ?").get(id, TODAY) as {
+				claimed_at: number | null;
+			}).claimed_at;
+
+		it("동시에 두 번 돌아도 같은 사람은 한 번만 부른다", async () => {
+			addUser("u");
+			const d = deps(async () => pregenOk());
+			const [a, b] = await Promise.all([runPregen(d), runPregen(d)]);
+			expect(d.fetch).toHaveBeenCalledTimes(1);
+			expect(a.processed + b.processed).toBe(1);
+			expect(pregenRow("u")).toMatchObject({ status: "done", attempts: 1 });
+			expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+		});
+
+		it("다른 실행이 잡고 있는 사람은 건너뛰고 다른 사람을 고른다", async () => {
+			addUser("busy");
+			addUser("free");
+			claim("busy", NOW.getTime() - 60_000);
+			const d = deps(async () => pregenOk());
+			const m = await runPregen(d);
+			expect(m.processed).toBe(1);
+			expect(pregenRow("free")).toMatchObject({ status: "done" });
+			expect(pregenRow("busy")).toMatchObject({ status: "none", attempts: 0 });
+		});
+
+		it("잡은 지 오래됐으면(앞 실행이 죽음) 다시 잡아 처리한다", async () => {
+			addUser("u");
+			claim("u", NOW.getTime() - PREGEN_CLAIM_TTL_MS);
+			const d = deps(async () => pregenOk());
+			await runPregen(d);
+			expect(pregenRow("u")).toMatchObject({ status: "done", attempts: 1 });
+		});
+
+		it("결과를 저장하면 잡은 표시를 비운다", async () => {
+			addUser("u");
+			await runPregen(deps(async () => new Response("err", { status: 500 })));
+			expect(pregenRow("u")).toMatchObject({ status: "failed" });
+			expect(claimedAt("u")).toBeNull();
+		});
 	});
 });
 

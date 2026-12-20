@@ -33,7 +33,7 @@ class Statement {
 
 	exec<T>(): { results: T[]; success: true; meta: { changes: number } } {
 		const stmt = this.db.prepare(this.sql);
-		if (/^\s*(SELECT|WITH)/i.test(this.sql)) {
+		if (/^\s*(SELECT|WITH)/i.test(this.sql) || /\bRETURNING\b/i.test(this.sql)) {
 			return { results: stmt.all(...(this.params as SQLInputValue[])) as T[], success: true, meta: { changes: 0 } };
 		}
 		const r = stmt.run(...(this.params as SQLInputValue[]));
