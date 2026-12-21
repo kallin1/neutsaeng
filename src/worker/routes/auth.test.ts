@@ -10,9 +10,11 @@ const NOW = new Date(Date.UTC(2026, 11, 24, 3));
 const ORIGIN = "https://neutsaeng.conoz.workers.dev";
 
 let db: TestD1;
+let writeDataPoint: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
 	db = createTestD1();
+	writeDataPoint = vi.fn();
 });
 
 function env(): AppEnv {
@@ -26,6 +28,7 @@ function env(): AppEnv {
 		GOOGLE_CLIENT_ID: "google-client",
 		GOOGLE_CLIENT_SECRET: "google-secret",
 		PROVIDER_TOKEN_KEY: "test-token-key",
+		EVENTS: { writeDataPoint },
 	} as unknown as AppEnv;
 }
 
@@ -56,8 +59,8 @@ function cookieHeader(values: readonly string[]): string {
 }
 
 /** 로그인 시작 → state 쿠키와 콜백 주소 */
-async function begin(provider: "kakao" | "google") {
-	const res = await call(`/auth/${provider}`);
+async function begin(provider: "kakao" | "google", query = "") {
+	const res = await call(`/auth/${provider}${query}`);
 	const location = new URL(res.headers.get("location")!);
 	return { res, location, state: location.searchParams.get("state")!, cookie: cookieHeader(setCookies(res)) };
 }
@@ -165,6 +168,60 @@ describe("카카오 콜백", () => {
 		const res = await call(`/auth/kakao/callback?code=c1&state=${state}`, deps(() => new Response("no", { status: 400 })), cookie);
 		expect(res.headers.get("location")).toBe("/login?error=provider");
 		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 0 });
+	});
+});
+
+describe("공유 페이지에서 로그인", () => {
+	const SHARE_ID = "AbCdEfGhIjKlMnOpQr_-09";
+	const next = (v: string) => `?next=${encodeURIComponent(v)}`;
+	const signups = () =>
+		writeDataPoint.mock.calls.map((c) => c[0]).filter((p) => p.indexes[0] === "share" && p.blobs[0] === "signup").length;
+
+	async function login(query: string, cookieOverride?: (cookie: string) => string) {
+		const { state, cookie } = await begin("kakao", query);
+		return call(`/auth/kakao/callback?code=c1&state=${state}`, deps(kakaoOk), cookieOverride ? cookieOverride(cookie) : cookie);
+	}
+
+	it("공유 ID 를 state 쿠키 세 번째 조각에 담는다", async () => {
+		const { res, state } = await begin("kakao", next(`/s/${SHARE_ID}`));
+		expect(setCookies(res)).toEqual([`ns_oauth=kakao.${state}.${SHARE_ID}; Path=/auth; Max-Age=600; HttpOnly; SameSite=Lax; Secure`]);
+	});
+
+	it("목표가 없는 새 사용자도 공유 페이지로 돌아가고 가입 지표를 남긴다", async () => {
+		const res = await login(next(`/s/${SHARE_ID}`));
+		expect(res.headers.get("location")).toBe(`/s/${SHARE_ID}`);
+		expect(signups()).toBe(1);
+	});
+
+	it("이미 가입한 사용자는 공유 페이지로 돌아가고 가입 지표는 남기지 않는다", async () => {
+		const userId = await createUser(db.d1, "kakao", "4242", NOW);
+		db.sql
+			.prepare("INSERT INTO goals (user_id, text, start_date, end_date, created_at, updated_at) VALUES (?, '운동', '2026-12-22', '2026-12-31', 0, 0)")
+			.run(userId);
+		const res = await login(next(`/s/${SHARE_ID}`));
+		expect(res.headers.get("location")).toBe(`/s/${SHARE_ID}`);
+		expect(signups()).toBe(0);
+	});
+
+	it("외부 주소·다른 경로·형식이 다른 ID 는 무시하고 기존대로 보낸다", async () => {
+		for (const value of [`https://evil.example/s/${SHARE_ID}`, `//evil.example/s/${SHARE_ID}`, "/home", "/s/short", `/s/${SHARE_ID}/x`]) {
+			const { res, state } = await begin("kakao", next(value));
+			expect(setCookies(res)).toEqual([`ns_oauth=kakao.${state}; Path=/auth; Max-Age=600; HttpOnly; SameSite=Lax; Secure`]);
+		}
+		expect((await login(next("https://evil.example"))).headers.get("location")).toBe("/goal");
+		expect(signups()).toBe(0);
+	});
+
+	it("next 가 없으면 기존 동작 그대로", async () => {
+		expect((await login("")).headers.get("location")).toBe("/goal");
+		expect(signups()).toBe(0);
+	});
+
+	it("쿠키 조각이 네 개 이상이거나 세 번째 조각이 ID 형식이 아니면 state 오류", async () => {
+		const four = await login(next(`/s/${SHARE_ID}`), (c) => `${c}.extra`);
+		expect(four.headers.get("location")).toBe("/login?error=state");
+		const bad = await login("", (c) => `${c}.not-an-id`);
+		expect(bad.headers.get("location")).toBe("/login?error=state");
 	});
 });
 

@@ -7,6 +7,15 @@ export function isShareId(value: string): boolean {
 	return SHARE_ID_PATTERN.test(value);
 }
 
+/**
+ * 로그인 후 돌아갈 경로(next)에서 공유 ID. `/s/<ID>` 꼴만 받는다(다른 경로를 받으면 오픈 리다이렉트가 된다).
+ * 받을 수 없으면 null.
+ */
+export function shareIdFromNext(next: string | null): string | null {
+	const m = next === null ? null : /^\/s\/([^/]+)$/.exec(next);
+	return m && isShareId(m[1]!) ? m[1]! : null;
+}
+
 /** GET /api/share 응답 */
 export interface MyShareLink {
 	shareId: string;
