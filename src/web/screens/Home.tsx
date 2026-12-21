@@ -10,6 +10,7 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextField } from "../components/TextField.tsx";
 import { TopBar } from "../components/TopBar.tsx";
 import { hms, monthDay, monthDayWeekday } from "../format.ts";
+import { checkErrorMessage, saveCheck } from "../check.ts";
 import { describeCopy, devCheck, devToolsEnabled, fetchTodayCopy } from "../copyApi.ts";
 import { homeScenarios, me, RELEASE_DATE, todayPraise } from "../mock.ts";
 import { useMockState } from "../state.tsx";
@@ -25,13 +26,23 @@ export function Home() {
 	const now = useMockNow(scenario.now);
 	const [note, setNote] = useState("");
 	const [loadingCopy, setLoadingCopy] = useState(false);
+	const [saving, setSaving] = useState(false);
+	const [notice, setNotice] = useState<string | null>(null);
 
 	async function complete() {
+		if (saving) return;
 		const trimmed = note.trim();
-		state.completeToday(trimmed);
+		setSaving(true);
+		setNotice(null);
+		let result = await saveCheck(trimmed);
+		// 로컬에서 목표 없이 화면만 볼 때는 개발용 사용자에게 목표와 체크를 대신 채운다.
+		if (!result.ok && result.error === "no_goal" && devToolsEnabled && (await devCheck(state.goal, trimmed))) {
+			result = { ok: true, created: true, check: { judgeDate: today, checkedAt: Date.now(), note: trimmed || null } };
+		}
+		setSaving(false);
+		if (!result.ok) return setNotice(checkErrorMessage(result.error));
+		state.completeToday(result.check.note ?? "");
 		setLoadingCopy(true);
-		// TODO: /api/check 가 생기면 체크 저장을 그걸로. 지금은 로컬에서만 개발용 사용자로 대신 저장한다.
-		if (devToolsEnabled) await devCheck(state.goal, trimmed);
 		// 체크 저장과 별도 요청. 실패하거나 로그인 전이면 예시 문구.
 		const copy = await fetchTodayCopy();
 		setLoadingCopy(false);
@@ -105,8 +116,13 @@ export function Home() {
 						placeholder="예: 공원 3바퀴 뛰고 옴"
 						gap={10}
 					/>
-					<PrimaryButton size="xl" onClick={() => void complete()}>
-						완료
+					{notice && (
+						<p className={styles.notice} role="alert">
+							{notice}
+						</p>
+					)}
+					<PrimaryButton size="xl" onClick={() => void complete()} disabled={saving}>
+						{saving ? "저장 중…" : "완료"}
 					</PrimaryButton>
 				</div>
 			)}
