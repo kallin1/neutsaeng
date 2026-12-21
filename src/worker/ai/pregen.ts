@@ -83,7 +83,7 @@ export async function runPregen(deps: AiServiceDeps): Promise<PregenMetrics> {
 	await db.batch([
 		...targets.map((t, i) => {
 			const r = results[i]!;
-			return savePregenStmt(db, t.userId, today, nextPregenState(t.pregen, r), r.ok ? r : null, at);
+			return savePregenStmt(db, t.userId, today, t.goal, nextPregenState(t.pregen, r), r.ok ? r : null, at);
 		}),
 		addAiCallsStmt(db, today, metrics.aiCalls),
 		addPregenMetricsStmt(db, today, metrics),
