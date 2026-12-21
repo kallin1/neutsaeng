@@ -5,6 +5,7 @@ import type { MeView } from "../../shared/me.ts";
 import { boardCells } from "../board.ts";
 import { Avatar } from "../components/Avatar.tsx";
 import { Card, CardLabel } from "../components/Card.tsx";
+import { OutlineButton } from "../components/OutlineButton.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { RecordBoard } from "../components/RecordBoard.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
@@ -15,6 +16,7 @@ import { checkErrorMessage, saveCheck } from "../check.ts";
 import { describeCopy, devCheck, devToolsEnabled, fetchTodayCopy } from "../copyApi.ts";
 import { fetchMeView } from "../me.ts";
 import { homeScenarios, me as mockMe, RELEASE_DATE, todayPraise } from "../mock.ts";
+import { fetchMyShareLink, shareLink } from "../shareApi.ts";
 import { useMockState } from "../state.tsx";
 import { useMockNow } from "../useMockNow.ts";
 import styles from "./Home.module.css";
@@ -39,6 +41,8 @@ export function Home() {
 	const [loadingCopy, setLoadingCopy] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
+	const [sharing, setSharing] = useState(false);
+	const [shareNotice, setShareNotice] = useState<string | null>(null);
 	const { completeToday, resetToday, setTodayCopy, setDevResult } = state;
 
 	// 들어올 때 홈 데이터를 받는다. 오늘 체크는 했는데 문구를 아직 못 받았으면(지난번 요청 실패) 이어서 받는다.
@@ -102,6 +106,23 @@ export function Home() {
 		setLoadingCopy(false);
 		setTodayCopy(copy);
 		setDevResult(copy ? describeCopy(copy) : { label: "칭찬 요청 실패", detail: "예시 문구를 보여줘요" });
+	}
+
+	/** 내 공유 링크를 받아 휴대폰은 공유 시트, PC 는 복사. 둘 다 안 되면 주소를 보여줘 직접 복사하게 한다. */
+	async function shareMyGoal(goalText: string) {
+		if (sharing) return;
+		setSharing(true);
+		setShareNotice(null);
+		const link = await fetchMyShareLink(window.location.origin);
+		if (!link.ok) {
+			setSharing(false);
+			if (link.error === "unauthorized") return navigate("/login");
+			return setShareNotice("링크를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+		}
+		const outcome = await shareLink({ text: `내 목표: ${goalText}. 끝까지 해낼지 걸어 봐!`, url: link.url });
+		setSharing(false);
+		if (outcome === "copied") setShareNotice("링크를 복사했어요. 친구에게 붙여 넣어 보내 주세요.");
+		if (outcome === "failed") setShareNotice(`이 주소를 복사해 보내 주세요: ${link.url}`);
 	}
 
 	if (source.kind === "loading") return <Screen label="홈">{null}</Screen>;
@@ -211,6 +232,14 @@ export function Home() {
 						<span className={styles.roastLabel}>어제 받은 한마디 ›</span>
 						<span className={styles.roastText}>{roastLink.text}</span>
 					</Link>
+				)}
+				<OutlineButton onClick={() => void shareMyGoal(goalText)}>
+					{sharing ? "링크 만드는 중…" : "친구에게 내 목표 보내기"}
+				</OutlineButton>
+				{shareNotice && (
+					<p className={styles.shareNotice} role="status">
+						{shareNotice}
+					</p>
 				)}
 				{/* TODO: 친구·베팅 API 가 생기면 실제 수로. 지금은 예시 값. */}
 				<Link to="/friends" className={styles.friendsLink}>
