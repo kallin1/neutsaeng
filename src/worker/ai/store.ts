@@ -162,11 +162,16 @@ export async function claimPregenTargets(
 	return new Set(results.map((r) => r.user_id));
 }
 
-/** 사전 생성 상태 저장. 문구는 성공했을 때만 넘긴다(안 넘기면 저장된 문구는 그대로 두고 상태만 바꾼다). */
+/**
+ * 사전 생성 상태 저장. 문구는 성공했을 때만 넘긴다(안 넘기면 저장된 문구는 그대로 두고 상태만 바꾼다).
+ * goal 은 AI 에 넣은 목표 문구. AI 를 부르는 사이 목표를 고쳤으면(PUT /api/goal 이 오늘 행을 지운다)
+ * 지금 목표와 달라 저장하지 않는다. 행이 없으니 다음 실행이 새 목표로 다시 만든다.
+ */
 export function savePregenStmt(
 	db: D1Database,
 	userId: string,
 	judgeDate: string,
+	goal: string,
 	state: PregenState,
 	copies: { praise: CopyText; roast: CopyText } | null,
 	now: number,
@@ -174,7 +179,7 @@ export function savePregenStmt(
 	return db
 		.prepare(
 			`INSERT INTO pregen_copies (user_id, judge_date, status, attempts, praise_json, roast_json, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?)
+			 SELECT ?, ?, ?, ?, ?, ?, ? FROM goals WHERE user_id = ? AND text = ?
 			 ON CONFLICT(user_id, judge_date) DO UPDATE SET
 			   status = excluded.status,
 			   attempts = excluded.attempts,
@@ -191,6 +196,8 @@ export function savePregenStmt(
 			copies ? JSON.stringify(copies.praise) : null,
 			copies ? JSON.stringify(copies.roast) : null,
 			now,
+			userId,
+			goal,
 		);
 }
 

@@ -4,6 +4,7 @@ import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
+import { goalErrorMessage, saveGoal } from "../goal.ts";
 import { goalChips } from "../mock.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Goal.module.css";
@@ -13,10 +14,21 @@ export function Goal() {
 	const state = useMockState();
 	const [goal, setGoal] = useState(state.goal);
 	const [name, setName] = useState(state.name);
+	const [saving, setSaving] = useState(false);
+	const [notice, setNotice] = useState<string | null>(null);
 
-	const confirm = () => {
-		// 빈 값이면 이전 값을 그대로 둔다(예시 데이터 수준).
-		if (goal.trim()) state.setGoal(goal.trim());
+	const confirm = async () => {
+		if (saving) return;
+		setSaving(true);
+		const result = await saveGoal("POST", goal);
+		setSaving(false);
+		if (!result.ok) {
+			if (result.error === "goal_exists") return navigate("/home");
+			if (result.error === "unauthorized") return navigate("/login");
+			return setNotice(goalErrorMessage(result.error));
+		}
+		state.setGoal(result.goal.text);
+		// TODO: 이름 변경 API(PATCH /api/me)가 생기면 서버에 저장한다. 지금은 화면 안에서만 바뀐다.
 		if (name.trim()) state.setName(name.trim());
 		navigate("/start");
 	};
@@ -51,8 +63,15 @@ export function Goal() {
 			</TextField>
 			<TextField id="nick" label="친구에게 보일 이름" value={name} onChange={setName} maxLength={10} accent="muted" />
 			<ScreenFooter gap="sm">
-				<PrimaryButton onClick={confirm}>이걸로 확정</PrimaryButton>
-				<div className={styles.note}>오늘부터 바로 시작. 목표는 기간 중 하루, 한 번만 고칠 수 있어요.</div>
+				{notice && (
+					<p className={styles.notice} role="alert">
+						{notice}
+					</p>
+				)}
+				<PrimaryButton onClick={confirm} disabled={saving}>
+					이걸로 확정
+				</PrimaryButton>
+				<div className={styles.note}>오늘부터 바로 시작. 목표는 베팅 마감일까지 한 번만 고칠 수 있어요.</div>
 			</ScreenFooter>
 		</Screen>
 	);

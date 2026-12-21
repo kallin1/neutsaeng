@@ -32,8 +32,6 @@ export const goalChips = [
 
 /** 목표 고치기 화면 */
 export const editGoal = {
-	/** 입력창에 들어 있는 예시 값(시안 그대로) */
-	draft: "하루 40분 운동",
 	bettorCount: me.bettorCount,
 };
 

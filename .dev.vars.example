@@ -7,5 +7,7 @@ KAKAO_ADMIN_KEY=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 PROVIDER_TOKEN_KEY=
+# cron 실패 알림용 디스코드 웹훅 URL. 로컬에선 비워 두면 알림을 보내지 않는다.
+ALERT_WEBHOOK_URL=
 # 로컬 개발 표시(로그인 없이 개발용 사용자, /api/dev/* 열기). 로컬 전용 값이다. 운영 비밀값에는 0 으로 등록한다.
 DEV_MODE=1
