@@ -12,9 +12,10 @@ import {
 	type CopyKind,
 	type CopyResult,
 	type CopyText,
+	type PraiseStyle,
 } from "../../copy/index.ts";
 import { daysBetween, judgeDateOf } from "../../shared/day.ts";
-import type { AiServiceDeps } from "./deps.ts";
+import { aiCallObserver, type AiServiceDeps } from "./deps.ts";
 import { safetyIdentifierOf } from "./safety-id.ts";
 import {
 	addAiCallsStmt,
@@ -48,7 +49,13 @@ interface UsageRow {
 	calls: number;
 }
 
-export async function getCopy(deps: AiServiceDeps, userId: string, judgeDate: string): Promise<CopyResult | null> {
+/** opts.praiseStyle: 한 줄 기록이 있는 칭찬의 스타일을 정해 둔다(로컬 개발 도구용). */
+export async function getCopy(
+	deps: AiServiceDeps,
+	userId: string,
+	judgeDate: string,
+	opts: { praiseStyle?: PraiseStyle } = {},
+): Promise<CopyResult | null> {
 	const { db, now } = deps;
 	const today = judgeDateOf(now);
 	if (daysBetween(judgeDate, today) < 0) return null;
@@ -94,6 +101,7 @@ export async function getCopy(deps: AiServiceDeps, userId: string, judgeDate: st
 			},
 			pregen: pregenCopy,
 			fallbackSeed: fallbackSeed(userId, judgeDate),
+			...(opts.praiseStyle ? { praiseStyle: opts.praiseStyle } : {}),
 			...(checkRow ? { note: checkRow.note ?? undefined, checkedAt: checkRow.checked_at } : {}),
 		},
 		{
@@ -101,6 +109,8 @@ export async function getCopy(deps: AiServiceDeps, userId: string, judgeDate: st
 			apiKey: deps.apiKey,
 			...(safetyIdentifier ? { safetyIdentifier } : {}),
 			aiAllowed: isAiAllowed({ used, cap: deps.aiCap, enabled: deps.aiEnabled }),
+			// 한 줄 기록을 쓴 성공자면 실시간 재생성, 아니면 사전 생성 문구가 없어 조회 시점에 만드는 것.
+			...aiCallObserver(deps, checkRow?.note?.trim() ? "realtime" : "view"),
 		},
 	);
 

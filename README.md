@@ -39,7 +39,7 @@ npm run dev
 
 ```sh
 curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?worker=neutsaeng" \
-  -H "Content-Type: application/json" -d '{"cron":"5 19 * * *"}'
+  -H "Content-Type: application/json" -d '{"cron":"5,20,35,50 19-20 * * *"}'
 ```
 
 ## 배포
@@ -114,6 +114,6 @@ docs/README.md             기획서·명세 링크
 ## 판정일 규칙
 
 - 판정일은 한국 날짜 `YYYY-MM-DD`. KST 00:00~03:59는 전날 몫.
-- 판정일 D의 마감은 D+1 04:00 KST. 매일 04:05 KST(UTC 19:05) cron이 직전 판정일을 확정한다.
+- 판정일 D의 마감은 D+1 04:00 KST. 매일 04:05 KST(UTC 19:05)부터 05:50까지 15분마다 cron이 직전 판정일을 확정한다(실패하면 다음 실행이 재시도, 완료된 날은 건너뜀).
 - 시즌 마지막 판정일은 `2026-12-31`.
 - DB의 시각은 `INTEGER`(epoch ms), 판정일은 `TEXT`.

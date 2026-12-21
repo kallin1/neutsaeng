@@ -7,7 +7,7 @@ import { handleScheduled } from "./scheduled.ts";
 // 2026-12-24 12:00 KST = 03:00 UTC (사전 생성 시간대 안)
 const NOW = Date.UTC(2026, 11, 24, 3);
 const TODAY = "2026-12-24";
-const JUDGE_CRON = "5 19 * * *";
+const JUDGE_CRON = "5,20,35,50 19-20 * * *";
 const PREGEN_CRON = "* 0-8 * * *";
 
 let db: TestD1;
@@ -347,5 +347,81 @@ describe("cron 실패 알림", () => {
 			await handleScheduled(controller(PREGEN_CRON), env()).catch(() => {});
 			expect(db.sql.prepare("SELECT COUNT(*) AS n FROM cron_alerts").get()).toEqual({ n: 0 });
 		});
+	});
+});
+
+describe("판정 완료 기록(/api/health/cron 용)", () => {
+	function runsOf() {
+		return db.sql.prepare("SELECT job, judge_date FROM cron_runs ORDER BY judge_date").all().map((r) => ({ ...r }));
+	}
+
+	it("판정이 끝나면 그 판정일 완료 기록을 남긴다(참여자가 없어도)", async () => {
+		await handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env());
+		expect(runsOf()).toEqual([{ job: "judge", judge_date: JUDGED }]);
+	});
+
+	it("다시 돌아도 기록은 하나다", async () => {
+		addGoalUser("a", "2026-12-22");
+		await handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env());
+		await handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env());
+		expect(runsOf()).toHaveLength(1);
+	});
+
+	it("판정 수가 참여자 수보다 적으면 실패로 알리고 완료 기록을 남기지 않는다", async () => {
+		addGoalUser("a", "2026-12-22");
+		addGoalUser("b", "2026-12-22");
+		// 판정 SQL 이 한 사람을 빠뜨린 상황을 흉내 낸다: b 의 판정 쓰기를 막는다.
+		db.sql.exec(
+			`CREATE TRIGGER skip_b BEFORE INSERT ON judgments WHEN NEW.user_id = 'b' BEGIN SELECT RAISE(IGNORE); END`,
+		);
+		const WEBHOOK = "https://discord.test/api/webhooks/1/abc";
+		await expect(handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env({ ALERT_WEBHOOK_URL: WEBHOOK }))).rejects.toThrow(
+			/판정 1 \/ 참여 2/,
+		);
+		expect(runsOf()).toEqual([]);
+		expect(fetchMock.mock.calls.some(([url]) => url === WEBHOOK)).toBe(true);
+	});
+
+	it("완료 기록이 있으면 뒤 실행은 판정을 다시 돌지 않는다", async () => {
+		addGoalUser("a", "2026-12-22");
+		await handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env());
+		// 완료 뒤 참여자가 생긴 것처럼 꾸며도 04:20 실행은 건너뛴다.
+		addGoalUser("late", "2026-12-22");
+		await handleScheduled(controller(JUDGE_CRON, JUDGE_AT + 15 * 60_000), env());
+		expect(judgmentsOf()).toEqual([{ user_id: "a", success: 0 }]);
+	});
+
+	it("첫 실행이 실패하면 다음 실행이 확정하고 완료 기록을 남긴다", async () => {
+		addGoalUser("a", "2026-12-22");
+		db.sql.exec("ALTER TABLE judgments RENAME TO judgments_off");
+		await expect(handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env())).rejects.toThrow(/judgments/);
+		expect(runsOf()).toEqual([]);
+		db.sql.exec("ALTER TABLE judgments_off RENAME TO judgments");
+		await handleScheduled(controller(JUDGE_CRON, JUDGE_AT + 15 * 60_000), env());
+		expect(judgmentsOf()).toEqual([{ user_id: "a", success: 0 }]);
+		expect(runsOf()).toEqual([{ job: "judge", judge_date: JUDGED }]);
+	});
+
+	it("마지막 재시도(KST 05:50)도 같은 판정일을 확정한다", async () => {
+		addGoalUser("a", "2026-12-22");
+		addCheck("a", JUDGED);
+		// 12-25 05:50 KST = 12-24 20:50 UTC
+		await handleScheduled(controller(JUDGE_CRON, Date.UTC(2026, 11, 24, 20, 50)), env());
+		expect(judgmentsOf()).toEqual([{ user_id: "a", success: 1 }]);
+		expect(runsOf()).toEqual([{ job: "judge", judge_date: JUDGED }]);
+	});
+
+	it("시즌 결과는 뒤 실행이 덮어쓰지 않는다", async () => {
+		const LAST = Date.UTC(2026, 11, 31, 19, 5);
+		addGoalUser("a", "2026-12-31");
+		await handleScheduled(controller(JUDGE_CRON, LAST), env());
+		await handleScheduled(controller(JUDGE_CRON, LAST + 15 * 60_000), env());
+		expect(db.sql.prepare("SELECT computed_at FROM results WHERE user_id = 'a'").get()).toEqual({ computed_at: LAST });
+	});
+
+	it("시즌이 끝난 날(1/1)은 판정 없이 완료로 기록한다", async () => {
+		addGoalUser("a", "2026-12-22", "2027-01-05");
+		await handleScheduled(controller(JUDGE_CRON, Date.UTC(2027, 0, 1, 19, 5)), env());
+		expect(runsOf()).toEqual([{ job: "judge", judge_date: "2027-01-01" }]);
 	});
 });

@@ -10,7 +10,7 @@ import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
 import { getSessionUserId } from "../session.ts";
 
-interface GoalRow {
+export interface GoalRow {
 	text: string;
 	start_date: string;
 	end_date: string;
@@ -18,7 +18,7 @@ interface GoalRow {
 	edited_at: number | null;
 }
 
-const GOAL_COLUMNS = "text, start_date, end_date, bet_deadline_date, edited_at";
+export const GOAL_COLUMNS = "text, start_date, end_date, bet_deadline_date, edited_at";
 
 export async function handleGoal(request: Request, env: AppEnv, now = new Date()): Promise<Response> {
 	const userId = await getSessionUserId(request, env, now);
@@ -38,7 +38,7 @@ export async function handleGoal(request: Request, env: AppEnv, now = new Date()
 
 async function getGoal(db: D1Database, userId: string, today: string): Promise<Response> {
 	const row = await db.prepare(`SELECT ${GOAL_COLUMNS} FROM goals WHERE user_id = ?`).bind(userId).first<GoalRow>();
-	return row ? json({ ok: true, goal: toView(row, today) }) : fail(404, "no_goal");
+	return row ? json({ ok: true, goal: goalViewOf(row, today) }) : fail(404, "no_goal");
 }
 
 async function registerGoal(db: D1Database, userId: string, text: string, today: string, now: Date): Promise<Response> {
@@ -56,7 +56,7 @@ async function registerGoal(db: D1Database, userId: string, text: string, today:
 		)
 		.bind(text, period.startDate, period.endDate, period.betDeadlineDate, at, at, userId)
 		.first<GoalRow>();
-	if (row) return json({ ok: true, goal: toView(row, today) });
+	if (row) return json({ ok: true, goal: goalViewOf(row, today) });
 
 	const exists = await db.prepare("SELECT 1 FROM goals WHERE user_id = ?").bind(userId).first();
 	return exists ? fail(409, "goal_exists") : fail(401, "unauthorized");
@@ -82,7 +82,7 @@ async function editGoal(db: D1Database, userId: string, text: string, today: str
 			.bind(userId, today, userId, at),
 	]);
 	const row = updated?.results[0];
-	if (row) return json({ ok: true, goal: toView(row, today) });
+	if (row) return json({ ok: true, goal: goalViewOf(row, today) });
 	return editRejection(db, userId, text, today);
 }
 
@@ -96,7 +96,8 @@ async function editRejection(db: D1Database, userId: string, text: string, today
 	return fail(409, "edit_conflict");
 }
 
-function toView(row: GoalRow, today: string): GoalView {
+/** 목표 행 → 응답 모양(/api/me 도 쓴다) */
+export function goalViewOf(row: GoalRow, today: string): GoalView {
 	return {
 		text: row.text,
 		startDate: row.start_date,

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useRouteLoaderData } from "react-router";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
 import { goalErrorMessage, saveGoal } from "../goal.ts";
+import { nameErrorMessage, updateDisplayName } from "../me.ts";
+import type { Me } from "../session.ts";
 import { goalChips } from "../mock.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Goal.module.css";
@@ -12,14 +14,27 @@ import styles from "./Goal.module.css";
 export function Goal() {
 	const navigate = useNavigate();
 	const state = useMockState();
+	// 로그인한 사용자는 서버에 저장된 이름으로 시작한다(로컬 개발용 사용자는 예시 이름).
+	const savedName = (useRouteLoaderData("session") as Me | undefined)?.displayName ?? state.name;
 	const [goal, setGoal] = useState(state.goal);
-	const [name, setName] = useState(state.name);
+	const [name, setName] = useState(savedName);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 
 	const confirm = async () => {
 		if (saving) return;
 		setSaving(true);
+		// 이름을 바꿨으면 먼저 저장한다. 이름이 막히면 목표도 등록하지 않고 고치게 한다.
+		const trimmedName = name.trim();
+		if (trimmedName && trimmedName !== savedName) {
+			const named = await updateDisplayName(trimmedName);
+			if (!named.ok) {
+				setSaving(false);
+				if (named.error === "unauthorized") return navigate("/login");
+				return setNotice(nameErrorMessage(named.error));
+			}
+			state.setName(named.displayName);
+		}
 		const result = await saveGoal("POST", goal);
 		setSaving(false);
 		if (!result.ok) {
@@ -28,8 +43,6 @@ export function Goal() {
 			return setNotice(goalErrorMessage(result.error));
 		}
 		state.setGoal(result.goal.text);
-		// TODO: 이름 변경 API(PATCH /api/me)가 생기면 서버에 저장한다. 지금은 화면 안에서만 바뀐다.
-		if (name.trim()) state.setName(name.trim());
 		navigate("/start");
 	};
 
