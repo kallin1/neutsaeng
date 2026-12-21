@@ -4,9 +4,12 @@ import { Avatar } from "../components/Avatar.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { Card } from "../components/Card.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
+import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
+import { TextField } from "../components/TextField.tsx";
 import { monthDay } from "../format.ts";
+import { nameErrorMessage, updateDisplayName } from "../me.ts";
 import { me } from "../mock.ts";
 import { logout, withdraw, type Me } from "../session.ts";
 import { useMockState } from "../state.tsx";
@@ -16,12 +19,38 @@ const PROVIDER_LABEL = { kakao: "카카오", google: "Google" } as const;
 
 export function Account() {
 	const navigate = useNavigate();
-	const { name } = useMockState();
+	const state = useMockState();
+	const session = useRouteLoaderData("session") as Me | undefined;
+	const [name, setName] = useState(session?.displayName ?? state.name);
 	const [leaving, setLeaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [withdrawing, setWithdrawing] = useState(false);
+	const [editing, setEditing] = useState(false);
+	const [draftName, setDraftName] = useState(name);
+	const [nameNotice, setNameNotice] = useState<string | null>(null);
+	const [savingName, setSavingName] = useState(false);
 	// 로컬 개발용 사용자는 제공자가 없어 예시 값을 쓴다.
-	const provider = (useRouteLoaderData("session") as Me | undefined)?.provider ?? me.loginProvider;
+	const provider = session?.provider ?? me.loginProvider;
+
+	const openNameSheet = () => {
+		setDraftName(name);
+		setNameNotice(null);
+		setEditing(true);
+	};
+
+	const saveName = async () => {
+		if (savingName) return;
+		setSavingName(true);
+		const result = await updateDisplayName(draftName);
+		setSavingName(false);
+		if (!result.ok) {
+			if (result.error === "unauthorized") return navigate("/login");
+			return setNameNotice(nameErrorMessage(result.error));
+		}
+		setName(result.displayName);
+		state.setName(result.displayName);
+		setEditing(false);
+	};
 
 	const confirmWithdraw = async () => {
 		setWithdrawing(true);
@@ -54,9 +83,9 @@ export function Account() {
 				</div>
 			</Card>
 
-			{/* TODO: 이름 바꾸기, 문의하기 */}
+			{/* TODO: 문의하기 */}
 			<div className={styles.menu}>
-				<button type="button" className={styles.menuItem}>
+				<button type="button" className={styles.menuItem} onClick={openNameSheet}>
 					<span>친구에게 보일 이름</span>
 					<span className={styles.menuValue}>{name} ›</span>
 				</button>
@@ -81,6 +110,19 @@ export function Account() {
 					<a href="#">이용약관</a> · <a href="#">개인정보처리방침</a>
 				</div>
 			</ScreenFooter>
+
+			<BottomSheet open={editing} onClose={() => setEditing(false)} label="이름 바꾸기">
+				<SheetTitle>친구에게 보일 이름</SheetTitle>
+				<TextField id="display-name" label="이름 (10자)" value={draftName} onChange={setDraftName} maxLength={10} accent="muted" />
+				{nameNotice && (
+					<p className={styles.notice} role="alert">
+						{nameNotice}
+					</p>
+				)}
+				<PrimaryButton onClick={() => void saveName()} disabled={savingName}>
+					{savingName ? "저장 중…" : "저장"}
+				</PrimaryButton>
+			</BottomSheet>
 
 			<BottomSheet open={leaving} onClose={() => setLeaving(false)} label="탈퇴 확인" thick>
 				<SheetTitle size="lg">진짜 탈퇴할까요?</SheetTitle>

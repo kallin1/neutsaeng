@@ -3,7 +3,7 @@ import { createUser } from "../accounts.ts";
 import { createTestD1, type TestD1 } from "../ai/d1-sqlite.test-helper.ts";
 import type { AppEnv } from "../env.ts";
 import { issueSession } from "../session.ts";
-import { handleMe } from "./me.ts";
+import { handleMe, handleUpdateMe } from "./me.ts";
 
 const PROD = "https://neutsaeng.conoz.workers.dev";
 const LOCAL = "http://localhost:5173";
@@ -124,6 +124,53 @@ describe("GET /api/me 홈 데이터", () => {
 		const u = await setup();
 		await me(u);
 		expect(db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = ?").get(u)).toEqual({ judge_date: "2026-12-24" });
+	});
+});
+
+describe("PATCH /api/me", () => {
+	async function patch(body: unknown, userId?: string) {
+		const headers: Record<string, string> = userId ? { cookie: await sessionCookie(userId) } : {};
+		const req = new Request(`${PROD}/api/me`, {
+			method: "PATCH",
+			headers,
+			body: typeof body === "string" ? body : JSON.stringify(body),
+		});
+		const res = await handleUpdateMe(req, env());
+		return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+	}
+	const nameOf = (id: string) => (db.sql.prepare("SELECT display_name FROM users WHERE id = ?").get(id) as { display_name: string }).display_name;
+
+	it("앞뒤 공백을 빼고 안쪽 공백은 하나로 줄여 저장한다", async () => {
+		const u = await createUser(db.d1, "kakao", "k-n1", new Date());
+		expect(await patch({ displayName: "  김   지훈 " }, u)).toEqual({ status: 200, body: { ok: true, user: { displayName: "김 지훈" } } });
+		expect(nameOf(u)).toBe("김 지훈");
+	});
+
+	it("10자까지(이모지도 1자). 비었거나 넘거나 문자열이 아니면 bad_name", async () => {
+		const u = await createUser(db.d1, "kakao", "k-n2", new Date());
+		expect((await patch({ displayName: "🙂".repeat(10) }, u)).status).toBe(200);
+		for (const body of [{ displayName: "가".repeat(11) }, { displayName: "   " }, { displayName: 3 }, {}, "{", { displayName: "줄\n바꿈" }]) {
+			expect((await patch(body, u)).body, JSON.stringify(body)).toEqual({ ok: false, error: "bad_name" });
+		}
+		expect(nameOf(u)).toBe("🙂".repeat(10));
+	});
+
+	it("욕이 들어간 이름은 blocked_name", async () => {
+		const u = await createUser(db.d1, "kakao", "k-n3", new Date());
+		expect(await patch({ displayName: "지랄하네" }, u)).toEqual({ status: 400, body: { ok: false, error: "blocked_name" } });
+		expect(nameOf(u)).toBe("참여자");
+	});
+
+	it("로그인 안 했거나 탈퇴한 뒤 남은 토큰이면 401", async () => {
+		expect((await patch({ displayName: "지훈" })).status).toBe(401);
+		const u = await createUser(db.d1, "kakao", "k-n4", new Date());
+		const cookie = await sessionCookie(u);
+		db.sql.prepare("DELETE FROM users WHERE id = ?").run(u);
+		const res = await handleUpdateMe(
+			new Request(`${PROD}/api/me`, { method: "PATCH", headers: { cookie }, body: JSON.stringify({ displayName: "지훈" }) }),
+			env(),
+		);
+		expect(res.status).toBe(401);
 	});
 });
 

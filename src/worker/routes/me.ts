@@ -1,9 +1,11 @@
 // GET /api/me — 로그인 상태와 홈·돌려까기 화면에 필요한 값(MeView). 로그인 안 했으면 401.
 // 저장된 값만 읽는다. 문구를 새로 만들지 않는다(문구는 POST /api/copy).
+// PATCH /api/me — 친구에게 보일 이름 변경. body { displayName }(1~10자). 응답 { ok, user: { displayName } }.
 
+import { isNameAllowed } from "../../copy/index.ts";
 import type { CheckView } from "../../shared/check.ts";
 import { addDays, judgeDateOf } from "../../shared/day.ts";
-import { dayResultsOf, type MeView, type StoredCopyView } from "../../shared/me.ts";
+import { dayResultsOf, NAME_MAX_LENGTH, type MeView, type StoredCopyView } from "../../shared/me.ts";
 import { toCopyResult, touchLastSeen, type CopyDbRow } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
@@ -87,6 +89,39 @@ export async function handleMe(request: Request, env: AppEnv, now = new Date()):
 				: null,
 	};
 	return json({ ok: true, ...view });
+}
+
+/** 이름 변경. 친구 공유 페이지와 AI 문구(베팅한 친구 이름)에 쓰이므로 욕은 막는다. */
+export async function handleUpdateMe(request: Request, env: AppEnv, now = new Date()): Promise<Response> {
+	const userId = await getSessionUserId(request, env, now);
+	if (!userId) return unauthorized();
+
+	const name = await readDisplayName(request);
+	if (!name) return json({ ok: false, error: "bad_name" }, { status: 400 });
+	if (!isNameAllowed(name)) return json({ ok: false, error: "blocked_name" }, { status: 400 });
+
+	const updated = await env.DB.prepare("UPDATE users SET display_name = ? WHERE id = ? RETURNING display_name")
+		.bind(name, userId)
+		.first<{ display_name: string }>();
+	// 탈퇴한 뒤 남은 토큰(개발용 사용자가 아직 없을 때도)
+	if (!updated) return unauthorized();
+	return json({ ok: true, user: { displayName: updated.display_name } });
+}
+
+/** 앞뒤 공백을 빼고 안쪽 연속 공백은 하나로. 비었거나 너무 길거나 제어 문자가 있으면 null. */
+async function readDisplayName(request: Request): Promise<string | null> {
+	let body: unknown;
+	try {
+		body = await request.json();
+	} catch {
+		return null;
+	}
+	if (typeof body !== "object" || body === null) return null;
+	const raw = (body as Record<string, unknown>).displayName;
+	if (typeof raw !== "string" || /\p{Cc}/u.test(raw)) return null;
+	const name = raw.trim().replace(/\s+/g, " ");
+	const length = [...name].length;
+	return length >= 1 && length <= NAME_MAX_LENGTH ? name : null;
 }
 
 function emptyMe(user: MeView["user"], today: string): MeView {

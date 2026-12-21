@@ -1,6 +1,6 @@
 export type * from "./types.ts";
 export { fallbackSeed } from "./fallback.ts";
-export { isDangerousGoal } from "./filter.ts";
+export { isDangerousGoal, isNameAllowed } from "./filter.ts";
 export { resultComment } from "./result.ts";
 export * from "./generate.ts";
 export * from "./plan.ts";

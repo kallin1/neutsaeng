@@ -2,6 +2,9 @@ import type { CheckView } from "./check.ts";
 import { addDays, daysBetween } from "./day.ts";
 import type { GoalView } from "./goal.ts";
 
+/** 친구에게 보일 이름 최대 길이(글자 수) */
+export const NAME_MAX_LENGTH = 10;
+
 export type DayResult = "success" | "fail";
 
 /** 화면에 보여줄 저장된 문구(/api/copy 응답의 copy 와 같은 모양) */
