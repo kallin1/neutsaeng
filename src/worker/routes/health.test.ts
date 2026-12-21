@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestD1, type TestD1 } from "../ai/d1-sqlite.test-helper.ts";
+import { handleApi } from "./api.ts";
 import { checkCronHealth, expectedJudgeDate, handleCronHealth, handleHealth } from "./health.ts";
 
 /** KST 시각 → Date */
@@ -72,5 +73,28 @@ describe("handleHealth", () => {
 		const res = await handleHealth({ DB: broken } as never);
 		expect(res.status).toBe(503);
 		expect(await res.json()).toEqual({ ok: false, error: "db_unavailable" });
+	});
+});
+
+describe("HEAD 요청(UptimeRobot 무료는 HEAD 로 확인)", () => {
+	const call = (path: string, method: string) =>
+		handleApi(new Request(`https://x${path}`, { method }), { DB: db.d1 } as never, new URL(`https://x${path}`));
+
+	it("/api/health HEAD 는 GET 과 같은 상태 코드, 본문 없음", async () => {
+		const res = await call("/api/health", "HEAD");
+		expect(res.status).toBe(200);
+		expect(await res.text()).toBe("");
+	});
+
+	it("/api/health/cron HEAD 도 실패면 503", async () => {
+		addRun("2026-12-01");
+		const res = await call("/api/health/cron", "HEAD");
+		expect(res.status).toBe(503);
+		expect(await res.text()).toBe("");
+	});
+
+	it("GET 은 그대로 본문을 준다", async () => {
+		const res = await call("/api/health", "GET");
+		expect((await res.json()) as object).toMatchObject({ ok: true });
 	});
 });
