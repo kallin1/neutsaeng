@@ -12,6 +12,7 @@ import {
 	type CopyKind,
 	type CopyResult,
 	type CopyText,
+	type PraiseStyle,
 } from "../../copy/index.ts";
 import { daysBetween, judgeDateOf } from "../../shared/day.ts";
 import type { AiServiceDeps } from "./deps.ts";
@@ -48,7 +49,13 @@ interface UsageRow {
 	calls: number;
 }
 
-export async function getCopy(deps: AiServiceDeps, userId: string, judgeDate: string): Promise<CopyResult | null> {
+/** opts.praiseStyle: 한 줄 기록이 있는 칭찬의 스타일을 정해 둔다(로컬 개발 도구용). */
+export async function getCopy(
+	deps: AiServiceDeps,
+	userId: string,
+	judgeDate: string,
+	opts: { praiseStyle?: PraiseStyle } = {},
+): Promise<CopyResult | null> {
 	const { db, now } = deps;
 	const today = judgeDateOf(now);
 	if (daysBetween(judgeDate, today) < 0) return null;
@@ -94,6 +101,7 @@ export async function getCopy(deps: AiServiceDeps, userId: string, judgeDate: st
 			},
 			pregen: pregenCopy,
 			fallbackSeed: fallbackSeed(userId, judgeDate),
+			...(opts.praiseStyle ? { praiseStyle: opts.praiseStyle } : {}),
 			...(checkRow ? { note: checkRow.note ?? undefined, checkedAt: checkRow.checked_at } : {}),
 		},
 		{

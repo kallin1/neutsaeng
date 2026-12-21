@@ -3,6 +3,7 @@
 // TODO: /api/goal·/api/check·판정 cron 이 생기면 화면은 그걸 쓰고, 이 파일은 지운다.
 
 import { addDays, daysBetween, judgeDateOf, SEASON_LAST_DAY } from "../../shared/day.ts";
+import { getCopy } from "../ai/copy.ts";
 import { aiDepsFromEnv } from "../ai/deps.ts";
 import { runPregen } from "../ai/pregen.ts";
 import { touchLastSeen } from "../ai/store.ts";
@@ -60,6 +61,21 @@ export async function handleDevCopy(request: Request, env: AppEnv, url: URL): Pr
 			return json({ ok: true, judgeDate: today, metrics: await runPregen(deps), status: await devStatus(db, today) });
 		}
 
+		// 오늘 칭찬을 정한 스타일로 다시 만든다(프롬프트 확인용). body { style: "note" | "meme" }
+		// 한 줄 기록을 남긴 오늘 체크가 있어야 한다. 저장된 오늘 문구는 지우고 새로 만든다.
+		case "POST /api/dev/regen": {
+			const body = await readBody(request);
+			if (body.style !== "note" && body.style !== "meme") return json({ ok: false, error: "bad_style" }, { status: 400 });
+			const check = await db
+				.prepare("SELECT note FROM checks WHERE user_id = ? AND judge_date = ?")
+				.bind(DEV_USER_ID, today)
+				.first<{ note: string | null }>();
+			if (!check?.note) return json({ ok: false, error: "no_note_check" }, { status: 400 });
+			await db.prepare("DELETE FROM copies WHERE user_id = ? AND judge_date = ?").bind(DEV_USER_ID, today).run();
+			const copy = await getCopy(deps, DEV_USER_ID, today, { praiseStyle: body.style });
+			return json({ ok: true, judgeDate: today, copy });
+		}
+
 		// 오늘·어제 상태(사전 생성 상태, 보여준 문구 출처, AI 호출 수)
 		case "GET /api/dev/status":
 			return json({ ok: true, judgeDate: today, aiEnabled: deps.aiEnabled, status: await devStatus(db, today) });
@@ -107,7 +123,7 @@ async function devStatus(db: D1Database, today: string) {
 			.prepare("SELECT judge_date, status, attempts FROM pregen_copies WHERE user_id = ? ORDER BY judge_date DESC LIMIT 2")
 			.bind(DEV_USER_ID),
 		db
-			.prepare("SELECT judge_date, kind, source, reason FROM copies WHERE user_id = ? ORDER BY judge_date DESC LIMIT 2")
+			.prepare("SELECT judge_date, kind, source, reason, style FROM copies WHERE user_id = ? ORDER BY judge_date DESC LIMIT 2")
 			.bind(DEV_USER_ID),
 		db.prepare("SELECT calls FROM ai_usage WHERE judge_date = ?").bind(today),
 	]);
