@@ -23,7 +23,6 @@ import { AI_PRICE_PER_MTOK } from "./monitor/config.ts";
  */
 export type EventType = "req" | "ai" | "fe" | "share";
 export type AiPurpose = "pregen" | "realtime" | "view";
-/** 공유 동작. 링크 생성·가입 연결은 공유 API 가 생기면 그 핸들러에서 부른다. */
 export type ShareAction = "link_created" | "view" | "signup";
 
 export interface MetricsEnv {
@@ -89,6 +88,7 @@ export function statusClass(status: number): string {
 export function routeLabel(pathname: string): string {
 	if (pathname.startsWith("/s/")) return "/s/:id";
 	if (pathname.startsWith("/api/dev/")) return "/api/dev";
+	if (pathname.startsWith("/api/share/")) return "/api/share/:id";
 	if (KNOWN_ROUTES.has(pathname)) return pathname;
 	if (/^\/auth\/(kakao|google)(\/callback)?$/.test(pathname)) return pathname;
 	if (pathname.startsWith("/auth/")) return "/auth/other";
@@ -103,6 +103,7 @@ const KNOWN_ROUTES = new Set([
 	"/api/goal",
 	"/api/check",
 	"/api/copy",
+	"/api/share",
 	"/api/client-error",
 	"/auth/refresh",
 	"/auth/logout",

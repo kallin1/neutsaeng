@@ -1,0 +1,196 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createUser } from "../accounts.ts";
+import { createTestD1, type TestD1 } from "../ai/d1-sqlite.test-helper.ts";
+import type { AppEnv } from "../env.ts";
+import { issueSession } from "../session.ts";
+import { createShareLinkStmt, handleGetShare, handleMyShare } from "./share.ts";
+
+const PROD = "https://neutsaeng.conoz.workers.dev";
+const kst = (s: string) => new Date(`${s}+09:00`);
+const AT = kst("2026-12-24T21:00:00");
+
+let db: TestD1;
+let writeDataPoint: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+	db = createTestD1();
+	writeDataPoint = vi.fn();
+});
+
+function env(): AppEnv {
+	return {
+		DB: db.d1,
+		APP_ORIGIN: PROD,
+		DEV_MODE: "0",
+		SESSION_SIGNING_KEY: "test-signing-key",
+		EVENTS: { writeDataPoint },
+	} as unknown as AppEnv;
+}
+
+async function user(name = "민지"): Promise<string> {
+	const userId = await createUser(db.d1, "kakao", `k-${crypto.randomUUID()}`, AT);
+	db.sql.prepare("UPDATE users SET display_name = ? WHERE id = ?").run(name, userId);
+	return userId;
+}
+
+async function userWithGoal(name = "민지", startDate = "2026-12-22"): Promise<string> {
+	const userId = await user(name);
+	db.sql
+		.prepare("INSERT INTO goals (user_id, text, start_date, end_date, created_at, updated_at) VALUES (?, ?, ?, '2026-12-31', 0, 0)")
+		.run(userId, "하루 30분 운동", startDate);
+	await createShareLinkStmt(db.d1, userId, AT.getTime()).run();
+	return userId;
+}
+
+async function cookieOf(userId: string): Promise<string> {
+	return (await issueSession(env(), userId, AT)).map((c) => c.split(";")[0]).join("; ");
+}
+
+async function myLink(userId: string | undefined, now = AT) {
+	const headers: Record<string, string> = {};
+	if (userId) headers.cookie = await cookieOf(userId);
+	const res = await handleMyShare(new Request(`${PROD}/api/share`, { headers }), env(), now);
+	return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+async function view(shareId: string, now = AT, viewerId?: string) {
+	const init = viewerId ? { headers: { cookie: await cookieOf(viewerId) } } : {};
+	const res = await handleGetShare(new Request(`${PROD}/api/share/${shareId}`, init), env(), shareId, now);
+	return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+const shareEvents = () => writeDataPoint.mock.calls.map((c) => c[0]).filter((p) => p.indexes[0] === "share").map((p) => p.blobs[0]);
+const linkCount = () => (db.sql.prepare("SELECT COUNT(*) AS n FROM share_links").get() as { n: number }).n;
+
+describe("GET /api/share", () => {
+	it("목표를 등록할 때 만든 22자 링크를 돌려주고, 다시 불러도 같다", async () => {
+		const owner = await userWithGoal();
+		const first = await myLink(owner);
+		expect(first.status).toBe(200);
+		expect(first.body.shareId).toMatch(/^[A-Za-z0-9_-]{22}$/);
+		expect((await myLink(owner)).body).toEqual(first.body);
+		expect(linkCount()).toBe(1);
+	});
+
+	it("사람마다 다른 링크", async () => {
+		const a = await myLink(await userWithGoal("가람"));
+		const b = await myLink(await userWithGoal("나래"));
+		expect(a.body.shareId).not.toBe(b.body.shareId);
+	});
+
+	it("목표가 없으면 404 이고 링크를 만들지 않는다", async () => {
+		const res = await myLink(await user());
+		expect(res).toEqual({ status: 404, body: { ok: false, error: "no_goal" } });
+		expect(linkCount()).toBe(0);
+	});
+
+	it("목표는 있는데 링크가 빠졌으면 만들어 돌려준다", async () => {
+		const owner = await userWithGoal();
+		db.sql.prepare("DELETE FROM share_links WHERE user_id = ?").run(owner);
+		const res = await myLink(owner);
+		expect(res.status).toBe(200);
+		expect(res.body.shareId).toMatch(/^[A-Za-z0-9_-]{22}$/);
+		expect(linkCount()).toBe(1);
+		expect(shareEvents()).toEqual(["link_created"]);
+		expect((await myLink(owner)).body).toEqual(res.body);
+		expect(shareEvents()).toEqual(["link_created"]);
+	});
+
+	it("로그인 안 했으면 401", async () => {
+		expect((await myLink(undefined)).status).toBe(401);
+	});
+
+	it("마지막 접속일을 남긴다", async () => {
+		const owner = await userWithGoal();
+		await myLink(owner);
+		expect(db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = ?").get(owner)).toEqual({ judge_date: "2026-12-24" });
+	});
+
+	it("탈퇴하면 링크도 사라진다", async () => {
+		const owner = await userWithGoal();
+		const { body } = await myLink(owner);
+		db.sql.prepare("DELETE FROM users WHERE id = ?").run(owner);
+		expect(linkCount()).toBe(0);
+		expect((await view(body.shareId as string)).status).toBe(404);
+	});
+});
+
+describe("createShareLinkStmt", () => {
+	it("이미 링크가 있으면 새로 만들지 않는다", async () => {
+		const owner = await userWithGoal();
+		const r = await createShareLinkStmt(db.d1, owner, AT.getTime()).run();
+		expect(r.meta.changes).toBe(0);
+		expect(linkCount()).toBe(1);
+	});
+
+	it("목표가 없으면 만들지 않는다", async () => {
+		await createShareLinkStmt(db.d1, await user(), AT.getTime()).run();
+		expect(linkCount()).toBe(0);
+	});
+});
+
+describe("0009 마이그레이션", () => {
+	it("이미 목표가 있는 사람의 링크를 공유 ID 형식으로 채운다", () => {
+		const sql = new DatabaseSync(":memory:");
+		const dir = fileURLToPath(new URL("../../../migrations/", import.meta.url).href);
+		const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+		const apply = (f: string) => sql.exec(readFileSync(join(dir, f), "utf8"));
+		files.filter((f) => f < "0009").forEach(apply);
+		for (const id of ["a", "b"]) {
+			sql.prepare("INSERT INTO users (id, display_name, created_at) VALUES (?, '이름', 0)").run(id);
+			sql.prepare("INSERT INTO goals (user_id, text, start_date, end_date, created_at, updated_at) VALUES (?, '운동', '2026-12-22', '2026-12-31', 0, 0)").run(id);
+		}
+		sql.prepare("INSERT INTO users (id, display_name, created_at) VALUES ('c', '목표 없음', 0)").run();
+		apply("0009_share_link_unique.sql");
+
+		const links = sql.prepare("SELECT id, user_id FROM share_links ORDER BY user_id").all() as { id: string; user_id: string }[];
+		expect(links.map((l) => l.user_id)).toEqual(["a", "b"]);
+		for (const l of links) expect(l.id).toMatch(/^[A-Za-z0-9_-]{22}$/);
+		expect(links[0]!.id).not.toBe(links[1]!.id);
+	});
+});
+
+describe("GET /api/share/:id", () => {
+	it("이름·목표·기간·기록판·오늘 체크 여부·남은 날만 내보낸다", async () => {
+		const owner = await userWithGoal("민지", "2026-12-22");
+		const { body } = await myLink(owner);
+		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at, note) VALUES (?, '2026-12-22', 1, '비밀 기록')").run(owner);
+		db.sql.prepare("INSERT INTO judgments (user_id, judge_date, success) VALUES (?, '2026-12-22', 1), (?, '2026-12-23', 0)").run(owner, owner);
+		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at, note) VALUES (?, '2026-12-24', 2, NULL)").run(owner);
+
+		const res = await view(body.shareId as string);
+		expect(res).toEqual({
+			status: 200,
+			body: {
+				ok: true,
+				displayName: "민지",
+				goal: { text: "하루 30분 운동", startDate: "2026-12-22", endDate: "2026-12-31" },
+				today: "2026-12-24",
+				results: { "2026-12-22": "success", "2026-12-23": "fail" },
+				todayDone: true,
+				daysLeft: 8,
+			},
+		});
+	});
+
+	it("오늘 아직 안 했으면 todayDone false", async () => {
+		const { body } = await myLink(await userWithGoal());
+		expect((await view(body.shareId as string)).body).toMatchObject({ todayDone: false });
+	});
+
+	it("로그인한 사람이 열면 그 사람의 마지막 접속일을 남긴다", async () => {
+		const { body } = await myLink(await userWithGoal());
+		const viewer = await user("가람");
+		await view(body.shareId as string, AT, viewer);
+		expect(db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = ?").get(viewer)).toEqual({ judge_date: "2026-12-24" });
+	});
+
+	it("없는 ID 와 형식이 다른 ID 는 404", async () => {
+		expect((await view("AbCdEfGhIjKlMnOpQr_-09")).status).toBe(404);
+		expect((await view("short")).status).toBe(404);
+	});
+});
