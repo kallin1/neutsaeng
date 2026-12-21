@@ -13,6 +13,14 @@
 	flex: none;
 }
 
+/* 좁은 화면·큰 글꼴 설정에서도 버튼 높이가 늘지 않게 한 줄로 두고, 넘치면 말줄임 */
+.label {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
 /* 카카오 가이드: 배경 #FEE500, 심볼 #000000, 레이블 #000000 85%, OS 기본 서체 */
 .kakao {
 	gap: 8px;

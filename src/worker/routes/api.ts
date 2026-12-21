@@ -6,7 +6,7 @@ import { handleCopy } from "./copy.ts";
 import { handleDevCopy } from "./dev-copy.ts";
 import { handleGoal } from "./goal.ts";
 import { handleCronHealth, handleHealth } from "./health.ts";
-import { handleMe } from "./me.ts";
+import { handleMe, handleUpdateMe } from "./me.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
@@ -19,6 +19,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 
 	// 로그인 상태(세션 사용자)
 	if (url.pathname === "/api/me" && request.method === "GET") return handleMe(request, _env);
+	if (url.pathname === "/api/me" && request.method === "PATCH") return handleUpdateMe(request, _env);
 
 	// 목표 조회·등록·수정(세션 사용자)
 	if (url.pathname === "/api/goal" && ["GET", "POST", "PUT"].includes(request.method)) return handleGoal(request, _env);
@@ -35,12 +36,12 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// TODO: health·공유 페이지 조회 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
 	//       D1 에는 행 단위 권한이 없어 이 검사가 유일한 경계다.
 	// TODO: IP·계정별 요청 수 제한. 체크·베팅·응원은 더 엄격하게.
-	// TODO: 로그인한 요청마다 마지막 접속 판정일 갱신, 날짜가 바뀔 때만 쓴다(사전 생성 대상 선정용)
+	// 일부: 마지막 접속 판정일 갱신(사전 생성 대상 선정용)은 /api/me·/api/check·/api/copy 에서. TODO: 나머지 로그인 요청에도
 	// TODO: 기능 스위치(AI 생성, 짤, 베팅)를 배포 없이 끄고 켤 수 있게 읽어서 반영
 	//
 	// 나
-	// 일부: GET /api/me — 표시 이름·로그인 제공자(routes/me.ts). TODO: 목표·오늘 상태·기록판·남은 날
-	// TODO: PATCH  /api/me             이름 변경(10자)
+	// 완료: GET /api/me — 표시 이름·제공자·목표·오늘 체크·저장된 오늘 칭찬·기록판·어제 실패와 돌려까기(routes/me.ts). AI 는 부르지 않는다.
+	// 완료: PATCH  /api/me             이름 변경(routes/me.ts) — 1~10자, 욕 금지
 	// 목표
 	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.
 	// 완료: POST /api/goal 목표 등록(routes/goal.ts) — 등록한 판정일부터 12/31까지, 베팅 마감일을 함께 저장.

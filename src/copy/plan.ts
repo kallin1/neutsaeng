@@ -9,7 +9,7 @@
 //   저장된 문구가 없으면 resolveCopy → shouldSave 면 결과를 저장(다음 조회부터 그대로 반환).
 
 import { addDays, daysBetween } from "../shared/day.ts";
-import { fromPregen, generateRealtimeCopy } from "./index.ts";
+import { fromPregen, generateRealtimeCopy } from "./generate.ts";
 import type {
 	CopyContext,
 	CopyDeps,
