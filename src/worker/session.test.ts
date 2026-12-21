@@ -12,6 +12,7 @@ import {
 	revokeSession,
 	rotateSession,
 	signAccessToken,
+	touchLastSeen,
 	verifyAccessToken,
 } from "./session.ts";
 
@@ -110,9 +111,11 @@ describe("issueSession", () => {
 		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM refresh_sessions").get()).toEqual({ n: 1 });
 	});
 
-	it("서명 키가 없으면 발급하지 않는다", async () => {
+	it("서명 키가 없으면 아무것도 쓰지 않고 발급하지 않는다", async () => {
 		const noKey = { ...env(), SESSION_SIGNING_KEY: "" } as AppEnv;
 		await expect(issueSession(noKey, "u1", NOW)).rejects.toThrow("SESSION_SIGNING_KEY");
+		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM refresh_sessions").get()).toEqual({ n: 0 });
+		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM last_seen").get()).toEqual({ n: 0 });
 	});
 });
 
@@ -137,6 +140,57 @@ describe("rotateSession", () => {
 		const cookie = cookieHeader(await issueSession(env(), "u1", NOW));
 		db.sql.prepare("DELETE FROM users WHERE id = 'u1'").run();
 		expect(await rotateSession(request(cookie), env(), NOW)).toBeNull();
+	});
+});
+
+describe("마지막 접속 판정일(사전 생성 대상 선정용)", () => {
+	const kst = (s: string) => new Date(`${s}+09:00`);
+	const lastSeen = () => db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = 'u1'").get();
+
+	/** last_seen 에 실제로 쓴 횟수(같은 값으로 덮어써도 센다) */
+	function countWrites(): () => number {
+		db.sql.exec(`
+			CREATE TABLE last_seen_writes (n INTEGER);
+			CREATE TRIGGER last_seen_ins AFTER INSERT ON last_seen BEGIN INSERT INTO last_seen_writes VALUES (1); END;
+			CREATE TRIGGER last_seen_upd AFTER UPDATE ON last_seen BEGIN INSERT INTO last_seen_writes VALUES (1); END;
+		`);
+		return () => (db.sql.prepare("SELECT COUNT(*) AS n FROM last_seen_writes").get() as { n: number }).n;
+	}
+
+	it("날짜가 바뀔 때만 앞으로 간다", async () => {
+		await touchLastSeen(db.d1, "u1", "2026-12-23");
+		await touchLastSeen(db.d1, "u1", "2026-12-24");
+		await touchLastSeen(db.d1, "u1", "2026-12-22");
+		expect(lastSeen()).toEqual({ judge_date: "2026-12-24" });
+	});
+
+	it("발급하면 그날 판정일을 적는다: 03:59:59 는 전날, 04:00:00 부터 그날", async () => {
+		await issueSession(env(), "u1", kst("2026-12-25T03:59:59"));
+		expect(lastSeen()).toEqual({ judge_date: "2026-12-24" });
+		await issueSession(env(), "u1", kst("2026-12-25T04:00:00"));
+		expect(lastSeen()).toEqual({ judge_date: "2026-12-25" });
+	});
+
+	it("같은 판정일에 다시 발급하면 쓰지 않는다", async () => {
+		const writes = countWrites();
+		await issueSession(env(), "u1", kst("2026-12-24T04:00:00"));
+		await issueSession(env(), "u1", kst("2026-12-24T21:00:00"));
+		await issueSession(env(), "u1", kst("2026-12-25T03:59:59"));
+		expect(writes()).toBe(1);
+		await issueSession(env(), "u1", kst("2026-12-25T04:00:00"));
+		expect(writes()).toBe(2);
+	});
+
+	it("갱신하면 갱신한 날의 판정일로 바꾼다", async () => {
+		const cookie = cookieHeader(await issueSession(env(), "u1", kst("2026-12-24T21:00:00")));
+		await rotateSession(request(cookie), env(), kst("2026-12-26T04:00:00"));
+		expect(lastSeen()).toEqual({ judge_date: "2026-12-26" });
+	});
+
+	it("적지 못해도 세션은 준다", async () => {
+		db.sql.exec("DROP TABLE last_seen");
+		const cookies = await issueSession(env(), "u1", NOW);
+		expect(await getSessionUserId(request(cookieHeader(cookies)), env(), NOW)).toBe("u1");
 	});
 });
 

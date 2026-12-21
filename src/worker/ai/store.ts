@@ -31,20 +31,6 @@ export function addAiCallsStmt(db: D1Database, judgeDate: string, calls: number)
 		.bind(judgeDate, calls);
 }
 
-// ── 마지막 접속일 ───────────────────────────────────────
-
-/** 로그인한 요청마다 부른다. 날짜가 같으면 쓰지 않는다(무료 쓰기 한도 절약). */
-export async function touchLastSeen(db: D1Database, userId: string, judgeDate: string): Promise<void> {
-	await db
-		.prepare(
-			`INSERT INTO last_seen (user_id, judge_date) VALUES (?, ?)
-			 ON CONFLICT(user_id) DO UPDATE SET judge_date = excluded.judge_date
-			 WHERE last_seen.judge_date < excluded.judge_date`,
-		)
-		.bind(userId, judgeDate)
-		.run();
-}
-
 // ── 판정 ────────────────────────────────────────────────
 
 interface JudgmentDbRow {

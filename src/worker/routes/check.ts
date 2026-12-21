@@ -5,7 +5,6 @@
 
 import { NOTE_MAX_LENGTH, type CheckView } from "../../shared/check.ts";
 import { judgeDateOf } from "../../shared/day.ts";
-import { touchLastSeen } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
 import { getSessionUserId } from "../session.ts";
@@ -26,8 +25,6 @@ export async function handleCheck(request: Request, env: AppEnv, now = new Date(
 	if (note === undefined) return fail(400, "bad_note");
 
 	const today = judgeDateOf(now);
-	// 접속일 기록은 사전 생성 대상 선정용이라 실패해도 체크는 저장한다.
-	await touchLastSeen(env.DB, userId, today).catch(() => undefined);
 
 	// 참여 기간 안일 때만 넣는다. 이미 체크했으면 덮어쓰지 않는다(처음 저장한 시각이 판정 기준).
 	const inserted = await env.DB.prepare(

@@ -3,7 +3,7 @@ import { getCopy } from "./copy.ts";
 import { createTestD1, type TestD1 } from "./d1-sqlite.test-helper.ts";
 import type { AiServiceDeps } from "./deps.ts";
 import { PREGEN_CLAIM_TTL_MS, runPregen } from "./pregen.ts";
-import { getAiUsed, touchLastSeen } from "./store.ts";
+import { getAiUsed } from "./store.ts";
 
 // 2026-12-24 12:00 KST = 03:00 UTC
 const NOW = new Date(Date.UTC(2026, 11, 24, 3));
@@ -62,16 +62,6 @@ describe("마이그레이션", () => {
 			(r) => r.name,
 		);
 		expect(names).toEqual(expect.arrayContaining(["copies", "pregen_copies", "last_seen", "pregen_metrics", "ai_usage"]));
-	});
-});
-
-describe("touchLastSeen", () => {
-	it("날짜가 바뀔 때만 앞으로 간다", async () => {
-		addUser("a", { lastSeen: null });
-		await touchLastSeen(db.d1, "a", "2026-12-23");
-		await touchLastSeen(db.d1, "a", TODAY);
-		await touchLastSeen(db.d1, "a", "2026-12-22");
-		expect(db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = 'a'").get()).toEqual({ judge_date: TODAY });
 	});
 });
 

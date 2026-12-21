@@ -1,3 +1,4 @@
+import { judgeDateOf } from "../shared/day.ts";
 import { getCookie, serializeCookie } from "./cookie.ts";
 import type { AppEnv } from "./env.ts";
 
@@ -40,10 +41,17 @@ export async function readSessionUserId(request: Request, env: AppEnv, now = new
 	return verifyAccessToken(token, env.SESSION_SIGNING_KEY, now);
 }
 
-/** 새 세션: 리프레시 토큰은 해시만 저장하고, 두 토큰을 쿠키로 돌려준다(Set-Cookie 값들). */
+/**
+ * 새 세션: 리프레시 토큰은 해시만 저장하고, 두 토큰을 쿠키로 돌려준다(Set-Cookie 값들).
+ * 로그인과 갱신이 모두 여기를 지나고, 액세스 토큰이 15분이라 날이 바뀐 뒤 첫 인증 요청도 새벽 4시 직후 15분 안이 아니면 갱신을 거친다.
+ * 그래서 마지막 접속 판정일(사전 생성 대상 선정용)은 여기서만 적는다. 실패해도 세션은 준다.
+ */
 export async function issueSession(env: AppEnv, userId: string, now: Date): Promise<string[]> {
+	// 키가 없으면 아무것도 쓰기 전에 실패한다(리프레시 세션·접속일만 남고 세션은 안 나가는 일이 없게).
+	const key = signingKey(env);
 	const refresh = newRefreshToken();
 	const at = now.getTime();
+	const touched = touchLastSeen(env.DB, userId, judgeDateOf(now)).catch(() => undefined);
 	await env.DB.batch([
 		// 만료된 세션은 그 사용자가 다시 로그인할 때 치운다.
 		env.DB.prepare("DELETE FROM refresh_sessions WHERE user_id = ? AND expires_at <= ?").bind(userId, at),
@@ -54,12 +62,25 @@ export async function issueSession(env: AppEnv, userId: string, now: Date): Prom
 			at + REFRESH_TTL_MS,
 		),
 	]);
-	const access = await signAccessToken(userId, signingKey(env), now);
+	await touched;
+	const access = await signAccessToken(userId, key, now);
 	const secure = isSecureOrigin(env);
 	return [
 		serializeCookie(ACCESS_COOKIE, access, { path: "/", maxAge: ACCESS_TTL_MS / 1000, secure }),
 		serializeCookie(REFRESH_COOKIE, refresh, { path: REFRESH_COOKIE_PATH, maxAge: REFRESH_TTL_MS / 1000, secure }),
 	];
+}
+
+/** 마지막 접속 판정일(사전 생성 대상 선정용). issueSession 에서 부른다. 날짜가 같으면 쓰지 않는다(무료 쓰기 한도 절약). */
+export async function touchLastSeen(db: D1Database, userId: string, judgeDate: string): Promise<void> {
+	await db
+		.prepare(
+			`INSERT INTO last_seen (user_id, judge_date) VALUES (?, ?)
+			 ON CONFLICT(user_id) DO UPDATE SET judge_date = excluded.judge_date
+			 WHERE last_seen.judge_date < excluded.judge_date`,
+		)
+		.bind(userId, judgeDate)
+		.run();
 }
 
 /**

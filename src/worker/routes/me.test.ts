@@ -119,12 +119,6 @@ describe("GET /api/me 홈 데이터", () => {
 		expect((await me(u, kst("2026-12-25T03:59:59"))).today).toBe("2026-12-24");
 		expect((await me(u, kst("2026-12-25T04:00:00"))).today).toBe("2026-12-25");
 	});
-
-	it("홈을 열면 마지막 접속 판정일을 적는다", async () => {
-		const u = await setup();
-		await me(u);
-		expect(db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = ?").get(u)).toEqual({ judge_date: "2026-12-24" });
-	});
 });
 
 describe("PATCH /api/me", () => {

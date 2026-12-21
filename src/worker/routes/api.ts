@@ -36,7 +36,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 공유 링크: 내 링크(세션 사용자), 공유 페이지 조회(로그인 없이)
 	if (url.pathname === "/api/share" && request.method === "GET") return handleMyShare(request, _env);
 	const share = /^\/api\/share\/([^/]+)$/.exec(url.pathname);
-	if (share && request.method === "GET") return handleGetShare(request, _env, share[1]!);
+	if (share && request.method === "GET") return handleGetShare(_env, share[1]!);
 
 	// 로컬 개발용: 아직 없는 목표 등록·체크·판정을 대신 채운다(운영에서는 404)
 	if (url.pathname.startsWith("/api/dev/")) return handleDevCopy(request, _env, url);
@@ -44,7 +44,6 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// TODO: health·공유 페이지 조회 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
 	//       D1 에는 행 단위 권한이 없어 이 검사가 유일한 경계다.
 	// TODO: IP·계정별 요청 수 제한. 체크·베팅·응원은 더 엄격하게.
-	// 일부: 마지막 접속 판정일 갱신(사전 생성 대상 선정용)은 /api/me·/api/check·/api/copy·/api/share 에서. TODO: 나머지 로그인 요청에도
 	// TODO: 기능 스위치(AI 생성, 짤, 베팅)를 배포 없이 끄고 켤 수 있게 읽어서 반영
 	//
 	// 나
