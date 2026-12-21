@@ -60,7 +60,15 @@ export interface RealtimeCopyInput extends CopyContext {
 	spare?: CopyText;
 	/** 공용 문구를 고를 seed(fallbackSeed(userId, judgeDate)). 없으면 dayIndex. */
 	fallbackSeed?: number;
+	/** 한 줄 기록이 있는 칭찬의 스타일을 정해 둔다(로컬 개발 도구용). 없으면 서버가 비율대로 고른다. */
+	style?: PraiseStyle;
 }
+
+/**
+ * 한 줄 기록이 있는 칭찬의 스타일. note: 기록을 중심 재료로 / meme: 기록 대신 밈으로만.
+ * 기록이 없거나 칭찬이 아니면 스타일이 없다.
+ */
+export type PraiseStyle = "note" | "meme";
 
 /** 짤과 자막. 짤 이미지는 라이브러리에서 고르고 AI 는 자막만 쓴다. */
 export interface MemeCaption {
@@ -92,6 +100,8 @@ export interface CopyResult extends CopyText {
 	source: CopySource;
 	/** source 가 ai 가 아닐 때만 */
 	reason?: FallbackReason;
+	/** AI 가 한 줄 기록이 있는 칭찬을 만들었을 때 쓴 스타일(재현·확인용으로 저장한다) */
+	style?: PraiseStyle;
 }
 
 /**

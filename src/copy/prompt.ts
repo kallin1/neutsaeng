@@ -1,6 +1,6 @@
 import { TONE_EXAMPLES } from "./examples.ts";
 import { MEME_PHRASES } from "./memes.ts";
-import type { CopyContext, CopyKind, MemeOption, PregenCopyInput, RealtimeCopyInput } from "./types.ts";
+import type { CopyContext, CopyKind, MemeOption, PraiseStyle, PregenCopyInput, RealtimeCopyInput } from "./types.ts";
 
 /** 문구 최대 길이 */
 export const MAX_COPY_LENGTH = 60;
@@ -50,7 +50,7 @@ export function buildRealtimePrompt(
 		{
 			...contextData(input),
 			memeHints,
-			style: note === null ? null : pickPraiseStyle(random),
+			style: note === null ? null : (input.style ?? pickPraiseStyle(random)),
 			note,
 			checkedAtKst: input.checkedAt === undefined ? null : kstTime(input.checkedAt),
 		},
@@ -113,7 +113,7 @@ export function pickMemeHints(kind: CopyKind, random: () => number = Math.random
  */
 export const MEME_ONLY_PRAISE_RATE = 0.3;
 
-export type PraiseStyle = "note" | "meme";
+export type { PraiseStyle };
 
 export function pickPraiseStyle(random: () => number = Math.random): PraiseStyle {
 	return random() < MEME_ONLY_PRAISE_RATE ? "meme" : "note";
