@@ -179,6 +179,37 @@ describe("runPregen", () => {
 			expect(pregenRow("u")).toMatchObject({ status: "done", attempts: 1 });
 		});
 
+		it("AI 를 부르는 사이 목표를 고쳤으면 예전 목표로 만든 문구를 저장하지 않고, 다음 실행이 새 목표로 만든다", async () => {
+			addUser("u");
+			// PUT /api/goal 처럼 목표를 바꾸고 오늘 사전 생성 행을 지운다.
+			const editGoal = () => {
+				db.sql.prepare("UPDATE goals SET text = ?, edited_at = 1 WHERE user_id = ?").run("매일 피아노 연습", "u");
+				db.sql.prepare("DELETE FROM pregen_copies WHERE user_id = ? AND judge_date = ?").run("u", TODAY);
+			};
+			const first = deps(async () => {
+				editGoal();
+				return pregenOk();
+			});
+			await runPregen(first);
+			expect(pregenRow("u")).toBeUndefined();
+
+			const second = deps(async () => pregenOk());
+			await runPregen(second);
+			expect(pregenRow("u")).toMatchObject({ status: "done", attempts: 1 });
+			expect(String(second.fetch.mock.calls[0]?.[1]?.body)).toContain("매일 피아노 연습");
+		});
+
+		it("목표를 고친 뒤 실패 상태도 남기지 않는다", async () => {
+			addUser("u");
+			const d = deps(async () => {
+				db.sql.prepare("UPDATE goals SET text = ? WHERE user_id = ?").run("새 목표", "u");
+				db.sql.prepare("DELETE FROM pregen_copies WHERE user_id = ? AND judge_date = ?").run("u", TODAY);
+				return new Response("err", { status: 500 });
+			});
+			await runPregen(d);
+			expect(pregenRow("u")).toBeUndefined();
+		});
+
 		it("결과를 저장하면 잡은 표시를 비운다", async () => {
 			addUser("u");
 			await runPregen(deps(async () => new Response("err", { status: 500 })));
