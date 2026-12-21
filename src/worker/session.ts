@@ -1,4 +1,4 @@
-import { judgeDateOf } from "../shared/day.ts";
+import { deadlineOf, judgeDateOf } from "../shared/day.ts";
 import { getCookie, serializeCookie } from "./cookie.ts";
 import type { AppEnv } from "./env.ts";
 
@@ -43,7 +43,7 @@ export async function readSessionUserId(request: Request, env: AppEnv, now = new
 
 /**
  * 새 세션: 리프레시 토큰은 해시만 저장하고, 두 토큰을 쿠키로 돌려준다(Set-Cookie 값들).
- * 로그인과 갱신이 모두 여기를 지나고, 액세스 토큰이 15분이라 날이 바뀐 뒤 첫 인증 요청도 새벽 4시 직후 15분 안이 아니면 갱신을 거친다.
+ * 로그인과 갱신이 모두 여기를 지나고, 액세스 토큰은 판정일 경계(새벽 4시)를 넘기지 않아 날이 바뀐 뒤 첫 인증 요청도 갱신을 거친다.
  * 그래서 마지막 접속 판정일(사전 생성 대상 선정용)은 여기서만 적는다. 실패해도 세션은 준다.
  */
 export async function issueSession(env: AppEnv, userId: string, now: Date): Promise<string[]> {
@@ -64,9 +64,10 @@ export async function issueSession(env: AppEnv, userId: string, now: Date): Prom
 	]);
 	await touched;
 	const access = await signAccessToken(userId, key, now);
+	const accessMaxAge = Math.ceil((accessExpiresAt(now) - now.getTime()) / 1000);
 	const secure = isSecureOrigin(env);
 	return [
-		serializeCookie(ACCESS_COOKIE, access, { path: "/", maxAge: ACCESS_TTL_MS / 1000, secure }),
+		serializeCookie(ACCESS_COOKIE, access, { path: "/", maxAge: accessMaxAge, secure }),
 		serializeCookie(REFRESH_COOKIE, refresh, { path: REFRESH_COOKIE_PATH, maxAge: REFRESH_TTL_MS / 1000, secure }),
 	];
 }
@@ -128,8 +129,13 @@ function signingKey(env: AppEnv): string {
 
 // ── 액세스 토큰: base64url(user_id).만료ms.base64url(HMAC-SHA256) ──
 
+/** 액세스 토큰 만료 시각. 15분이되 판정일 경계(다음 새벽 4시)는 넘기지 않는다. */
+function accessExpiresAt(now: Date): number {
+	return Math.min(now.getTime() + ACCESS_TTL_MS, deadlineOf(judgeDateOf(now)).getTime());
+}
+
 export async function signAccessToken(userId: string, key: string, now: Date): Promise<string> {
-	const body = `${toBase64Url(utf8(userId))}.${now.getTime() + ACCESS_TTL_MS}`;
+	const body = `${toBase64Url(utf8(userId))}.${accessExpiresAt(now)}`;
 	const sig = await crypto.subtle.sign("HMAC", await hmacKey(key), utf8(body));
 	return `${body}.${toBase64Url(new Uint8Array(sig))}`;
 }

@@ -53,6 +53,17 @@ describe("액세스 토큰", () => {
 		expect(await verifyAccessToken(token, KEY, new Date(NOW.getTime() + ACCESS_TTL_MS))).toBeNull();
 	});
 
+	it("판정일 경계(새벽 4시)를 넘기지 않는다", async () => {
+		const kst = (t: string) => new Date(`${t}+09:00`);
+		const beforeBoundary = await signAccessToken("u1", KEY, kst("2026-12-25T03:50:00"));
+		expect(await verifyAccessToken(beforeBoundary, KEY, kst("2026-12-25T03:59:59"))).toBe("u1");
+		expect(await verifyAccessToken(beforeBoundary, KEY, kst("2026-12-25T04:00:00"))).toBeNull();
+
+		const atBoundary = await signAccessToken("u1", KEY, kst("2026-12-25T04:00:00"));
+		expect(await verifyAccessToken(atBoundary, KEY, kst("2026-12-25T04:14:59"))).toBe("u1");
+		expect(await verifyAccessToken(atBoundary, KEY, kst("2026-12-25T04:15:00"))).toBeNull();
+	});
+
 	it("다른 키·고친 내용·깨진 형식은 거부", async () => {
 		const token = await signAccessToken("u1", KEY, NOW);
 		const [, exp, sig] = token.split(".");
@@ -103,6 +114,15 @@ describe("issueSession", () => {
 		expect(refresh).toMatch(/^ns_rt=.+; Path=\/auth; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure$/);
 		const [localAccess] = await issueSession(env(LOCAL), "u1", NOW);
 		expect(localAccess).not.toContain("Secure");
+	});
+
+	it("판정일 경계 직전에 발급하면 액세스 쿠키도 경계에서 끝난다", async () => {
+		const at = new Date("2026-12-25T03:50:00+09:00");
+		const [access] = await issueSession(env(), "u1", at);
+		expect(access).toMatch(/; Max-Age=600;/);
+		const atEdge = new Date("2026-12-25T03:59:59.500+09:00");
+		const [edgeAccess] = await issueSession(env(), "u1", atEdge);
+		expect(edgeAccess).toMatch(/; Max-Age=1;/);
 	});
 
 	it("다시 발급할 때 그 사용자의 만료된 세션을 치운다", async () => {
