@@ -245,8 +245,31 @@ describe("getCopy", () => {
 		addCheck("u", TODAY, "손가락 아픔");
 		const d = deps(async () => aiBody({ text: "기타 장인 등장", meme: null }));
 
-		expect(await getCopy(d, "u", TODAY)).toEqual({ kind: "praise", text: "기타 장인 등장", source: "ai" });
+		expect(await getCopy(d, "u", TODAY, { praiseStyle: "note" })).toEqual({
+			kind: "praise",
+			text: "기타 장인 등장",
+			source: "ai",
+			style: "note",
+		});
 		expect(await getAiUsed(db.d1, TODAY)).toBe(2);
+	});
+
+	it("AI 칭찬의 스타일을 저장하고, 다시 열면 저장된 스타일까지 그대로 돌려준다", async () => {
+		addUser("u");
+		addCheck("u", TODAY, "손가락 아픔");
+		const d = deps(async () => aiBody({ text: "인정? 어 인정", meme: null }));
+		const first = await getCopy(d, "u", TODAY, { praiseStyle: "meme" });
+		expect(first?.style).toBe("meme");
+		expect(db.sql.prepare("SELECT style FROM copies WHERE user_id = ? AND judge_date = ?").get("u", TODAY)).toEqual({ style: "meme" });
+		expect(await getCopy(d, "u", TODAY)).toEqual(first);
+		expect(d.fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("사전 생성·공용 문구는 스타일 없이 저장한다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		await getCopy(deps(async () => new Response("err", { status: 500 })), "u", TODAY);
+		expect(db.sql.prepare("SELECT source, style FROM copies WHERE user_id = ?").get("u")).toEqual({ source: "common", style: null });
 	});
 
 	it("재생성이 실패하면 사전 생성 칭찬(이유 기록)", async () => {

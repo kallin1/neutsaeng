@@ -56,8 +56,42 @@ afterEach(() => {
 describe("generateRealtimeCopy", () => {
 	it("AI 문구가 검사를 통과하면 그대로 쓴다", async () => {
 		const deps = depsWith(aiResponse(praiseJson));
-		const out = await generateRealtimeCopy(realtime, deps);
-		expect(out).toEqual({ copy: { kind: "praise", source: "ai", text: praiseJson.text }, aiCalls: 1 });
+		const out = await generateRealtimeCopy({ ...realtime, style: "note" }, deps);
+		expect(out).toEqual({ copy: { kind: "praise", source: "ai", text: praiseJson.text, style: "note" }, aiCalls: 1 });
+	});
+
+	describe("칭찬 스타일", () => {
+		const sentStyle = (deps: ReturnType<typeof depsWith>) =>
+			JSON.parse(JSON.parse(deps.fetch.mock.calls[0]![1]!.body as string).input.at(-1).content).style;
+
+		it("정해 둔 스타일로 프롬프트를 만들고 결과에 같은 스타일을 싣는다", async () => {
+			for (const style of ["note", "meme"] as const) {
+				const deps = depsWith(aiResponse(praiseJson));
+				const out = await generateRealtimeCopy({ ...realtime, style }, deps);
+				expect(sentStyle(deps)).toBe(style);
+				expect(out.copy.style).toBe(style);
+			}
+		});
+
+		it("정해 두지 않으면 서버가 고른 스타일이 프롬프트와 결과에 똑같이 들어간다", async () => {
+			const deps = depsWith(aiResponse(praiseJson));
+			const out = await generateRealtimeCopy(realtime, deps);
+			expect(["note", "meme"]).toContain(out.copy.style);
+			expect(sentStyle(deps)).toBe(out.copy.style);
+		});
+
+		it("한 줄 기록이 없거나 돌려까기면 스타일이 없다", async () => {
+			const noNote = await generateRealtimeCopy({ ...realtime, note: undefined, style: "meme" }, depsWith(aiResponse(praiseJson)));
+			const roast = await generateRealtimeCopy({ ...context, kind: "roast", style: "meme" }, depsWith(aiResponse(roastJson)));
+			expect(noNote.copy.style).toBeUndefined();
+			expect(roast.copy.style).toBeUndefined();
+		});
+
+		it("AI 문구를 못 써 대체 문구가 나가면 스타일이 없다", async () => {
+			const out = await generateRealtimeCopy({ ...realtime, style: "note", spare }, depsWith(new TypeError("network")));
+			expect(out.copy).toMatchObject({ source: "spare", reason: "ai_error" });
+			expect(out.copy.style).toBeUndefined();
+		});
 	});
 
 	it("요청: 모델·검사 모델·키·제한 시간 신호를 넣는다", async () => {
@@ -88,8 +122,8 @@ describe("generateRealtimeCopy", () => {
 		expect(ok.copy.meme).toEqual({ memeId: "m1", top: "위" });
 
 		const unknown = { text: "좋아요", meme: { memeId: "없는짤", top: "위", bottom: "아래" } };
-		const dropped = await generateRealtimeCopy(realtime, depsWith(aiResponse(unknown)));
-		expect(dropped.copy).toEqual({ kind: "praise", source: "ai", text: "좋아요" });
+		const dropped = await generateRealtimeCopy({ ...realtime, style: "note" }, depsWith(aiResponse(unknown)));
+		expect(dropped.copy).toEqual({ kind: "praise", source: "ai", text: "좋아요", style: "note" });
 	});
 
 	it("상한 초과(aiAllowed=false)면 부르지 않고 예비 문구", async () => {

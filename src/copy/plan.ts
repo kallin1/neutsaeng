@@ -16,6 +16,7 @@ import type {
 	CopyKind,
 	CopyResult,
 	CopyText,
+	PraiseStyle,
 	PregenCopyResult,
 	Progress,
 	RealtimeCopyInput,
@@ -239,6 +240,8 @@ export interface CopyRequest {
 	checkedAt?: number;
 	/** 공용 문구를 고를 seed(fallbackSeed(userId, judgeDate)) */
 	fallbackSeed?: number;
+	/** 한 줄 기록이 있는 칭찬의 스타일을 정해 둔다(로컬 개발 도구용) */
+	praiseStyle?: PraiseStyle;
 }
 
 export type CopyPlan =
@@ -272,6 +275,7 @@ export function planCopy(req: CopyRequest): CopyPlan {
 				checkedAt: req.checkedAt,
 				spare: req.pregen,
 				...seedOf(req),
+				...(req.praiseStyle ? { style: req.praiseStyle } : {}),
 			},
 		};
 	}
@@ -320,6 +324,7 @@ export function copyLogFields(copy: CopyResult, aiCalls: number) {
 		kind: copy.kind,
 		source: copy.source,
 		reason: copy.reason ?? null,
+		style: copy.style ?? null,
 		hasMeme: copy.meme !== undefined,
 		aiCalls,
 	};
