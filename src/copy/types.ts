@@ -140,4 +140,28 @@ export interface CopyDeps {
 	aiAllowed: boolean;
 	/** 고를 수 있는 짤. 짤 스위치가 꺼졌거나 비어 있으면 짤 없이 문구만. */
 	memes?: readonly MemeOption[];
+	/**
+	 * AI 를 실제로 부를 때마다 결과를 알려 준다(감시·비용 측정용). 문구 내용은 넘기지 않는다.
+	 * 여기서 던진 오류는 무시된다 — 측정이 문구 생성을 막으면 안 된다.
+	 */
+	onCall?: (call: AiCallObservation) => void;
+}
+
+/** AI 호출 1번의 결과. "ok" 는 검사를 통과한 출력을 받았다는 뜻(형식 검사 전). 실제로 부른 뒤라 ai_off 는 오지 않는다. */
+export type AiCallOutcome = "ok" | FallbackReason;
+
+export interface AiCallObservation {
+	outcome: AiCallOutcome;
+	/** 요청부터 응답 본문을 다 받을 때까지 */
+	ms: number;
+	/** 응답에 사용량이 있을 때만. 실패 응답이어도 본문을 받았으면 비용이 생긴다. */
+	usage?: AiTokenUsage;
+}
+
+export interface AiTokenUsage {
+	inputTokens: number;
+	/** inputTokens 중 캐시로 할인된 것 */
+	cachedTokens: number;
+	/** 추론 토큰 포함 */
+	outputTokens: number;
 }

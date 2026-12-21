@@ -1,17 +1,21 @@
-import { judgeDateOf } from "../../shared/day.ts";
 import type { AppEnv } from "../env.ts";
-import { json, notFound } from "../http.ts";
+import { notFound } from "../http.ts";
 import { handleCheck } from "./check.ts";
+import { handleClientError } from "./client-error.ts";
 import { handleCopy } from "./copy.ts";
 import { handleDevCopy } from "./dev-copy.ts";
 import { handleGoal } from "./goal.ts";
+import { handleCronHealth, handleHealth } from "./health.ts";
 import { handleMe, handleUpdateMe } from "./me.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
-	if (url.pathname === "/api/health" && request.method === "GET") {
-		return json({ ok: true, judgeDate: judgeDateOf(new Date()) });
-	}
+	// 외부 감시(UptimeRobot)용. 로그인 없이 열린다(routes/health.ts).
+	if (url.pathname === "/api/health" && request.method === "GET") return handleHealth(_env);
+	if (url.pathname === "/api/health/cron" && request.method === "GET") return handleCronHealth(_env);
+
+	// 브라우저 오류 보고(로그인 전 화면에서도 나서 세션 없이 받는다). 메시지는 저장하지 않는다.
+	if (url.pathname === "/api/client-error" && request.method === "POST") return handleClientError(request, _env);
 
 	// 로그인 상태(세션 사용자)
 	if (url.pathname === "/api/me" && request.method === "GET") return handleMe(request, _env);

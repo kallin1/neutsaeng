@@ -1,9 +1,10 @@
-import { addDays, judgeDateOf } from "../shared/day.ts";
+import { addDays, judgeDateOf, SEASON_LAST_DAY } from "../shared/day.ts";
 import { aiDepsFromEnv } from "./ai/deps.ts";
 import { runPregen } from "./ai/pregen.ts";
 import { type CronJob, describeError, notifyCronFailure } from "./alert.ts";
 import type { AppEnv } from "./env.ts";
 import { judgeDay } from "./judge.ts";
+import { runMonitor } from "./monitor/run.ts";
 
 /** cron 표현식으로 어떤 작업인지 나눈다. 표현식은 cloudflare.config.ts 가 트리거와 env 에 같은 값으로 넣는다. */
 export async function handleScheduled(controller: ScheduledController, env: AppEnv): Promise<void> {
@@ -17,6 +18,12 @@ export async function handleScheduled(controller: ScheduledController, env: AppE
 		case env.PREGEN_CRON: {
 			const judgeDate = judgeDateOf(new Date(controller.scheduledTime));
 			return runJob("pregen", judgeDate, controller, env, () => runPregenCron(controller, env));
+		}
+		case env.MONITOR_CRON: {
+			const now = new Date(controller.scheduledTime);
+			return runJob("monitor", judgeDateOf(now), controller, env, async () => {
+				await runMonitor(env, now);
+			});
 		}
 		default:
 			console.warn(JSON.stringify({ event: "scheduled.unknown_cron", cron: controller.cron }));
@@ -54,7 +61,38 @@ async function runJob(
  */
 async function runJudge(judgeDate: string, controller: ScheduledController, env: AppEnv): Promise<void> {
 	const summary = await judgeDay(env.DB, judgeDate, controller.scheduledTime);
-	console.log(JSON.stringify({ event: "judge.done", ...summary }));
+	// 시즌이 끝난 날은 판정하지 않으므로 맞춰 볼 것도 없다.
+	const counts = judgeDate > SEASON_LAST_DAY ? { participants: 0, judged: 0 } : await countJudged(env.DB, judgeDate);
+	console.log(JSON.stringify({ event: "judge.done", ...summary, ...counts }));
+	// 판정 수가 참여자 수보다 적으면 실패로 던진다 → 디스코드 알림, 그리고 아래 완료 기록이 안 남아 /api/health/cron 도 실패.
+	// 다시 돌리면(멱등) 빠진 사람만 채워진다.
+	if (counts.judged < counts.participants) {
+		throw new Error(`판정 수가 참여자 수보다 적음: 판정 ${counts.judged} / 참여 ${counts.participants}`);
+	}
+	await recordCronRun(env.DB, "judge", judgeDate, Date.now());
+}
+
+/** 그 판정일의 참여자 수와 판정 수. 하루 1번이라 표를 훑어도 된다. */
+async function countJudged(db: D1Database, judgeDate: string): Promise<{ participants: number; judged: number }> {
+	const row = await db
+		.prepare(
+			`SELECT (SELECT COUNT(*) FROM goals WHERE start_date <= ?1 AND end_date >= ?1) AS participants,
+			        (SELECT COUNT(*) FROM judgments WHERE judge_date = ?1) AS judged`,
+		)
+		.bind(judgeDate)
+		.first<{ participants: number; judged: number }>();
+	return { participants: row?.participants ?? 0, judged: row?.judged ?? 0 };
+}
+
+/** 판정이 끝까지 돌았다는 기록(/api/health/cron 이 본다). 다시 돌면 시각만 바뀐다. */
+async function recordCronRun(db: D1Database, job: "judge", judgeDate: string, at: number): Promise<void> {
+	await db
+		.prepare(
+			`INSERT INTO cron_runs (job, judge_date, finished_at) VALUES (?, ?, ?)
+			 ON CONFLICT(job, judge_date) DO UPDATE SET finished_at = excluded.finished_at`,
+		)
+		.bind(job, judgeDate, at)
+		.run();
 }
 
 /**

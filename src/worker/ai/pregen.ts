@@ -15,7 +15,7 @@ import {
 	type PregenMetrics,
 } from "../../copy/index.ts";
 import { judgeDateOf } from "../../shared/day.ts";
-import type { AiServiceDeps } from "./deps.ts";
+import { aiCallObserver, type AiServiceDeps } from "./deps.ts";
 import { safetyIdentifierOf } from "./safety-id.ts";
 import {
 	addAiCallsStmt,
@@ -74,7 +74,13 @@ export async function runPregen(deps: AiServiceDeps): Promise<PregenMetrics> {
 					// TODO: 베팅 테이블이 생기면 나한테 건 베팅 현황(bets)을 넣는다.
 				},
 				// 남은 호출 수는 위에서 limit 으로 이미 확인했다.
-				{ fetch: deps.fetch, apiKey: deps.apiKey, aiAllowed: true, ...(safetyIdentifier ? { safetyIdentifier } : {}) },
+				{
+					fetch: deps.fetch,
+					apiKey: deps.apiKey,
+					aiAllowed: true,
+					...(safetyIdentifier ? { safetyIdentifier } : {}),
+					...aiCallObserver(deps, "pregen"),
+				},
 			).catch((): PregenCopyResult => ({ ok: false, reason: "ai_error", aiCalls: 1 }));
 		}),
 	);

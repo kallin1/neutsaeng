@@ -2,11 +2,12 @@
 // 알림이 실패해도 cron 의 원래 에러를 가리지 않도록, 이 파일의 함수는 throw 하지 않는다.
 // 사전 생성은 하루 540번 돌아서, 같은 작업의 같은 에러는 ALERT_WINDOW_MS 에 한 번만 보낸다(migrations/0006_cron_alerts.sql).
 
-export type CronJob = "judge" | "pregen";
+export type CronJob = "judge" | "pregen" | "monitor";
 
 const JOB_LABEL: Record<CronJob, string> = {
 	judge: "판정 확정",
 	pregen: "문구 사전 생성",
+	monitor: "감시",
 };
 
 /** 같은 에러를 다시 보내기까지 기다리는 시간. 판정 확정(하루 1번)은 사실상 묶이지 않는다. */
@@ -104,7 +105,7 @@ export function clearAlertMemory(): void {
 	sentInMemory.clear();
 }
 
-function isWebhookUrl(url: string | undefined): url is string {
+export function isWebhookUrl(url: string | undefined): url is string {
 	return url?.startsWith("https://") ?? false;
 }
 
@@ -114,20 +115,25 @@ async function sendCronAlert(
 	suppressedBefore: number,
 	fetchFn: typeof fetch,
 ): Promise<boolean> {
+	return postDiscord(webhookUrl, alertPayload(failure, suppressedBefore), `cron.${failure.job}`, fetchFn);
+}
+
+/** 디스코드 웹훅으로 보낸다. throw 하지 않고, 실패하면 로그를 남기고 false. what 은 로그용 이름. */
+export async function postDiscord(webhookUrl: string, payload: unknown, what: string, fetchFn: typeof fetch = fetch): Promise<boolean> {
 	try {
 		const res = await fetchFn(webhookUrl, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(alertPayload(failure, suppressedBefore)),
+			body: JSON.stringify(payload),
 			signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
 		});
 		if (!res.ok) {
-			console.warn(JSON.stringify({ event: "cron.alert_failed", job: failure.job, status: res.status }));
+			console.warn(JSON.stringify({ event: "alert.send_failed", what, status: res.status }));
 			return false;
 		}
 		return true;
 	} catch (e) {
-		console.warn(JSON.stringify({ event: "cron.alert_failed", job: failure.job, error: describeError(e) }));
+		console.warn(JSON.stringify({ event: "alert.send_failed", what, error: describeError(e) }));
 		return false;
 	}
 }

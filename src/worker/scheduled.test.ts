@@ -349,3 +349,42 @@ describe("cron 실패 알림", () => {
 		});
 	});
 });
+
+describe("판정 완료 기록(/api/health/cron 용)", () => {
+	function runsOf() {
+		return db.sql.prepare("SELECT job, judge_date FROM cron_runs ORDER BY judge_date").all().map((r) => ({ ...r }));
+	}
+
+	it("판정이 끝나면 그 판정일 완료 기록을 남긴다(참여자가 없어도)", async () => {
+		await handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env());
+		expect(runsOf()).toEqual([{ job: "judge", judge_date: JUDGED }]);
+	});
+
+	it("다시 돌아도 기록은 하나다", async () => {
+		addGoalUser("a", "2026-12-22");
+		await handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env());
+		await handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env());
+		expect(runsOf()).toHaveLength(1);
+	});
+
+	it("판정 수가 참여자 수보다 적으면 실패로 알리고 완료 기록을 남기지 않는다", async () => {
+		addGoalUser("a", "2026-12-22");
+		addGoalUser("b", "2026-12-22");
+		// 판정 SQL 이 한 사람을 빠뜨린 상황을 흉내 낸다: b 의 판정 쓰기를 막는다.
+		db.sql.exec(
+			`CREATE TRIGGER skip_b BEFORE INSERT ON judgments WHEN NEW.user_id = 'b' BEGIN SELECT RAISE(IGNORE); END`,
+		);
+		const WEBHOOK = "https://discord.test/api/webhooks/1/abc";
+		await expect(handleScheduled(controller(JUDGE_CRON, JUDGE_AT), env({ ALERT_WEBHOOK_URL: WEBHOOK }))).rejects.toThrow(
+			/판정 1 \/ 참여 2/,
+		);
+		expect(runsOf()).toEqual([]);
+		expect(fetchMock.mock.calls.some(([url]) => url === WEBHOOK)).toBe(true);
+	});
+
+	it("시즌이 끝난 날(1/1)은 판정 없이 완료로 기록한다", async () => {
+		addGoalUser("a", "2026-12-22", "2027-01-05");
+		await handleScheduled(controller(JUDGE_CRON, Date.UTC(2027, 0, 1, 19, 5)), env());
+		expect(runsOf()).toEqual([{ job: "judge", judge_date: "2027-01-01" }]);
+	});
+});
