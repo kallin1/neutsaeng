@@ -5,7 +5,7 @@ import { handleCheck } from "./check.ts";
 import { handleCopy } from "./copy.ts";
 import { handleDevCopy } from "./dev-copy.ts";
 import { handleGoal } from "./goal.ts";
-import { handleMe } from "./me.ts";
+import { handleMe, handleUpdateMe } from "./me.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
@@ -15,6 +15,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 
 	// 로그인 상태(세션 사용자)
 	if (url.pathname === "/api/me" && request.method === "GET") return handleMe(request, _env);
+	if (url.pathname === "/api/me" && request.method === "PATCH") return handleUpdateMe(request, _env);
 
 	// 목표 조회·등록·수정(세션 사용자)
 	if (url.pathname === "/api/goal" && ["GET", "POST", "PUT"].includes(request.method)) return handleGoal(request, _env);
@@ -36,7 +37,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	//
 	// 나
 	// 완료: GET /api/me — 표시 이름·제공자·목표·오늘 체크·저장된 오늘 칭찬·기록판·어제 실패와 돌려까기(routes/me.ts). AI 는 부르지 않는다.
-	// TODO: PATCH  /api/me             이름 변경(10자)
+	// 완료: PATCH  /api/me             이름 변경(routes/me.ts) — 1~10자, 욕 금지
 	// 목표
 	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.
 	// 완료: POST /api/goal 목표 등록(routes/goal.ts) — 등록한 판정일부터 12/31까지, 베팅 마감일을 함께 저장.
