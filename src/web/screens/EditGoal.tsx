@@ -17,6 +17,8 @@ export function EditGoal() {
 	const [draft, setDraft] = useState("");
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
+	// 서버가 오늘 고칠 수 있다고 답하기 전에는 저장 버튼을 막는다.
+	const [editable, setEditable] = useState(false);
 
 	useEffect(() => {
 		let active = true;
@@ -29,6 +31,7 @@ export function EditGoal() {
 			}
 			setCurrent(result.goal.text);
 			setDraft(result.goal.text);
+			setEditable(result.goal.editableToday);
 			if (!result.goal.editableToday) {
 				setNotice(goalErrorMessage(result.goal.edited ? "already_edited" : "edit_not_allowed"));
 			}
@@ -39,13 +42,15 @@ export function EditGoal() {
 	}, [navigate]);
 
 	const save = async () => {
-		if (saving) return;
+		if (saving || !editable) return;
 		setSaving(true);
 		const result = await saveGoal("PUT", draft);
 		setSaving(false);
 		if (!result.ok) {
 			if (result.error === "no_goal") return navigate("/goal");
 			if (result.error === "unauthorized") return navigate("/login");
+			// 다시 눌러도 안 되는 거절이면 버튼을 막는다.
+			if (["edit_not_allowed", "already_edited", "season_over"].includes(result.error)) setEditable(false);
 			return setNotice(goalErrorMessage(result.error));
 		}
 		state.setGoal(result.goal.text);
@@ -59,7 +64,7 @@ export function EditGoal() {
 			</TextButton>
 			<div className={styles.head}>
 				<h1 className={styles.title}>목표 고치기</h1>
-				<div className={styles.sub}>베팅 마감 전날까지 한 번만 고칠 수 있어요.</div>
+				<div className={styles.sub}>베팅 마감일까지 한 번만 고칠 수 있어요.</div>
 			</div>
 			<TextField id="goal" label="목표" value={draft} onChange={setDraft} maxLength={20} size="lg">
 				{current && <FieldHint>지금 목표: {current}</FieldHint>}
@@ -76,7 +81,9 @@ export function EditGoal() {
 						{notice}
 					</p>
 				)}
-				<PrimaryButton onClick={save}>저장</PrimaryButton>
+				<PrimaryButton onClick={save} disabled={saving || !editable}>
+					저장
+				</PrimaryButton>
 				<TextButton to="/home">그냥 둘래요</TextButton>
 			</ScreenFooter>
 		</Screen>

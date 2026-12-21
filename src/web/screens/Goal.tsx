@@ -68,8 +68,10 @@ export function Goal() {
 						{notice}
 					</p>
 				)}
-				<PrimaryButton onClick={confirm}>이걸로 확정</PrimaryButton>
-				<div className={styles.note}>오늘부터 바로 시작. 목표는 기간 중 하루, 한 번만 고칠 수 있어요.</div>
+				<PrimaryButton onClick={confirm} disabled={saving}>
+					이걸로 확정
+				</PrimaryButton>
+				<div className={styles.note}>오늘부터 바로 시작. 목표는 베팅 마감일까지 한 번만 고칠 수 있어요.</div>
 			</ScreenFooter>
 		</Screen>
 	);

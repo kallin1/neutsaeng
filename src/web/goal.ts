@@ -50,6 +50,8 @@ export function goalErrorMessage(error: string): string {
 			return "목표는 한 번만 고칠 수 있어요.";
 		case "same_goal":
 			return "지금 목표와 같아요.";
+		case "edit_conflict":
+			return "목표가 방금 바뀌었어요. 새로고침한 뒤 다시 확인해 주세요.";
 		case "unauthorized":
 			return "다시 로그인해 주세요.";
 		default:
