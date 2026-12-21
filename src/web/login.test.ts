@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleLogin, inAppBrowserOf, loginErrorMessage } from "./login.ts";
+import { googleLogin, inAppBrowserOf, loginErrorMessage, loginPath } from "./login.ts";
 
 const ORIGIN = "https://neutsaeng.conoz.workers.dev";
 const CHROME = "Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
@@ -32,6 +32,22 @@ describe("googleLogin", () => {
 
 	it("그 밖의 인앱 브라우저는 외부 브라우저로 열라고 안내한다", () => {
 		expect(googleLogin(INSTAGRAM, ORIGIN)).toEqual({ kind: "open-external-browser" });
+	});
+
+	it("돌아갈 공유 페이지가 있으면 외부 브라우저로 넘길 때도 next 를 붙인다", () => {
+		const url = `${ORIGIN}/auth/google?next=${encodeURIComponent("/s/AbCdEfGhIjKlMnOpQr_-09")}`;
+		expect(googleLogin(CHROME, ORIGIN, "/s/AbCdEfGhIjKlMnOpQr_-09")).toEqual({ kind: "navigate", url });
+		expect(googleLogin(KAKAOTALK, ORIGIN, "/s/AbCdEfGhIjKlMnOpQr_-09")).toEqual({
+			kind: "navigate",
+			url: `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`,
+		});
+	});
+});
+
+describe("loginPath", () => {
+	it("next 가 있으면 쿼리로 붙인다", () => {
+		expect(loginPath("kakao")).toBe("/auth/kakao");
+		expect(loginPath("kakao", "/s/AbCdEfGhIjKlMnOpQr_-09")).toBe("/auth/kakao?next=%2Fs%2FAbCdEfGhIjKlMnOpQr_-09");
 	});
 });
 

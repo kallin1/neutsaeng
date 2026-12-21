@@ -15,6 +15,8 @@ function fakeEnv() {
 describe("routeLabel", () => {
 	it("공유 링크 ID 는 지운다", () => {
 		expect(routeLabel("/s/AbC123xyz")).toBe("/s/:id");
+		expect(routeLabel("/api/share/AbC123xyz")).toBe("/api/share/:id");
+		expect(routeLabel("/api/share")).toBe("/api/share");
 	});
 
 	it("아는 API·로그인 경로는 그대로", () => {

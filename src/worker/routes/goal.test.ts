@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createUser } from "../accounts.ts";
 import { createTestD1, type TestD1 } from "../ai/d1-sqlite.test-helper.ts";
 import type { AppEnv } from "../env.ts";
@@ -10,14 +10,25 @@ const kst = (s: string) => new Date(`${s}+09:00`);
 const REGISTER_AT = kst("2026-12-22T21:00:00");
 
 let db: TestD1;
+let writeDataPoint: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
 	db = createTestD1();
+	writeDataPoint = vi.fn();
 });
 
 function env(): AppEnv {
-	return { DB: db.d1, APP_ORIGIN: PROD, DEV_MODE: "0", SESSION_SIGNING_KEY: "test-signing-key" } as unknown as AppEnv;
+	return {
+		DB: db.d1,
+		APP_ORIGIN: PROD,
+		DEV_MODE: "0",
+		SESSION_SIGNING_KEY: "test-signing-key",
+		EVENTS: { writeDataPoint },
+	} as unknown as AppEnv;
 }
+
+const shareLinks = () => db.sql.prepare("SELECT id, user_id FROM share_links").all() as { id: string; user_id: string }[];
+const shareEvents = () => writeDataPoint.mock.calls.map((c) => c[0]).filter((p) => p.indexes[0] === "share").map((p) => p.blobs[0]);
 
 function login(now: Date): Promise<string> {
 	return createUser(db.d1, "kakao", `k-${crypto.randomUUID()}`, now);
@@ -89,6 +100,24 @@ describe("POST /api/goal", () => {
 		const now = kst("2027-01-01T04:00:00");
 		const userId = await login(now);
 		expect(await send("POST", { text: "책 20쪽 읽기" }, userId, now)).toMatchObject({ status: 400, body: { error: "season_over" } });
+	});
+
+	it("공유 링크를 함께 만들고 링크 생성 지표를 남긴다", async () => {
+		const userId = await login(REGISTER_AT);
+		await send("POST", { text: "하루 30분 운동" }, userId, REGISTER_AT);
+		const links = shareLinks();
+		expect(links).toHaveLength(1);
+		expect(links[0]).toMatchObject({ user_id: userId });
+		expect(links[0]!.id).toMatch(/^[A-Za-z0-9_-]{22}$/);
+		expect(shareEvents()).toEqual(["link_created"]);
+	});
+
+	it("이미 목표가 있어 거절되면 링크를 새로 만들지 않는다", async () => {
+		const userId = await login(REGISTER_AT);
+		await send("POST", { text: "하루 30분 운동" }, userId, REGISTER_AT);
+		await send("POST", { text: "다른 목표" }, userId, REGISTER_AT);
+		expect(shareLinks()).toHaveLength(1);
+		expect(shareEvents()).toEqual(["link_created"]);
 	});
 
 	it("이미 목표가 있으면 409, 기존 목표는 그대로", async () => {

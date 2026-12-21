@@ -1,5 +1,6 @@
 // 카카오·구글 OAuth 인가 코드 흐름. 제공자 토큰은 사용자 ID 를 얻는 데 쓰고, 구글 리프레시 토큰만 탈퇴 때 연결 해제용으로 남긴다.
 
+import { isShareId } from "../shared/share.ts";
 import { getCookie, serializeCookie } from "./cookie.ts";
 import type { AppEnv } from "./env.ts";
 import { fromBase64Url, isSecureOrigin, toBase64Url } from "./session.ts";
@@ -45,8 +46,9 @@ export function newState(): string {
 	return toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
 }
 
-export function oauthCookie(env: AppEnv, provider: Provider, state: string): string {
-	return serializeCookie(OAUTH_COOKIE, `${provider}.${state}`, {
+/** 값은 `${provider}.${state}[.${shareId}]`. 공유 ID 는 로그인 후 돌아갈 공유 페이지(선택). */
+export function oauthCookie(env: AppEnv, provider: Provider, state: string, shareId: string | null = null): string {
+	return serializeCookie(OAUTH_COOKIE, shareId ? `${provider}.${state}.${shareId}` : `${provider}.${state}`, {
 		path: "/auth",
 		maxAge: OAUTH_COOKIE_MAX_AGE_S,
 		secure: isSecureOrigin(env),
@@ -57,11 +59,18 @@ export function clearOAuthCookie(env: AppEnv): string {
 	return serializeCookie(OAUTH_COOKIE, "", { path: "/auth", maxAge: 0, secure: isSecureOrigin(env) });
 }
 
-export function readOAuthCookie(request: Request): { provider: Provider; state: string } | null {
+export interface OAuthCookieValue {
+	provider: Provider;
+	state: string;
+	shareId: string | null;
+}
+
+export function readOAuthCookie(request: Request): OAuthCookieValue | null {
 	const value = getCookie(request.headers.get("cookie"), OAUTH_COOKIE);
-	const [provider, state, ...rest] = value?.split(".") ?? [];
+	const [provider, state, shareId, ...rest] = value?.split(".") ?? [];
 	if ((provider !== "kakao" && provider !== "google") || !state || rest.length > 0) return null;
-	return { provider, state };
+	if (shareId !== undefined && !isShareId(shareId)) return null;
+	return { provider, state, shareId: shareId ?? null };
 }
 
 // ── 인가 코드 → 제공자 사용자 ID ──

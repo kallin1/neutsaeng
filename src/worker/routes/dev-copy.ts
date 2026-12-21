@@ -10,6 +10,7 @@ import { touchLastSeen } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
 import { DEV_USER_ID, isLocalDev } from "../session.ts";
+import { createShareLinkStmt } from "./share.ts";
 
 const MAX_GOAL = 20;
 const MAX_NOTE = 40;
@@ -92,7 +93,7 @@ export async function handleDevCopy(request: Request, env: AppEnv, url: URL): Pr
 	return notFound();
 }
 
-/** 개발용 사용자·목표를 만든다. 목표 시작일은 startDate 보다 늦지 않게(이미 더 이르면 그대로). */
+/** 개발용 사용자·목표·공유 링크를 만든다. 목표 시작일은 startDate 보다 늦지 않게(이미 더 이르면 그대로). */
 async function ensureDevUser(db: D1Database, goal: string, startDate: string, now: Date): Promise<void> {
 	const at = now.getTime();
 	await db.batch([
@@ -108,6 +109,7 @@ async function ensureDevUser(db: D1Database, goal: string, startDate: string, no
 				   updated_at = excluded.updated_at`,
 			)
 			.bind(DEV_USER_ID, goal, startDate, endDateFor(startDate), at, at),
+		createShareLinkStmt(db, DEV_USER_ID, at),
 	]);
 	await touchLastSeen(db, DEV_USER_ID, judgeDateOf(now));
 }

@@ -14,8 +14,13 @@ export function inAppBrowserOf(userAgent: string): InAppBrowser | null {
 
 export type GoogleLogin = { kind: "navigate"; url: string } | { kind: "open-external-browser" };
 
-export function googleLogin(userAgent: string, origin: string): GoogleLogin {
-	const loginUrl = `${origin}/auth/google`;
+/** 로그인 시작 경로. next 는 로그인 뒤 돌아갈 공유 페이지(/s/<ID>)이고, 서버가 그 꼴만 받는다. */
+export function loginPath(provider: "kakao" | "google", next?: string): string {
+	return next ? `/auth/${provider}?next=${encodeURIComponent(next)}` : `/auth/${provider}`;
+}
+
+export function googleLogin(userAgent: string, origin: string, next?: string): GoogleLogin {
+	const loginUrl = `${origin}${loginPath("google", next)}`;
 	const inApp = inAppBrowserOf(userAgent);
 	if (inApp === "kakaotalk") return { kind: "navigate", url: `kakaotalk://web/openExternal?url=${encodeURIComponent(loginUrl)}` };
 	if (inApp === "other") return { kind: "open-external-browser" };

@@ -1,6 +1,8 @@
 import { createUser, findAccount, saveGoogleRefreshToken, tokenContext } from "../accounts.ts";
 import type { AppEnv } from "../env.ts";
+import { shareIdFromNext } from "../../shared/share.ts";
 import { json, notFound, redirect } from "../http.ts";
+import { recordShare } from "../metrics.ts";
 import {
 	authorizeUrl,
 	clearOAuthCookie,
@@ -24,7 +26,7 @@ export async function handleAuth(request: Request, env: AppEnv, url: URL, deps: 
 	const login = /^\/auth\/(kakao|google)(\/callback)?$/.exec(url.pathname);
 	if (login && request.method === "GET") {
 		const provider = login[1] as Provider;
-		return login[2] ? handleCallback(request, env, url, provider, deps) : startLogin(env, provider);
+		return login[2] ? handleCallback(request, env, url, provider, deps) : startLogin(env, provider, url);
 	}
 
 	const post = request.method === "POST" ? url.pathname : null;
@@ -66,10 +68,14 @@ function withCookies(res: Response, setCookies: readonly string[]): Response {
 	return res;
 }
 
-/** 제공자 인가 화면으로 보낸다. 인앱 브라우저에서 구글을 외부 브라우저로 넘기는 건 웹이 버튼을 누를 때 한다. */
-function startLogin(env: AppEnv, provider: Provider): Response {
+/**
+ * 제공자 인가 화면으로 보낸다. 인앱 브라우저에서 구글을 외부 브라우저로 넘기는 건 웹이 버튼을 누를 때 한다.
+ * ?next=/s/<공유 ID> 가 있으면 공유 ID 를 state 쿠키에 같이 담아 로그인 뒤 그 공유 페이지로 돌려보낸다. 다른 값은 무시한다.
+ */
+function startLogin(env: AppEnv, provider: Provider, url: URL): Response {
 	const state = newState();
-	return redirect(authorizeUrl(env, provider, state), [oauthCookie(env, provider, state)]);
+	const shareId = shareIdFromNext(url.searchParams.get("next"));
+	return redirect(authorizeUrl(env, provider, state), [oauthCookie(env, provider, state, shareId)]);
 }
 
 async function handleCallback(
@@ -93,7 +99,7 @@ async function handleCallback(
 	if (!identity) return fail("provider");
 
 	try {
-		return await finishLogin(env, provider, identity, deps, cleared);
+		return await finishLogin(env, provider, identity, saved.shareId, deps, cleared);
 	} catch (e) {
 		console.log(JSON.stringify({ event: "auth.login_failed", provider, error: e instanceof Error ? e.message : "unknown" }));
 		return fail("server");
@@ -104,6 +110,7 @@ async function finishLogin(
 	env: AppEnv,
 	provider: Provider,
 	identity: ProviderIdentity,
+	shareId: string | null,
 	deps: OAuthDeps,
 	cleared: string,
 ): Promise<Response> {
@@ -114,6 +121,11 @@ async function finishLogin(
 		await saveGoogleRefreshToken(env.DB, env.PROVIDER_TOKEN_KEY, identity.providerUserId, identity.refreshToken);
 	}
 	const cookies = await issueSession(env, userId, now);
+	// 공유 페이지에서 로그인했으면 그리로 돌아간다. 목표가 없는 새 사용자도 목표 없이 베팅할 수 있으므로 공유 페이지로.
+	if (shareId) {
+		if (!found) recordShare(env, "signup");
+		return redirect(`/s/${shareId}`, [cleared, ...cookies]);
+	}
 	return redirect(found?.hasGoal ? "/home" : "/goal", [cleared, ...cookies]);
 }
 
