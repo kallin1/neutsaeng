@@ -7,7 +7,7 @@ import { createUser } from "../accounts.ts";
 import { createTestD1, type TestD1 } from "../ai/d1-sqlite.test-helper.ts";
 import type { AppEnv } from "../env.ts";
 import { issueSession } from "../session.ts";
-import { createShareLinkStmt, handleGetShare, handleMyShare } from "./share.ts";
+import { createShareLinkStmt, handleGetShare, handleMyShare, handleShare, shareMetaFor } from "./share.ts";
 
 const PROD = "https://neutsaeng.conoz.workers.dev";
 const kst = (s: string) => new Date(`${s}+09:00`);
@@ -192,5 +192,22 @@ describe("GET /api/share/:id", () => {
 	it("없는 ID 와 형식이 다른 ID 는 404", async () => {
 		expect((await view("AbCdEfGhIjKlMnOpQr_-09")).status).toBe(404);
 		expect((await view("short")).status).toBe(404);
+	});
+});
+
+describe("/s/:id OG 메타", () => {
+	it("링크 주인의 이름과 목표로 메타를 만든다", async () => {
+		const { body } = await myLink(await userWithGoal("민지"));
+		expect(await shareMetaFor(db.d1, body.shareId as string)).toMatchObject({ title: "민지의 늦생: 하루 30분 운동" });
+	});
+
+	it("없는 ID 면 메타 없이 index.html 을 그대로 준다", async () => {
+		const page = new Response("<html><head></head></html>", { headers: { etag: "abc" } });
+		const fetch = vi.fn(async () => page);
+		const e = { ...env(), ASSETS: { fetch } } as unknown as AppEnv;
+		const url = new URL(`${PROD}/s/AbCdEfGhIjKlMnOpQr_-09`);
+		expect(await shareMetaFor(db.d1, "AbCdEfGhIjKlMnOpQr_-09")).toBeNull();
+		expect(await handleShare(new Request(url), e, url)).toBe(page);
+		expect(String((fetch.mock.calls[0] as unknown as [Request])[0].url)).toBe(`${PROD}/`);
 	});
 });

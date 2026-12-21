@@ -1,6 +1,6 @@
 // GET /api/share — 내 공유 링크(목표를 등록할 때 만들고, 빠졌으면 여기서 만든다). 목표가 없으면 404. 응답 { ok, shareId }.
 // GET /api/share/:id — 공유 페이지 데이터. 로그인 없이 열린다. 응답 { ok, ...ShareView }. 없는 링크면 404.
-// /s/:id — 친구 목표 공유 페이지(웹앱 index.html).
+// /s/:id — 친구 목표 공유 페이지(웹앱 index.html + 링크 미리보기 OG 메타).
 
 import { daysLeft, judgeDateOf } from "../../shared/day.ts";
 import { dayResultsOf } from "../../shared/me.ts";
@@ -9,6 +9,7 @@ import { touchLastSeen } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
 import { recordShare } from "../metrics.ts";
+import { shareMetaOf, shareMetaTags, type ShareMeta } from "../og.ts";
 import { getSessionUserId, toBase64Url } from "../session.ts";
 
 export async function handleMyShare(request: Request, env: AppEnv, now = new Date()): Promise<Response> {
@@ -91,15 +92,45 @@ export async function handleGetShare(request: Request, env: AppEnv, shareId: str
 	return json({ ok: true, ...view });
 }
 
-/** /s/:id — 친구 목표 공유 페이지. 지금은 웹앱(index.html)을 그대로 돌려준다. 로그인 없이 열린다. */
+/**
+ * /s/:id — 친구 목표 공유 페이지. 웹앱(index.html)에 링크 미리보기용 og:title·og:description 을 넣어 돌려준다.
+ * 로그인 없이 열린다. 링크가 없거나 조회가 실패하면 index.html 을 그대로 준다(화면이 없는 링크를 안내한다).
+ */
 export async function handleShare(request: Request, env: AppEnv, url: URL): Promise<Response> {
-	// TODO: share_links 에서 id 를 찾아 OG 메타(title/description/image)를 index.html 에 주입한다.
-	//       제목은 "민지의 늦생: 하루 30분 운동"처럼 사람과 목표가 보이게. (HTMLRewriter 로 <head> 에 meta 추가)
-	//       보이는 정보는 닉네임, 목표, 기록판, 남은 날, 베팅 수뿐.
 	// 공유 증폭(K) 계산용 열람 수.
 	recordShare(env, "view");
 	// "/" 로 요청해야 index.html 이 나온다("/index.html" 은 "/" 로 리다이렉트됨).
-	return env.ASSETS.fetch(new Request(new URL("/", url), { headers: request.headers }));
+	const page = await env.ASSETS.fetch(new Request(new URL("/", url), { headers: request.headers }));
+
+	const shareId = url.pathname.slice("/s/".length);
+	const meta = isShareId(shareId) ? await shareMetaFor(env.DB, shareId).catch(() => null) : null;
+	if (!meta || !page.ok) return page;
+
+	const tags = shareMetaTags(meta);
+	const res = new HTMLRewriter()
+		.on("head", {
+			element(head) {
+				head.append(tags, { html: true });
+			},
+		})
+		.transform(page);
+	// 링크마다 내용이 달라 index.html 의 ETag 로 다시 쓰면 다른 사람 메타가 남을 수 있다.
+	const headers = new Headers(res.headers);
+	headers.delete("etag");
+	return new Response(res.body, { status: res.status, headers });
+}
+
+/** 공유 링크의 미리보기 메타. 링크가 없으면 null. */
+export async function shareMetaFor(db: D1Database, shareId: string): Promise<ShareMeta | null> {
+	const row = await db
+		.prepare(
+			`SELECT u.display_name, g.text
+			 FROM share_links s JOIN users u ON u.id = s.user_id JOIN goals g ON g.user_id = s.user_id
+			 WHERE s.id = ?`,
+		)
+		.bind(shareId)
+		.first<{ display_name: string; text: string }>();
+	return row ? shareMetaOf({ displayName: row.display_name, goal: row.text }) : null;
 }
 
 /** 추측할 수 없는 무작위 ID(base64url 16바이트, 22자) */
