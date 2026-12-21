@@ -48,7 +48,7 @@ curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?w
 # 운영 비밀값 등록 (각각 한 번. --text 값은 셸 기록에 남을 수 있으니 주의)
 npx cf workers secrets update OPENAI_API_KEY --worker neutsaeng --text "<값>"
 # SESSION_SIGNING_KEY, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET, KAKAO_ADMIN_KEY,
-# GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET 도 같은 방식
+# GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PROVIDER_TOKEN_KEY, ALERT_WEBHOOK_URL 도 같은 방식
 # DEV_MODE 는 운영에 0 으로 등록한다(선언된 비밀값이 없으면 배포가 막힌다).
 # 1 은 로컬(.dev.vars) 전용이다. 운영에 1 을 넣으면 로그인 없이 API 가 열린다.
 npx cf workers secrets update DEV_MODE --worker neutsaeng --text "0"

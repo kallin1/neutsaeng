@@ -63,6 +63,8 @@ export default defineConfig((ctx) => ({
 			GOOGLE_CLIENT_ID: bindings.secret(),
 			GOOGLE_CLIENT_SECRET: bindings.secret(),
 			PROVIDER_TOKEN_KEY: bindings.secret(),
+			// cron 실패 알림을 보낼 디스코드 웹훅 URL(빌드 알림과 다른 채널). 비워 두면 알림 없이 로그만 남긴다(로컬).
+			ALERT_WEBHOOK_URL: bindings.secret(),
 			// 로컬 개발 표시. 로컬 .dev.vars 는 DEV_MODE=1, 운영에는 0 으로 등록한다(session.ts isLocalDev).
 			// secret() 으로 선언한 값은 운영에 등록돼 있어야 배포되므로 운영에도 0 을 넣어 둔다. 운영에 1 을 넣으면 안 된다.
 			DEV_MODE: bindings.secret(),
