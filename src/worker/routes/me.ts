@@ -32,7 +32,7 @@ export async function handleMe(request: Request, env: AppEnv, now = new Date()):
 		db.prepare("SELECT judge_date, success FROM judgments WHERE user_id = ?").bind(userId),
 		db
 			.prepare(
-				`SELECT judge_date, kind, text, image_id, meme_top, meme_bottom, source, reason
+				`SELECT judge_date, kind, text, image_id, meme_top, meme_bottom, source, reason, style
 				 FROM copies WHERE user_id = ? AND judge_date IN (?, ?)`,
 			)
 			.bind(userId, today, yesterday),
