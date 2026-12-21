@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { resetDev, runDevPregen } from "../copyApi.ts";
+import { describeCopy, devRegenPraise, resetDev, runDevPregen } from "../copyApi.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./DevPanel.module.css";
 
@@ -60,6 +60,22 @@ function DevPanelInner() {
 						<Toggle on={false} onClick={() => void runDevPregen(state.goal).then(state.setDevResult)}>
 							사전 생성 실행
 						</Toggle>
+						{(["note", "meme"] as const).map((style) => (
+							<Toggle
+								key={style}
+								on={false}
+								onClick={() =>
+									void devRegenPraise(style).then((c) => {
+										if (c) state.setTodayCopy(c);
+										state.setDevResult(
+											c ? describeCopy(c) : { label: "다시 만들기 실패", detail: "한 줄 기록을 쓰고 완료한 뒤에 눌러 주세요" },
+										);
+									})
+								}
+							>
+								칭찬 다시({style === "note" ? "기록 중심" : "밈만"})
+							</Toggle>
+						))}
 						<Toggle
 							on={false}
 							onClick={() =>

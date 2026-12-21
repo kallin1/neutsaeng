@@ -1,6 +1,6 @@
 // AI 문구용 D1 읽기·쓰기. SQL 은 모두 prepare().bind() 로만.
 // 테이블: migrations/0001_init.sql(goals, checks, judgments, copies, ai_usage), 0002_ai_copy.sql(나머지),
-//         0003_pregen_claim.sql(pregen_copies.claimed_at)
+//         0003_pregen_claim.sql(pregen_copies.claimed_at), 0007_copy_style.sql(copies.style)
 
 import {
 	type CopyKind,
@@ -259,12 +259,13 @@ interface CopyDbRow {
 	meme_bottom: string | null;
 	source: CopyResult["source"];
 	reason: string | null;
+	style: CopyResult["style"] | null;
 }
 
 export function getStoredCopyStmt(db: D1Database, userId: string, judgeDate: string): D1PreparedStatement {
 	return db
 		.prepare(
-			"SELECT kind, text, image_id, meme_top, meme_bottom, source, reason FROM copies WHERE user_id = ? AND judge_date = ?",
+			"SELECT kind, text, image_id, meme_top, meme_bottom, source, reason, style FROM copies WHERE user_id = ? AND judge_date = ?",
 		)
 		.bind(userId, judgeDate);
 }
@@ -275,6 +276,7 @@ export function toCopyResult(r: CopyDbRow): CopyResult {
 		text: r.text,
 		source: r.source,
 		...(r.reason ? { reason: r.reason as NonNullable<CopyResult["reason"]> } : {}),
+		...(r.style ? { style: r.style } : {}),
 		...(r.image_id
 			? {
 					meme: {
@@ -302,8 +304,8 @@ export function saveCopyStmt(
 ): D1PreparedStatement {
 	return db
 		.prepare(
-			`INSERT OR IGNORE INTO copies (user_id, judge_date, kind, text, image_id, fallback, created_at, source, reason, meme_top, meme_bottom)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT OR IGNORE INTO copies (user_id, judge_date, kind, text, image_id, fallback, created_at, source, reason, meme_top, meme_bottom, style)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.bind(
 			userId,
@@ -317,6 +319,7 @@ export function saveCopyStmt(
 			copy.reason ?? null,
 			copy.meme?.top ?? null,
 			copy.meme?.bottom ?? null,
+			copy.style ?? null,
 		);
 }
 

@@ -173,3 +173,20 @@ describe("PATCH /api/me", () => {
 		expect(res.status).toBe(401);
 	});
 });
+
+describe("GET /api/me 저장된 문구 스타일", () => {
+	it("오늘 칭찬의 스타일(note·meme)도 함께 준다", async () => {
+		const now = new Date("2026-12-24T21:00:00+09:00");
+		const u = await createUser(db.d1, "kakao", "k-style", now);
+		db.sql
+			.prepare("INSERT INTO goals (user_id, text, start_date, end_date, created_at, updated_at) VALUES (?, '매일 기타', '2026-12-22', '2026-12-31', 0, 0)")
+			.run(u);
+		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at, note) VALUES (?, '2026-12-24', 1, '20분')").run(u);
+		db.sql
+			.prepare("INSERT INTO copies (user_id, judge_date, kind, text, fallback, created_at, source, style) VALUES (?, '2026-12-24', 'praise', '인정', 0, 0, 'ai', 'meme')")
+			.run(u);
+		const cookie = (await issueSession(env(), u, now)).map((c) => c.split(";")[0]).join("; ");
+		const body = (await (await handleMe(get(cookie), env(), now)).json()) as { todayCopy: unknown };
+		expect(body.todayCopy).toEqual({ kind: "praise", text: "인정", source: "ai", style: "meme" });
+	});
+});

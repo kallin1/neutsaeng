@@ -252,8 +252,8 @@ describe("resolveCopy", () => {
 
 	it("재생성은 AI 1번, 결과를 저장한다", async () => {
 		const deps = aiDeps("기타 장인 등장");
-		const r = await resolveCopy({ kind: "praise", context, note: "손가락 아픔", pregen: pregenPraise }, deps);
-		expect(r).toEqual({ copy: { text: "기타 장인 등장", kind: "praise", source: "ai" }, aiCalls: 1, shouldSave: true });
+		const r = await resolveCopy({ kind: "praise", context, note: "손가락 아픔", pregen: pregenPraise, praiseStyle: "note" }, deps);
+		expect(r).toEqual({ copy: { text: "기타 장인 등장", kind: "praise", source: "ai", style: "note" }, aiCalls: 1, shouldSave: true });
 		expect(deps.fetch).toHaveBeenCalledTimes(1);
 	});
 
@@ -274,7 +274,7 @@ describe("resolveCopy", () => {
 describe("copyLogFields", () => {
 	it("문구·사용자 입력 없이 출처와 이유만", () => {
 		const fields = copyLogFields({ kind: "praise", text: "비밀 문구", source: "spare", reason: "timeout" }, 1);
-		expect(fields).toEqual({ kind: "praise", source: "spare", reason: "timeout", hasMeme: false, aiCalls: 1 });
+		expect(fields).toEqual({ kind: "praise", source: "spare", reason: "timeout", style: null, hasMeme: false, aiCalls: 1 });
 		expect(JSON.stringify(fields)).not.toContain("비밀 문구");
 	});
 });

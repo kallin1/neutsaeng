@@ -2,13 +2,14 @@ import { pickFallback } from "./fallback.ts";
 import { isInputAllowed, isNameAllowed } from "./filter.ts";
 import { callOpenAI, PREGEN_TIMEOUT_MS, REALTIME_REASONING_EFFORT, REALTIME_TIMEOUT_MS } from "./openai.ts";
 import { parseCopyItem, PREGEN_SCHEMA, REALTIME_SCHEMA } from "./output.ts";
-import { buildPregenPrompt, buildRealtimePrompt } from "./prompt.ts";
+import { buildPregenPrompt, buildRealtimePrompt, pickPraiseStyle } from "./prompt.ts";
 import type {
 	CopyDeps,
 	CopyKind,
 	CopyResult,
 	CopyText,
 	FallbackReason,
+	PraiseStyle,
 	PregenCopyInput,
 	PregenCopyResult,
 	RealtimeCopyInput,
@@ -54,8 +55,10 @@ export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyD
 		return { copy: fallbackFor(input, "input_blocked"), aiCalls: 0 };
 	}
 
+	// 스타일을 여기서 정해 프롬프트와 결과에 같이 싣는다(무엇으로 만들었는지 저장해 확인할 수 있게).
+	const style = praiseStyleFor(input);
 	const res = await callOpenAI(
-		buildRealtimePrompt(input, deps.memes),
+		buildRealtimePrompt(style ? { ...input, style } : input, deps.memes),
 		REALTIME_SCHEMA,
 		deps,
 		REALTIME_TIMEOUT_MS,
@@ -64,7 +67,13 @@ export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyD
 	if (!res.ok) return { copy: fallbackFor(input, res.reason), aiCalls: 1 };
 	const item = parseCopyItem(res.json, deps.memes);
 	if (!item) return { copy: fallbackFor(input, "bad_output"), aiCalls: 1 };
-	return { copy: { ...item, kind: input.kind, source: "ai" }, aiCalls: 1 };
+	return { copy: { ...item, kind: input.kind, source: "ai", ...(style ? { style } : {}) }, aiCalls: 1 };
+}
+
+/** 한 줄 기록이 있는 칭찬만 스타일이 있다. 정해 둔 게 없으면 비율대로 고른다. */
+function praiseStyleFor(input: RealtimeCopyInput): PraiseStyle | undefined {
+	if (input.kind !== "praise" || !input.note?.trim()) return undefined;
+	return input.style ?? pickPraiseStyle();
 }
 
 /** 실시간 실패 시: 사전 생성 문구가 있으면 그것, 없으면 공용 문구 */
