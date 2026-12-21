@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { CopyView, DevResult } from "./copyApi.ts";
 import { me, type HomeScenarioId, type ShareStateId } from "./mock.ts";
 
@@ -15,6 +15,8 @@ interface MockState {
 	todayDone: boolean;
 	todayNote: string;
 	completeToday: (note: string) => void;
+	/** 오늘 완료 전 상태로(서버에서 받은 홈 데이터로 다시 맞출 때) */
+	resetToday: () => void;
 	/** 서버에서 받아 온 오늘 칭찬(없으면 예시 문구) */
 	todayCopy: CopyView | null;
 	setTodayCopy: (copy: CopyView | null) => void;
@@ -40,6 +42,12 @@ export function MockStateProvider({ children }: { children: ReactNode }) {
 	const [devResult, setDevResult] = useState<DevResult | null>(null);
 	const [cheered, setCheered] = useState<ReadonlySet<string>>(new Set());
 	const [shareState, setShareState] = useState<ShareStateId>("open");
+	// 화면의 effect 의존성에 넣어도 다시 돌지 않게 고정한다.
+	const completeToday = useCallback((note: string) => setToday({ done: true, note }), []);
+	const resetToday = useCallback(() => {
+		setToday({ done: false, note: "" });
+		setTodayCopy(null);
+	}, []);
 
 	const value = useMemo<MockState>(
 		() => ({
@@ -56,7 +64,8 @@ export function MockStateProvider({ children }: { children: ReactNode }) {
 			},
 			todayDone: today.done,
 			todayNote: today.note,
-			completeToday: (note) => setToday({ done: true, note }),
+			completeToday,
+			resetToday,
 			todayCopy,
 			setTodayCopy,
 			devResult,
@@ -66,7 +75,7 @@ export function MockStateProvider({ children }: { children: ReactNode }) {
 			shareState,
 			setShareState,
 		}),
-		[name, goal, homeScenario, today, todayCopy, devResult, cheered, shareState],
+		[name, goal, homeScenario, today, todayCopy, devResult, cheered, shareState, completeToday, resetToday],
 	);
 	return <MockStateContext value={value}>{children}</MockStateContext>;
 }
