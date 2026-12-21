@@ -38,10 +38,10 @@ export const WORKER_QUOTA = {
 	EARLY_RATIO: 0.2,
 	HARD_RATIO: 0.8,
 	/**
-	 * 우리 이벤트로 안 잡히는 cron 실행 수(하루). 사전 생성 540 + 감시 144 + 판정 1.
+	 * 우리 이벤트로 안 잡히는 cron 실행 수(하루). 사전 생성 540 + 감시 144 + 판정 8(04:05~05:50 15분마다, 완료 뒤엔 건너뛰지만 실행은 센다).
 	 * cron 실행이 요청 한도에 들어가는지는 문서에 없어 안전하게 더한다.
 	 */
-	CRON_INVOCATIONS_PER_DAY: 685,
+	CRON_INVOCATIONS_PER_DAY: 692,
 } as const;
 
 /** 알림 10: 프론트 오류가 구간 안에 이 건수 이상. ⚠️ */

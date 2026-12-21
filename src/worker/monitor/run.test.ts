@@ -33,7 +33,7 @@ function env(extra: Partial<Record<keyof AppEnv, unknown>> = {}): AppEnv {
 		AI_DAILY_CAP: "10000",
 		ALERT_WEBHOOK_URL: WEBHOOK,
 		MONITOR_CRON,
-		JUDGE_CRON: "5 19 * * *",
+		JUDGE_CRON: "5,20,35,50 19-20 * * *",
 		PREGEN_CRON: "* 0-8 * * *",
 		...extra,
 	} as unknown as AppEnv;
