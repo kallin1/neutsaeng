@@ -15,7 +15,7 @@ import {
 	type PraiseStyle,
 } from "../../copy/index.ts";
 import { daysBetween, judgeDateOf } from "../../shared/day.ts";
-import type { AiServiceDeps } from "./deps.ts";
+import { aiCallObserver, type AiServiceDeps } from "./deps.ts";
 import { safetyIdentifierOf } from "./safety-id.ts";
 import {
 	addAiCallsStmt,
@@ -109,6 +109,8 @@ export async function getCopy(
 			apiKey: deps.apiKey,
 			...(safetyIdentifier ? { safetyIdentifier } : {}),
 			aiAllowed: isAiAllowed({ used, cap: deps.aiCap, enabled: deps.aiEnabled }),
+			// 한 줄 기록을 쓴 성공자면 실시간 재생성, 아니면 사전 생성 문구가 없어 조회 시점에 만드는 것.
+			...aiCallObserver(deps, checkRow?.note?.trim() ? "realtime" : "view"),
 		},
 	);
 

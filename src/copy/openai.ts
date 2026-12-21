@@ -1,5 +1,5 @@
 import type { PromptMessage } from "./prompt.ts";
-import type { CopyDeps, FallbackReason } from "./types.ts";
+import type { AiTokenUsage, CopyDeps, FallbackReason } from "./types.ts";
 
 export const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
 /** 문구 생성 모델 */
@@ -21,7 +21,7 @@ export type CallResult = { ok: true; json: unknown } | { ok: false; reason: Fall
 
 /**
  * OpenAI Responses API 를 1번 부른다. 재시도는 부르는 쪽이 정한다.
- * 검사 결과가 없거나 걸린 출력은 쓰지 않는다.
+ * 검사 결과가 없거나 걸린 출력은 쓰지 않는다. 결과·소요 시간·토큰은 deps.onCall 로 알린다.
  */
 export async function callOpenAI(
 	messages: readonly PromptMessage[],
@@ -30,6 +30,31 @@ export async function callOpenAI(
 	timeoutMs: number,
 	reasoningEffort?: string,
 ): Promise<CallResult> {
+	const startedAt = Date.now();
+	const { result, body } = await callOnce(messages, schema, deps, timeoutMs, reasoningEffort);
+	if (deps.onCall) {
+		const usage = readUsage(body);
+		try {
+			deps.onCall({
+				outcome: result.ok ? "ok" : result.reason,
+				ms: Date.now() - startedAt,
+				...(usage ? { usage } : {}),
+			});
+		} catch {
+			// 측정 실패가 문구 생성을 막지 않게 한다.
+		}
+	}
+	return result;
+}
+
+async function callOnce(
+	messages: readonly PromptMessage[],
+	schema: { name: string; schema: Record<string, unknown> },
+	deps: CopyDeps,
+	timeoutMs: number,
+	reasoningEffort?: string,
+): Promise<{ result: CallResult; body: unknown }> {
+	const result = (r: CallResult) => ({ result: r, body });
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	let body: unknown;
@@ -48,26 +73,39 @@ export async function callOpenAI(
 			}),
 			signal: controller.signal,
 		});
-		if (!res.ok) return { ok: false, reason: "ai_error" };
+		if (!res.ok) return result({ ok: false, reason: "ai_error" });
 		body = await res.json();
 	} catch {
-		return { ok: false, reason: controller.signal.aborted ? "timeout" : "ai_error" };
+		return result({ ok: false, reason: controller.signal.aborted ? "timeout" : "ai_error" });
 	} finally {
 		clearTimeout(timer);
 	}
 
 	const moderation = readModeration(body);
-	if (moderation === "missing") return { ok: false, reason: "bad_output" };
-	if (moderation.inputBlocked) return { ok: false, reason: "input_blocked" };
-	if (moderation.outputFlagged) return { ok: false, reason: "bad_output" };
+	if (moderation === "missing") return result({ ok: false, reason: "bad_output" });
+	if (moderation.inputBlocked) return result({ ok: false, reason: "input_blocked" });
+	if (moderation.outputFlagged) return result({ ok: false, reason: "bad_output" });
 
 	const text = readOutputText(body);
-	if (text === undefined) return { ok: false, reason: "bad_output" };
+	if (text === undefined) return result({ ok: false, reason: "bad_output" });
 	try {
-		return { ok: true, json: JSON.parse(text) };
+		return result({ ok: true, json: JSON.parse(text) });
 	} catch {
-		return { ok: false, reason: "bad_output" };
+		return result({ ok: false, reason: "bad_output" });
 	}
+}
+
+/** 응답 본문의 usage(input_tokens, input_tokens_details.cached_tokens, output_tokens)를 읽는다. 없으면 undefined. */
+export function readUsage(body: unknown): AiTokenUsage | undefined {
+	if (!isRecord(body) || !isRecord(body.usage)) return undefined;
+	const { input_tokens, output_tokens, input_tokens_details } = body.usage;
+	if (typeof input_tokens !== "number" || typeof output_tokens !== "number") return undefined;
+	const cached = isRecord(input_tokens_details) ? input_tokens_details.cached_tokens : undefined;
+	return {
+		inputTokens: input_tokens,
+		cachedTokens: typeof cached === "number" ? Math.min(cached, input_tokens) : 0,
+		outputTokens: output_tokens,
+	};
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;

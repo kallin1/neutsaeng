@@ -7,6 +7,9 @@ import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
 const JUDGE_CRON = "5 19 * * *";
 // 문구 사전 생성: UTC 00:00~08:59 매분 = 한국 09:00~17:59.
 const PREGEN_CRON = "* 0-8 * * *";
+// 감시: 10분마다 지표를 보고 디스코드로 알린다. UTC 00:10 실행(한국 09:10)은 하루 요약도 보낸다.
+// 무료 플랜 cron 은 계정당 5개다(판정·사전 생성·감시로 3개 사용).
+const MONITOR_CRON = "*/10 * * * *";
 
 /**
  * D1 데이터베이스 ID (자리표시자).
@@ -36,6 +39,8 @@ export default defineConfig((ctx) => ({
 			triggers.scheduled({ schedule: JUDGE_CRON }),
 			// UTC 00:00~08:59 매분 = 한국 09:00~17:59 — 문구 사전 생성
 			triggers.scheduled({ schedule: PREGEN_CRON }),
+			// 10분마다 — 감시 지표 확인·알림, 한국 09:10 에는 하루 요약
+			triggers.scheduled({ schedule: MONITOR_CRON }),
 		],
 
 		observability: { enabled: true },
@@ -43,6 +48,12 @@ export default defineConfig((ctx) => ({
 		env: {
 			ASSETS: bindings.assets(),
 			DB: bindings.d1({ name: "neutsaeng-db", id: D1_DATABASE_ID }),
+			// 감시용 이벤트(요청·AI 호출·프론트 오류·공유)를 쓰는 곳. 처음 쓸 때 데이터셋이 자동으로 생긴다(src/worker/metrics.ts).
+			EVENTS: bindings.analyticsEngineDataset({ name: "neutsaeng_events" }),
+			// 위 데이터셋을 Worker 안에서 SQL 로 읽는다(감시 cron). API 토큰이 필요 없다.
+			ANALYTICS: bindings.analyticsSql(),
+			// 지금 배포된 버전 ID·배포 시각. 이벤트와 알림에 붙여 "배포 직후인지"를 바로 본다.
+			CF_VERSION_METADATA: bindings.versionMetadata(),
 
 			// 일반 변수
 			APP_ORIGIN: bindings.text(
@@ -52,6 +63,7 @@ export default defineConfig((ctx) => ({
 			// scheduled.ts 가 받은 cron 표현식으로 어떤 작업인지 나눈다.
 			JUDGE_CRON: bindings.text(JUDGE_CRON),
 			PREGEN_CRON: bindings.text(PREGEN_CRON),
+			MONITOR_CRON: bindings.text(MONITOR_CRON),
 
 			// 비밀값 — 값은 코드에 넣지 않는다.
 			// 로컬: .dev.vars / 운영: npx cf workers secrets update <NAME> --worker neutsaeng
@@ -63,7 +75,7 @@ export default defineConfig((ctx) => ({
 			GOOGLE_CLIENT_ID: bindings.secret(),
 			GOOGLE_CLIENT_SECRET: bindings.secret(),
 			PROVIDER_TOKEN_KEY: bindings.secret(),
-			// cron 실패 알림을 보낼 디스코드 웹훅 URL(빌드 알림과 다른 채널). 비워 두면 알림 없이 로그만 남긴다(로컬).
+			// cron 실패·감시 알림·하루 요약을 보낼 디스코드 웹훅 URL(빌드 알림과 다른 채널). 비워 두면 알림 없이 로그만 남긴다(로컬).
 			ALERT_WEBHOOK_URL: bindings.secret(),
 			// 로컬 개발 표시. 로컬 .dev.vars 는 DEV_MODE=1, 운영에는 0 으로 등록한다(session.ts isLocalDev).
 			// secret() 으로 선언한 값은 운영에 등록돼 있어야 배포되므로 운영에도 0 을 넣어 둔다. 운영에 1 을 넣으면 안 된다.

@@ -302,3 +302,61 @@ describe("pickFallback", () => {
 		expect(FALLBACK_COPIES.roast).toContain(pickFallback("roast", -3.7));
 	});
 });
+
+describe("AI 호출 관찰(onCall)", () => {
+	function withUsage(res: Response, usage: unknown): Promise<Response> {
+		return res.json().then((body) => new Response(JSON.stringify({ ...(body as object), usage })));
+	}
+
+	it("성공한 호출의 결과와 토큰을 알린다(캐시 토큰 포함)", async () => {
+		const res = await withUsage(aiResponse({ praise: praiseJson, roast: roastJson }), {
+			input_tokens: 1200,
+			input_tokens_details: { cached_tokens: 1000 },
+			output_tokens: 80,
+		});
+		const onCall = vi.fn();
+		await generatePregenCopies(context, { ...depsWith(res), onCall });
+		expect(onCall).toHaveBeenCalledTimes(1);
+		expect(onCall.mock.calls[0]![0]).toMatchObject({
+			outcome: "ok",
+			usage: { inputTokens: 1200, cachedTokens: 1000, outputTokens: 80 },
+		});
+		expect(onCall.mock.calls[0]![0].ms).toBeGreaterThanOrEqual(0);
+	});
+
+	it("검사에 걸린 응답도 본문을 받았으면 토큰을 알린다(비용은 생긴다)", async () => {
+		const res = await withUsage(aiResponse(praiseJson, { input: { flagged: false }, output: { flagged: true } }), {
+			input_tokens: 10,
+			output_tokens: 5,
+		});
+		const onCall = vi.fn();
+		await generateRealtimeCopy(realtime, { ...depsWith(res), onCall });
+		expect(onCall.mock.calls[0]![0]).toMatchObject({
+			outcome: "bad_output",
+			usage: { inputTokens: 10, cachedTokens: 0, outputTokens: 5 },
+		});
+	});
+
+	it("네트워크 오류는 토큰 없이 ai_error 로 알린다", async () => {
+		const onCall = vi.fn();
+		await generateRealtimeCopy(realtime, { ...depsWith(new TypeError("network")), onCall });
+		expect(onCall.mock.calls[0]![0]).toEqual({ outcome: "ai_error", ms: expect.any(Number) });
+	});
+
+	it("AI 를 부르지 않으면(상한·스위치·금칙어) 알리지 않는다", async () => {
+		const onCall = vi.fn();
+		await generateRealtimeCopy(realtime, { ...depsWith(), aiAllowed: false, onCall });
+		expect(onCall).not.toHaveBeenCalled();
+	});
+
+	it("관찰 함수가 던져도 문구는 그대로 나온다", async () => {
+		const deps = {
+			...depsWith(aiResponse({ praise: praiseJson, roast: roastJson })),
+			onCall: () => {
+				throw new Error("측정 실패");
+			},
+		};
+		const out = await generatePregenCopies(context, deps);
+		expect(out.ok).toBe(true);
+	});
+});
