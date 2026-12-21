@@ -56,10 +56,17 @@ async function runJob(
 }
 
 /**
- * 매일 KST 04:05 (UTC 19:05) 실행 — 직전 판정일을 확정한다.
+ * 매일 KST 04:05~05:50 (UTC 19:05~20:50) 15분마다 실행 — 직전 판정일을 확정한다.
+ * 첫 실행이 실패하면 뒤 실행이 다시 확정하고(판정은 멱등), 완료 기록이 남은 뒤의 실행은 건너뛴다.
  * 12/31 을 확정하는 날(1/1 04:05)엔 시즌 결과도 쓴다. 공개(1/1 04:00 이후)는 결과 API 가 맡는다.
  */
 async function runJudge(judgeDate: string, controller: ScheduledController, env: AppEnv): Promise<void> {
+	// 이미 끝난 판정일은 다시 돌지 않는다. 시즌 결과(computed_at)를 덮어쓰지 않고 D1 쿼리도 아낀다.
+	// 일부러 다시 확정하려면 cron_runs 의 그 판정일 행을 지우고 돌린다.
+	if (await hasCronRun(env.DB, "judge", judgeDate)) {
+		console.log(JSON.stringify({ event: "judge.skipped", judgeDate, reason: "already_done" }));
+		return;
+	}
 	const summary = await judgeDay(env.DB, judgeDate, controller.scheduledTime);
 	// 시즌이 끝난 날은 판정하지 않으므로 맞춰 볼 것도 없다.
 	const counts = judgeDate > SEASON_LAST_DAY ? { participants: 0, judged: 0 } : await countJudged(env.DB, judgeDate);
@@ -84,7 +91,15 @@ async function countJudged(db: D1Database, judgeDate: string): Promise<{ partici
 	return { participants: row?.participants ?? 0, judged: row?.judged ?? 0 };
 }
 
-/** 판정이 끝까지 돌았다는 기록(/api/health/cron 이 본다). 다시 돌면 시각만 바뀐다. */
+async function hasCronRun(db: D1Database, job: "judge", judgeDate: string): Promise<boolean> {
+	const row = await db
+		.prepare("SELECT 1 AS done FROM cron_runs WHERE job = ? AND judge_date = ?")
+		.bind(job, judgeDate)
+		.first<{ done: number }>();
+	return row !== null;
+}
+
+/** 판정이 끝까지 돌았다는 기록(/api/health/cron 이 보고, 뒤 판정 실행은 이걸 보고 건너뛴다). */
 async function recordCronRun(db: D1Database, job: "judge", judgeDate: string, at: number): Promise<void> {
 	await db
 		.prepare(

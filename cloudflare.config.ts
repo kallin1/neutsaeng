@@ -3,8 +3,9 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
 
-// 판정 확정: 매일 UTC 19:05 = 한국 04:05. 직전 판정일을 확정한다.
-const JUDGE_CRON = "5 19 * * *";
+// 판정 확정: 매일 UTC 19:05~20:50 15분마다 = 한국 04:05~05:50, 하루 8번. 직전 판정일을 확정한다.
+// 첫 실행이 실패해도(D1 장애 등) 뒤 실행이 다시 확정한다. 완료 기록(cron_runs)이 있으면 뒤 실행은 건너뛴다.
+const JUDGE_CRON = "5,20,35,50 19-20 * * *";
 // 문구 사전 생성: UTC 00:00~08:59 매분 = 한국 09:00~17:59.
 const PREGEN_CRON = "* 0-8 * * *";
 // 감시: 10분마다 지표를 보고 디스코드로 알린다. UTC 00:10 실행(한국 09:10)은 하루 요약도 보낸다.
@@ -35,7 +36,7 @@ export default defineConfig((ctx) => ({
 		},
 
 		triggers: [
-			// 매일 UTC 19:05 = 한국 시간(KST) 04:05 — 직전 판정일 확정
+			// 매일 UTC 19:05~20:50 15분마다 = 한국 시간(KST) 04:05~05:50 — 직전 판정일 확정(실패하면 다음 실행이 재시도)
 			triggers.scheduled({ schedule: JUDGE_CRON }),
 			// UTC 00:00~08:59 매분 = 한국 09:00~17:59 — 문구 사전 생성
 			triggers.scheduled({ schedule: PREGEN_CRON }),

@@ -18,7 +18,7 @@ OpenAI → 예산 알림 메일
 | 알림 | 조건 (임시값) | 어디서 | 코드 |
 | --- | --- | --- | --- |
 | 1 서비스 다운 | `/api/health` 실패 (Worker 또는 D1) | UptimeRobot | `routes/health.ts` |
-| 2 판정 안 됨 | `/api/health/cron` 실패: 04:30 이후 직전 판정일 완료 기록 없음 | UptimeRobot | `routes/health.ts`, `scheduled.ts` |
+| 2 판정 안 됨 | `/api/health/cron` 실패: 04:30 이후 직전 판정일 완료 기록 없음(판정 cron 은 05:50 까지 15분마다 재시도하므로 뒤 실행이 성공하면 회복) | UptimeRobot | `routes/health.ts`, `scheduled.ts` |
 | 3 체크 저장 실패 | `/api/check` 5xx 30분 3건 이상 | 감시 cron | `monitor/evaluate.ts` |
 | 4 5xx | 30분 · 50건 이상 · 1% 초과 (경로별 표시) | 감시 cron | 〃 |
 | 5 AI 실패 | 30분 · 20회 이상 · 타임아웃+오류 5% 초과 | 감시 cron | 〃 |
