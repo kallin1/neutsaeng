@@ -1,6 +1,7 @@
 import { judgeDateOf } from "../../shared/day.ts";
 import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
+import { handleCheck } from "./check.ts";
 import { handleCopy } from "./copy.ts";
 import { handleDevCopy } from "./dev-copy.ts";
 import { handleGoal } from "./goal.ts";
@@ -17,6 +18,9 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 
 	// 목표 조회·등록·수정(세션 사용자)
 	if (url.pathname === "/api/goal" && ["GET", "POST", "PUT"].includes(request.method)) return handleGoal(request, _env);
+
+	// 오늘 체크 저장(세션 사용자)
+	if (url.pathname === "/api/check" && request.method === "POST") return handleCheck(request, _env);
 
 	// 문구 받기(세션 사용자)
 	if (url.pathname === "/api/copy" && request.method === "POST") return handleCopy(request, _env);
@@ -39,7 +43,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 완료: PUT /api/goal 목표 수정(routes/goal.ts) — 베팅 마감일까지 1번만, 마감일에 고치면 베팅 마감 하루 연장. 그날 사전 생성 문구는 지운다.
 	// TODO: 목표를 수정하면 이전 베팅은 '목표 바뀜' 기록으로만 남긴다(베팅 테이블이 생기면).
 	// 체크·문구
-	// TODO: POST   /api/check          오늘 체크 저장만(1인 1일 1회, 중복이면 기존 값 반환). 판정일은 서버 시각으로.
+	// 완료: POST   /api/check          오늘 체크 저장(routes/check.ts) — 1인 1일 1회, 중복이면 기존 값 반환. 판정일은 서버 시각으로. 참여 기간 밖이면 거절.
 	// 완료: POST   /api/copy           오늘 문구(routes/copy.ts) — 체크와 별도 요청이라 문구가 실패해도 체크는 남는다.
 	//                                  저장된 문구가 있으면 그대로 반환(재생성 금지).
 	//                                  실패했거나 한 줄 기록 없이 성공했으면 사전 생성 문구. 한 줄 기록을 쓴 성공자나 사전 생성 문구가 없으면 생성(5초, 재시도 없음) → 실패면 사전 생성 문구 → 없으면 공용 문구.
