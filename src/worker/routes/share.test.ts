@@ -71,6 +71,14 @@ async function recordView(shareId: string, viewerId: string | undefined, now = A
 
 const viewRows = () => db.sql.prepare("SELECT viewer_id, owner_id, first_viewed_at FROM views").all();
 
+function bet(ownerId: string, bettorId: string | null, pick: "success" | "fail", goalRound = 0, at = AT.getTime()) {
+	db.sql
+		.prepare("INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+		.run(ownerId, bettorId, goalRound, pick, at, at);
+}
+
+const editGoal = (userId: string) => db.sql.prepare("UPDATE goals SET text = '하루 1시간 운동', edited_at = 1 WHERE user_id = ?").run(userId);
+
 const shareEvents = () => writeDataPoint.mock.calls.map((c) => c[0]).filter((p) => p.indexes[0] === "share").map((p) => p.blobs[0]);
 const linkCount = () => (db.sql.prepare("SELECT COUNT(*) AS n FROM share_links").get() as { n: number }).n;
 
@@ -157,7 +165,7 @@ describe("0009 마이그레이션", () => {
 });
 
 describe("GET /api/share/:id", () => {
-	it("이름·목표·기간·기록판·오늘 체크 여부·남은 날만 내보낸다", async () => {
+	it("이름·목표·기간·기록판·오늘 체크 여부·남은 날·베팅 마감·베팅 수만 내보낸다", async () => {
 		const owner = await userWithGoal("민지", "2026-12-22");
 		const { body } = await myLink(owner);
 		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at, note) VALUES (?, '2026-12-22', 1, '비밀 기록')").run(owner);
@@ -175,7 +183,24 @@ describe("GET /api/share/:id", () => {
 				results: { "2026-12-22": "success", "2026-12-23": "fail" },
 				todayDone: true,
 				daysLeft: 8,
+				betDeadlineDate: null,
+				betCounts: { success: 0, fail: 0 },
 			},
+		});
+	});
+
+	it("베팅 수는 지금 목표에 건 것만 센다(건 사람이 탈퇴한 베팅 포함)", async () => {
+		const owner = await userWithGoal();
+		db.sql.prepare("UPDATE goals SET bet_deadline_date = '2026-12-26' WHERE user_id = ?").run(owner);
+		const { body } = await myLink(owner);
+		bet(owner, await user("가람"), "success");
+		editGoal(owner);
+		bet(owner, await user("나래"), "fail", 1);
+		bet(owner, await user("다솜"), "success", 1);
+		bet(owner, null, "fail", 1);
+		expect((await view(body.shareId as string)).body).toMatchObject({
+			betDeadlineDate: "2026-12-26",
+			betCounts: { success: 1, fail: 2 },
 		});
 	});
 
@@ -200,8 +225,26 @@ describe("POST /api/share/:id/view", () => {
 	it("로그인한 사람이 남의 링크를 열면 처음 연 시각을 남긴다", async () => {
 		const { owner, shareId } = await ownerLink();
 		const viewer = await user("가람");
-		expect(await recordView(shareId, viewer)).toEqual({ status: 200, body: { ok: true } });
+		expect(await recordView(shareId, viewer)).toEqual({ status: 200, body: { ok: true, myBet: null } });
 		expect(viewRows()).toEqual([{ viewer_id: viewer, owner_id: owner, first_viewed_at: AT.getTime() }]);
+	});
+
+	it("지금 목표에 건 내 베팅을 돌려준다", async () => {
+		const { owner, shareId } = await ownerLink();
+		const viewer = await user("가람");
+		bet(owner, viewer, "fail");
+		bet(owner, await user("나래"), "success");
+		expect((await recordView(shareId, viewer)).body).toEqual({ ok: true, myBet: { pick: "fail", updatedAt: AT.getTime() } });
+	});
+
+	it("목표가 바뀌면 고치기 전 목표에 건 베팅은 내 베팅이 아니다", async () => {
+		const { owner, shareId } = await ownerLink();
+		const viewer = await user("가람");
+		bet(owner, viewer, "fail");
+		editGoal(owner);
+		expect((await recordView(shareId, viewer)).body).toEqual({ ok: true, myBet: null });
+		bet(owner, viewer, "success", 1);
+		expect((await recordView(shareId, viewer)).body).toMatchObject({ myBet: { pick: "success" } });
 	});
 
 	it("다시 열어도 처음 시각을 그대로 둔다", async () => {

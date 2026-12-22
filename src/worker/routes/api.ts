@@ -68,7 +68,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 결과
 	// TODO: GET    /api/result         시즌 결과(1/1 04:00 전에는 '집계 중')
 	// 친구·베팅
-	// TODO: GET    /api/share/:id 에 베팅 상태
+	// 완료: GET    /api/share/:id 에 베팅 수·베팅 마감(routes/share.ts), 내 베팅은 POST /api/share/:id/view 응답으로
 	// 완료: POST   /api/bets           베팅(routes/bets.ts) — 성공/실패, 목표 회차당 1인 1회, 마감 전까지 바꿀 수 있음, 마감·참여 1일 확인. 고치기 전 목표에 건 베팅은 '목표 바뀜' 기록으로 남는다.
 	// 완료: GET    /api/bets/mine      나한테 건 베팅(routes/bets.ts)
 	// TODO: GET    /api/friends        친구들(내가 건 사람·나한테 건 사람)

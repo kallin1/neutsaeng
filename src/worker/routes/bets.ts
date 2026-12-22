@@ -23,7 +23,7 @@ export const CURRENT_GOAL_ROUND = "CASE WHEN g.edited_at IS NULL THEN 0 ELSE 1 E
 /** 내 목표에 건 베팅 목록 상한 */
 export const BETS_ON_ME_LIMIT = 100;
 
-interface BetRow {
+export interface BetRow {
 	pick: BetPick;
 	updated_at: number;
 }
@@ -49,7 +49,7 @@ export async function handlePlaceBet(request: Request, env: AppEnv, now = new Da
 	)
 		.bind(body.pick, now.getTime(), now.getTime(), bettorId, body.shareId, today)
 		.first<BetRow>();
-	if (saved) return json({ ok: true, bet: toView(saved) });
+	if (saved) return json({ ok: true, bet: betViewOf(saved) });
 
 	return betRejection(env.DB, bettorId, body.shareId, today);
 }
@@ -92,17 +92,23 @@ export async function handleBetsOnMe(request: Request, env: AppEnv, now = new Da
 	const goal = goalRes?.results[0] as { round: number } | undefined;
 	if (!goal) return fail(404, "no_goal");
 
-	const counts = (countsRes?.results ?? []) as { pick: BetPick; n: number }[];
 	const rows = (betsRes?.results ?? []) as { display_name: string | null; pick: BetPick; goal_round: number }[];
 	const body: BetsOnMe = {
-		counts: { success: 0, fail: 0, ...Object.fromEntries(counts.map((c) => [c.pick, c.n])) },
+		counts: betCountsOf(countsRes?.results),
 		bets: rows.map((r): BetOnMe => ({ name: r.display_name, pick: r.pick, goalChanged: r.goal_round < goal.round })),
 	};
 	return json({ ok: true, ...body });
 }
 
-function toView(row: BetRow): BetView {
+export function betViewOf(row: BetRow): BetView {
 	return { pick: row.pick, updatedAt: row.updated_at };
+}
+
+/** `SELECT pick, COUNT(*) AS n … GROUP BY pick` 결과 → 선택별 수(없는 쪽은 0) */
+export function betCountsOf(rows: unknown[] | undefined): Record<BetPick, number> {
+	const counts = { success: 0, fail: 0 };
+	for (const { pick, n } of (rows ?? []) as { pick: BetPick; n: number }[]) counts[pick] = n;
+	return counts;
 }
 
 async function readBetBody(request: Request): Promise<{ shareId: string; pick: BetPick } | null> {

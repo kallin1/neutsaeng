@@ -6,19 +6,20 @@
 //   - 정상: 200 { ok, ...ShareView }
 //   - 존재하지 않는 링크: 404
 // POST /api/share/:id/view — 남의 링크를 연 기록 남기기
-//   - 정상: 200 { ok }
+//   - 정상: 200 { ok, ...MyBetOnShare }
 //   - 비로그인: 401
 //   - 존재하지 않는 링크: 404
 // /s/:id — 친구 목표 공유 페이지(웹앱 index.html + 링크 미리보기 OG 메타)
 
 import { daysLeft, judgeDateOf } from "../../shared/day.ts";
 import { dayResultsOf } from "../../shared/me.ts";
-import { isShareId, type MyShareLink, type ShareView } from "../../shared/share.ts";
+import { isShareId, type MyBetOnShare, type MyShareLink, type ShareView } from "../../shared/share.ts";
 import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
 import { recordShare } from "../metrics.ts";
 import { shareMetaOf, shareMetaTags, type ShareMeta } from "../og.ts";
 import { getSessionUserId, toBase64Url } from "../session.ts";
+import { betCountsOf, betViewOf, CURRENT_GOAL_ROUND, type BetRow } from "./bets.ts";
 
 export async function handleMyShare(request: Request, env: AppEnv, now = new Date()): Promise<Response> {
 	const userId = await getSessionUserId(request, env, now);
@@ -57,6 +58,7 @@ interface OwnerRow {
 	text: string;
 	start_date: string;
 	end_date: string;
+	bet_deadline_date: string | null;
 }
 
 export async function handleGetShare(env: AppEnv, shareId: string, now = new Date()): Promise<Response> {
@@ -67,16 +69,24 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 
 	const owner = "(SELECT user_id FROM share_links WHERE id = ?)";
 	// 1번 왕복으로 다 읽는다.
-	const [ownerRes, checksRes, judgmentsRes] = await db.batch<unknown>([
+	const [ownerRes, checksRes, judgmentsRes, betsRes] = await db.batch<unknown>([
 		db
 			.prepare(
-				`SELECT u.display_name, g.text, g.start_date, g.end_date
+				`SELECT u.display_name, g.text, g.start_date, g.end_date, g.bet_deadline_date
 				 FROM share_links s JOIN users u ON u.id = s.user_id JOIN goals g ON g.user_id = s.user_id
 				 WHERE s.id = ?`,
 			)
 			.bind(shareId),
 		db.prepare(`SELECT judge_date FROM checks WHERE user_id = ${owner}`).bind(shareId),
 		db.prepare(`SELECT judge_date, success FROM judgments WHERE user_id = ${owner}`).bind(shareId),
+		db
+			.prepare(
+				`SELECT b.pick, COUNT(*) AS n
+				 FROM share_links s JOIN goals g ON g.user_id = s.user_id
+				 JOIN bets b ON b.owner_id = s.user_id AND b.goal_round = ${CURRENT_GOAL_ROUND}
+				 WHERE s.id = ? GROUP BY b.pick`,
+			)
+			.bind(shareId),
 	]);
 
 	const row = rows<OwnerRow>(ownerRes)[0];
@@ -91,6 +101,8 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 		results: dayResultsOf({ startDate: row.start_date, endDate: row.end_date, today, judgments, checkDates }),
 		todayDone: checkDates.has(today),
 		daysLeft: daysLeft(now),
+		betDeadlineDate: row.bet_deadline_date,
+		betCounts: betCountsOf(rows(betsRes)),
 	};
 	return json({ ok: true, ...view });
 }
@@ -103,7 +115,7 @@ export async function handleShareView(request: Request, env: AppEnv, shareId: st
 
 	const db = env.DB;
 	// 탈퇴 뒤 남은 토큰이나 개발용 사용자는 users 조인으로 걸러 외래 키 오류를 막는다.
-	const [, link] = await db.batch<{ found: number }>([
+	const [, link, bet] = await db.batch<unknown>([
 		db
 			.prepare(
 				`INSERT OR IGNORE INTO views (viewer_id, owner_id, first_viewed_at)
@@ -112,9 +124,19 @@ export async function handleShareView(request: Request, env: AppEnv, shareId: st
 			)
 			.bind(now.getTime(), viewerId, shareId),
 		db.prepare("SELECT 1 AS found FROM share_links WHERE id = ?").bind(shareId),
+		db
+			.prepare(
+				`SELECT b.pick, b.updated_at
+				 FROM share_links s JOIN goals g ON g.user_id = s.user_id
+				 JOIN bets b ON b.owner_id = s.user_id AND b.bettor_id = ? AND b.goal_round = ${CURRENT_GOAL_ROUND}
+				 WHERE s.id = ?`,
+			)
+			.bind(viewerId, shareId),
 	]);
 	if (!link?.results[0]) return notFound();
-	return json({ ok: true });
+	const myBet = rows<BetRow>(bet)[0];
+	const body: MyBetOnShare = { myBet: myBet ? betViewOf(myBet) : null };
+	return json({ ok: true, ...body });
 }
 
 /**
