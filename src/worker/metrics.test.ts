@@ -34,7 +34,7 @@ describe("routeLabel", () => {
 	it("모르는 경로는 묶어서 칸 값 종류가 늘지 않게 한다", () => {
 		expect(routeLabel("/api/zzz/123")).toBe("/api/other");
 		expect(routeLabel("/auth/evil")).toBe("/auth/other");
-		expect(routeLabel("/api/dev/judge")).toBe("/api/dev");
+		expect(routeLabel("/api/dev/judge")).toBe("/api/other");
 		expect(routeLabel("/wp-admin")).toBe("other");
 	});
 

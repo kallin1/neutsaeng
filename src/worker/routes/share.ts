@@ -108,7 +108,7 @@ export async function handleShareView(request: Request, env: AppEnv, shareId: st
 	if (!viewerId) return json({ ok: false, error: "unauthorized" }, { status: 401 });
 
 	const db = env.DB;
-	// 탈퇴 뒤 남은 토큰이나 개발용 사용자는 users 조인으로 걸러 외래 키 오류를 막는다.
+	// 탈퇴 뒤 남은 토큰은 users 조인으로 걸러 외래 키 오류를 막는다.
 	const [, link, bet] = await db.batch<unknown>([
 		db
 			.prepare(

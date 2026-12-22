@@ -4,7 +4,6 @@ import { handleBetsOnMe, handlePlaceBet } from "./bets.ts";
 import { handleCheck } from "./check.ts";
 import { handleClientError } from "./client-error.ts";
 import { handleCopy } from "./copy.ts";
-import { handleDevCopy } from "./dev-copy.ts";
 import { handleGoal } from "./goal.ts";
 import { handleFriends } from "./friends.ts";
 import { handleCronHealth, handleHealth } from "./health.ts";
@@ -50,9 +49,6 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 친구 목록(세션 사용자), 목표 공개 허용(세션 사용자)
 	if (url.pathname === "/api/friends" && request.method === "GET") return handleFriends(request, _env);
 	if (url.pathname === "/api/reveals" && request.method === "POST") return handleReveal(request, _env);
-
-	// 로컬 개발용: 아직 없는 목표 등록·체크·판정을 대신 채운다(운영에서는 404)
-	if (url.pathname.startsWith("/api/dev/")) return handleDevCopy(request, _env, url);
 
 	// TODO: health·공유 페이지 조회 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
 	//       D1 에는 행 단위 권한이 없어 이 검사가 유일한 경계다.

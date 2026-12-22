@@ -7,7 +7,6 @@ import { FieldHint, TextField } from "../components/TextField.tsx";
 import { goalErrorMessage, saveGoal } from "../goal.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
 import type { Me } from "../session.ts";
-import { useMockState } from "../state.tsx";
 import styles from "./Goal.module.css";
 
 /** 추천 칩 */
@@ -15,9 +14,8 @@ const GOAL_CHIPS = ["하루 30분 운동", "책 20쪽 읽기", "물 2리터 마�
 
 export function Goal() {
 	const navigate = useNavigate();
-	const state = useMockState();
-	// 로그인한 사용자는 서버에 저장된 이름으로 시작한다(로컬 개발용 사용자는 예시 이름).
-	const savedName = (useRouteLoaderData("session") as Me | undefined)?.displayName ?? state.name;
+	// 서버에 저장된 이름으로 시작한다.
+	const savedName = (useRouteLoaderData("session") as Me | undefined)?.displayName ?? "";
 	const [goal, setGoal] = useState("");
 	const [name, setName] = useState(savedName);
 	const [saving, setSaving] = useState(false);
@@ -35,7 +33,6 @@ export function Goal() {
 				if (named.error === "unauthorized") return navigate("/login");
 				return setNotice(nameErrorMessage(named.error));
 			}
-			state.setName(named.displayName);
 		}
 		const result = await saveGoal("POST", goal);
 		setSaving(false);
@@ -44,7 +41,6 @@ export function Goal() {
 			if (result.error === "unauthorized") return navigate("/login");
 			return setNotice(goalErrorMessage(result.error));
 		}
-		state.setGoal(result.goal.text);
 		navigate("/start");
 	};
 

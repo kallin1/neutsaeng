@@ -2,15 +2,13 @@ import { daysBetween, daysLeft, deadlineOf } from "../../shared/day.ts";
 import { CopyCard } from "../components/CopyCard.tsx";
 import { ShareCardFrame } from "../components/ShareCardFrame.tsx";
 import { monthDay } from "../format.ts";
-import { dayCard, homeScenarios } from "../mock.ts";
-import { useMockState } from "../state.tsx";
+import { cardGoal, dayCard } from "../mock.ts";
 import { CardPreview } from "./CardPreview.tsx";
 import styles from "./DayCard.module.css";
 
 /** Day 공유 카드(9:16) — 완료한 날의 칭찬 */
 export function DayCard() {
-	const { goal } = useMockState();
-	const { startDate, results } = homeScenarios.normal;
+	const { text: goal, startDate, results } = cardGoal;
 	const dayIndex = daysBetween(startDate, dayCard.judgeDate) + 1;
 	// 지난 날 성공 수 + 오늘(완료)
 	const successDays = Object.values(results).filter((r) => r === "success").length + 1;

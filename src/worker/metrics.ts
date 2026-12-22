@@ -87,7 +87,6 @@ export function statusClass(status: number): string {
  */
 export function routeLabel(pathname: string): string {
 	if (pathname.startsWith("/s/")) return "/s/:id";
-	if (pathname.startsWith("/api/dev/")) return "/api/dev";
 	if (/^\/api\/share\/[^/]+\/view$/.test(pathname)) return "/api/share/:id/view";
 	if (pathname.startsWith("/api/share/")) return "/api/share/:id";
 	if (KNOWN_ROUTES.has(pathname)) return pathname;

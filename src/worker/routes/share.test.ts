@@ -25,7 +25,6 @@ function env(): AppEnv {
 	return {
 		DB: db.d1,
 		APP_ORIGIN: PROD,
-		DEV_MODE: "0",
 		SESSION_SIGNING_KEY: "test-signing-key",
 		EVENTS: { writeDataPoint },
 	} as unknown as AppEnv;

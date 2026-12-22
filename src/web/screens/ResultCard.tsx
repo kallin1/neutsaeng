@@ -1,13 +1,12 @@
 import { RELEASE_DATE, SEASON_LAST_DAY } from "../../shared/day.ts";
 import { monthDay } from "../format.ts";
-import { seasonResult } from "../mock.ts";
-import { useMockState } from "../state.tsx";
+import { cardGoal, seasonResult } from "../mock.ts";
 import { CardPreview } from "./CardPreview.tsx";
 import styles from "./ResultCard.module.css";
 
 /** 결과 카드(1/1, 9:16) — 시즌 결산 */
 export function ResultCard() {
-	const { goal } = useMockState();
+	const goal = cardGoal.text;
 	const { days, closing, correctBettors } = seasonResult;
 	const successCount = days.filter((d) => d.result === "success").length;
 

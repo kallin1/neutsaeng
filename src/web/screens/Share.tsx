@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { boardStartOf, daysLeft, judgeDateOf } from "../../shared/day.ts";
+import { boardStartOf } from "../../shared/day.ts";
 import type { BetPick } from "../../shared/bet.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { betDeadlineText, betErrorMessage, betPercents, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
@@ -13,29 +13,21 @@ import { RecordBoard } from "../components/RecordBoard.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { SocialButton } from "../components/SocialButton.tsx";
 import { TopBar } from "../components/TopBar.tsx";
-import { devToolsEnabled } from "../copyApi.ts";
 import { googleLogin, loginPath } from "../login.ts";
-import { friends, shareBet, shareScenarios, type Friend } from "../mock.ts";
 import { fetchShare, recordShareView } from "../shareApi.ts";
-import { useMockState } from "../state.tsx";
 import styles from "./Share.module.css";
 
-/**
- * 서버 데이터(real)로 그린다. 로컬 개발에서 링크가 없고 예시 친구 ID(/s/1 등)면 시안 예시(mock)로 그린다.
- * 없는 링크면 랜딩으로 보낸다.
- */
+/** 없는 링크면 랜딩으로 보낸다. */
 type Source =
 	| { kind: "loading" }
 	/** myBet: 내 베팅. 열람 기록 응답이 오기 전이면 undefined, 로그인 안 했으면 null */
 	| { kind: "real"; share: ShareView; myBet: BetPick | null | undefined }
-	| { kind: "mock"; friend: Friend }
 	| { kind: "missing" }
 	| { kind: "error" };
 
 /** 친구 목표 공유 페이지. 로그인 없이 열린다. */
 export function Share() {
 	const { id = "" } = useParams();
-	const { shareState } = useMockState();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 
 	useEffect(() => {
@@ -48,8 +40,6 @@ export function Share() {
 				});
 				return setSource({ kind: "real", share: r.share, myBet: undefined });
 			}
-			const friend = devToolsEnabled ? friends.find((f) => f.id === id) : undefined;
-			if (friend) return setSource({ kind: "mock", friend });
 			setSource(r.error === "not_found" ? { kind: "missing" } : { kind: "error" });
 		});
 		return () => {
@@ -69,7 +59,7 @@ export function Share() {
 		);
 	}
 
-	const page = source.kind === "real" ? realPage(source.share) : mockPage(source.friend, shareState);
+	const page = realPage(source.share);
 	const cells = boardCells({
 		seasonStart: boardStartOf(page.startDate),
 		startDate: page.startDate,
@@ -103,11 +93,7 @@ export function Share() {
 				</div>
 			</Card>
 
-			{source.kind === "real" ? (
-				<RealBet shareId={id} share={source.share} viewedBet={source.myBet} />
-			) : (
-				<MockBet key={shareState} name={page.name} left={page.left} open={shareState === "open"} />
-			)}
+			<RealBet shareId={id} share={source.share} viewedBet={source.myBet} />
 		</Screen>
 	);
 }
@@ -132,19 +118,6 @@ function realPage(share: ShareView): SharePage {
 		results: share.results,
 		todayDone: share.todayDone,
 		left: share.daysLeft,
-	};
-}
-
-function mockPage(friend: Friend, shareState: keyof typeof shareScenarios): SharePage {
-	const scenario = shareScenarios[shareState];
-	return {
-		name: friend.name,
-		goal: friend.goal,
-		startDate: scenario.startDate,
-		today: judgeDateOf(scenario.now),
-		results: scenario.results,
-		todayDone: scenario.todayDone,
-		left: daysLeft(scenario.now),
 	};
 }
 
@@ -190,22 +163,6 @@ function RealBet({ shareId, share, viewedBet }: { shareId: string; share: ShareV
 	);
 }
 
-/** 시안 예시. 로그인 없이 건 것처럼 보여준다. */
-function MockBet({ name, left, open }: { name: string; left: number; open: boolean }) {
-	const [saved, setSaved] = useState<BetPick | null>(null);
-	if (!open) return <BetClosed counts={shareBet.closedCounts} left={left} />;
-	return (
-		<BetOpen
-			name={name}
-			counts={shareBet.openCounts}
-			saved={saved}
-			place={async () => "login"}
-			onMockLogin={setSaved}
-			deadlineNote={shareBet.deadlineNote}
-		/>
-	);
-}
-
 type PlaceOutcome = "saved" | "login" | { notice: string };
 
 interface BetOpenProps {
@@ -215,14 +172,13 @@ interface BetOpenProps {
 	/** 내가 지금 건 쪽 */
 	saved: BetPick | null;
 	place: (pick: BetPick) => Promise<PlaceOutcome>;
-	/** 로그인 뒤 돌아올 공유 페이지. 없으면(시안 예시) 로그인 버튼이 onMockLogin 을 부른다. */
-	next?: string;
-	onMockLogin?: (pick: BetPick) => void;
+	/** 로그인 뒤 돌아올 공유 페이지 */
+	next: string;
 	deadlineNote: string;
 }
 
 /** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 비율을 보여 주고 다른 쪽을 고르면 "이걸로 바꾼다". */
-function BetOpen({ name, counts, saved, place, next, onMockLogin, deadlineNote }: BetOpenProps) {
+function BetOpen({ name, counts, saved, place, next, deadlineNote }: BetOpenProps) {
 	const [pick, setPick] = useState<BetPick | null>(saved);
 	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
@@ -243,14 +199,9 @@ function BetOpen({ name, counts, saved, place, next, onMockLogin, deadlineNote }
 		if (outcome === "login") setSheet(true);
 		else if (outcome !== "saved") setNotice(outcome.notice);
 	};
-	const confirmMock = () => {
-		setSheet(false);
-		if (pick) onMockLogin?.(pick);
-	};
 	// OAuth 는 제공자 화면을 거쳐 돌아오므로 fetch 가 아니라 페이지를 이동한다.
-	const kakao = () => (next ? window.location.assign(loginPath("kakao", next)) : confirmMock());
+	const kakao = () => window.location.assign(loginPath("kakao", next));
 	const google = () => {
-		if (!next) return confirmMock();
 		const target = googleLogin(navigator.userAgent, window.location.origin, next);
 		if (target.kind === "navigate") window.location.assign(target.url);
 		else setNotice("이 앱 안의 브라우저에서는 Google 로그인이 막혀 있어요. 메뉴에서 '다른 브라우저로 열기'를 눌러 주세요.");

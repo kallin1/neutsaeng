@@ -12,5 +12,3 @@ ALERT_WEBHOOK_URL=
 # 감시 사용량 조회(D1 한도, OpenAI 예산). 비우거나 0 이면 그 조회를 끈다. 로컬에서는 보통 비워 둔다.
 CF_ANALYTICS_TOKEN=
 OPENAI_ADMIN_KEY=
-# 로컬 개발 표시(로그인 없이 개발용 사용자, /api/dev/* 열기). 로컬 전용 값이다. 운영 비밀값에는 0 으로 등록한다.
-DEV_MODE=1

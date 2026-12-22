@@ -2,18 +2,6 @@ import { deadlineOf, judgeDateOf } from "../shared/day.ts";
 import { getCookie, serializeCookie } from "./cookie.ts";
 import type { AppEnv } from "./env.ts";
 
-/** 로컬 개발에서 로그인 없이 쓰는 고정 사용자 */
-export const DEV_USER_ID = "dev-local";
-
-/**
- * 로컬 개발인지. 참이면 로그인 없이 개발용 사용자로 대신하고 /api/dev/* 가 열린다.
- * APP_ORIGIN 은 빌드 모드로 정해져 개발 모드로 잘못 배포하면 운영에서도 참이 되므로,
- * DEV_MODE=1 까지 있어야 한다(로컬 .dev.vars 는 1, 운영 비밀값은 0 으로 등록한다).
- */
-export function isLocalDev(env: AppEnv): boolean {
-	return env.DEV_MODE === "1" && env.APP_ORIGIN.startsWith("http://localhost");
-}
-
 /** 액세스 토큰은 짧게 두고, 만료되면 리프레시 토큰으로 새로 받는다(탈퇴·로그아웃이 다른 기기에 늦게 닿는 시간을 줄이려고). */
 export const ACCESS_TTL_MS = 15 * 60 * 1000;
 /** 시즌(~12/31)과 결과 공개(1/1)를 다시 로그인하지 않고 넘길 수 있는 길이 */
@@ -24,18 +12,8 @@ export const REFRESH_COOKIE = "ns_rt";
 /** 리프레시 토큰은 갱신·로그아웃 요청에만 실려 가게 한다. */
 const REFRESH_COOKIE_PATH = "/auth";
 
-/**
- * 요청한 사람의 user_id. 로그인 안 했으면 null(API 는 401).
- * 로컬에서는 세션이 없을 때만 개발용 사용자로 대신한다(운영에서는 절대 대신하지 않는다).
- */
+/** 요청한 사람의 user_id(액세스 토큰 쿠키). 로그인 안 했으면 null(API 는 401). */
 export async function getSessionUserId(request: Request, env: AppEnv, now = new Date()): Promise<string | null> {
-	const userId = await readSessionUserId(request, env, now);
-	if (userId) return userId;
-	return isLocalDev(env) ? DEV_USER_ID : null;
-}
-
-/** 세션 쿠키만 본다(개발용 사용자로 대신하지 않는다). 탈퇴처럼 실제 계정이 있어야 하는 요청에 쓴다. */
-export async function readSessionUserId(request: Request, env: AppEnv, now = new Date()): Promise<string | null> {
 	const token = getCookie(request.headers.get("cookie"), ACCESS_COOKIE);
 	if (!token || !env.SESSION_SIGNING_KEY) return null;
 	return verifyAccessToken(token, env.SESSION_SIGNING_KEY, now);
