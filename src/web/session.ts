@@ -49,6 +49,25 @@ export async function logout(): Promise<void> {
 	await fetch("/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
 }
 
+export type JoinResult = { ok: true; next: string } | { ok: false; error: string };
+
+/** 가입(POST /auth/join). 401 은 가입 쿠키가 만료된 것이라 세션 갱신을 거치지 않는다. */
+export async function join(displayName: string, over14: boolean): Promise<JoinResult> {
+	try {
+		const res = await fetch("/auth/join", {
+			method: "POST",
+			credentials: "same-origin",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ displayName, over14 }),
+		});
+		const body = (await res.json()) as Partial<{ next: string; error: string }>;
+		if (res.ok && body.next) return { ok: true, next: body.next };
+		return { ok: false, error: body.error ?? "server" };
+	} catch {
+		return { ok: false, error: "network" };
+	}
+}
+
 /** 탈퇴. 서버가 소셜 연결을 해제하고 데이터를 지운다. 성공하면 true(네트워크 오류는 false). */
 export async function withdraw(): Promise<boolean> {
 	try {

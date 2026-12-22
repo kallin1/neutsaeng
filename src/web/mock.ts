@@ -130,8 +130,6 @@ export interface Friend {
 	startDate: string;
 	results: Readonly<Record<string, DayResult>>;
 	todayDone: boolean;
-	/** 이름 옆 상태 칩 */
-	chip: { label: string; tone: "white" | "pink" | "orange" };
 	/** 내가 이 친구에게 건 베팅(없으면 "목표 보기") */
 	myBet: "success" | "fail" | null;
 }
@@ -147,7 +145,6 @@ export const friends: Friend[] = [
 		startDate: "2026-12-23",
 		results: { "2026-12-23": "success" },
 		todayDone: false,
-		chip: { label: "오늘 아직", tone: "white" },
 		myBet: "success",
 	},
 	{
@@ -157,7 +154,6 @@ export const friends: Friend[] = [
 		startDate: "2026-12-22",
 		results: { "2026-12-22": "success", "2026-12-23": "fail" },
 		todayDone: true,
-		chip: { label: "오늘 완료", tone: "pink" },
 		myBet: null,
 	},
 	{
@@ -167,7 +163,6 @@ export const friends: Friend[] = [
 		startDate: "2026-12-22",
 		results: { "2026-12-22": "fail", "2026-12-23": "fail" },
 		todayDone: false,
-		chip: { label: "오늘 아직", tone: "white" },
 		myBet: "fail",
 	},
 	{
@@ -177,7 +172,6 @@ export const friends: Friend[] = [
 		startDate: "2026-12-22",
 		results: { "2026-12-22": "success", "2026-12-23": "fail" },
 		todayDone: false,
-		chip: { label: "어제 실패", tone: "orange" },
 		myBet: null,
 	},
 ];
@@ -211,22 +205,20 @@ export const shareScenarios: Record<
 
 /** 공유 페이지 베팅 — 확정 후 보이는 비율, 마감 후 집계, 마감 안내(참여 일수의 절반째 날 판정 전까지) */
 export const shareBet = {
-	afterLockPercent: { success: 62, fail: 38 },
+	openCounts: { success: 5, fail: 3 },
 	closedCounts: { success: 8, fail: 5 },
-	deadlineNote: "한 번만 걸 수 있어요 · 12/27 새벽 4시 마감",
+	deadlineNote: "마감 전까지 바꿀 수 있어요 · 12/27 새벽 4시 마감",
 };
 
 /** 나한테 건 베팅 */
 export const myBets = {
 	list: [
-		{ name: "수현", bet: "success", cheered: true },
-		{ name: "태오", bet: "fail", cheered: false },
-		{ name: "민지", bet: "success", cheered: true },
-		{ name: "하은", bet: "fail", cheered: false },
+		{ name: "수현", pick: "success", goalChanged: false },
+		{ name: "태오", pick: "fail", goalChanged: false },
+		{ name: "민지", pick: "success", goalChanged: false },
+		{ name: "하은", pick: "fail", goalChanged: true },
 	] as const,
-	/** 목록에 안 보이는 나머지 */
-	moreCount: 4,
-	counts: { success: 5, fail: 3 },
+	counts: { success: 2, fail: 1 },
 	/** 마감 안내(참여 일수의 절반째 날 판정 전까지) */
 	closedNote: "내 5일째 판정(12/27 새벽 4시)까지만 걸 수 있었어요.",
 };

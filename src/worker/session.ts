@@ -152,6 +152,18 @@ export async function verifyAccessToken(token: string, key: string, now: Date): 
 	return idBytes ? new TextDecoder().decode(idBytes) : null;
 }
 
+/** 세션 서명 키로 다른 값(가입 쿠키)에 서명한다. 메시지 앞에 용도를 붙여 액세스 토큰과 서로 바꿔 쓸 수 없게 한다. */
+export async function signWithSessionKey(env: AppEnv, message: string): Promise<string> {
+	const sig = await crypto.subtle.sign("HMAC", await hmacKey(signingKey(env)), utf8(message));
+	return toBase64Url(new Uint8Array(sig));
+}
+
+export async function verifyWithSessionKey(env: AppEnv, message: string, sig: string): Promise<boolean> {
+	const sigBytes = fromBase64Url(sig);
+	if (!sigBytes || !env.SESSION_SIGNING_KEY) return false;
+	return crypto.subtle.verify("HMAC", await hmacKey(env.SESSION_SIGNING_KEY), sigBytes, utf8(message));
+}
+
 let cachedKey: { raw: string; key: Promise<CryptoKey> } | undefined;
 
 function hmacKey(raw: string): Promise<CryptoKey> {

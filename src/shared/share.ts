@@ -1,3 +1,4 @@
+import type { BetPick, BetView } from "./bet.ts";
 import type { DayResult } from "./me.ts";
 
 /** 공유 링크 ID: base64url 16바이트(22자). 로그인 후 돌아갈 경로(next) 검사에도 쓴다. */
@@ -32,4 +33,14 @@ export interface ShareView {
 	todayDone: boolean;
 	/** 오늘 포함 시즌 남은 날 수 */
 	daysLeft: number;
+	/** 이 판정일의 판정 시각에 베팅이 마감된다. 참여 1일이면 베팅이 없어 null */
+	betDeadlineDate: string | null;
+	/** 지금 목표에 건 베팅 수 */
+	betCounts: Record<BetPick, number>;
+}
+
+/** POST /api/share/:id/view 응답 */
+export interface MyBetOnShare {
+	/** 지금 목표에 건 내 베팅. 안 걸었거나 자기 링크면 null */
+	myBet: BetView | null;
 }

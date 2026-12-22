@@ -7,7 +7,7 @@ import { createUser } from "../accounts.ts";
 import { createTestD1, type TestD1 } from "../ai/d1-sqlite.test-helper.ts";
 import type { AppEnv } from "../env.ts";
 import { issueSession } from "../session.ts";
-import { createShareLinkStmt, handleGetShare, handleMyShare, handleShare, shareMetaFor } from "./share.ts";
+import { createShareLinkStmt, handleGetShare, handleMyShare, handleShare, handleShareView, shareMetaFor } from "./share.ts";
 
 const PROD = "https://neutsaeng.conoz.workers.dev";
 const kst = (s: string) => new Date(`${s}+09:00`);
@@ -61,6 +61,23 @@ async function view(shareId: string, now = AT) {
 	const res = await handleGetShare(env(), shareId, now);
 	return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
+
+async function recordView(shareId: string, viewerId: string | undefined, now = AT) {
+	const headers: Record<string, string> = {};
+	if (viewerId) headers.cookie = await cookieOf(viewerId);
+	const res = await handleShareView(new Request(`${PROD}/api/share/${shareId}/view`, { method: "POST", headers }), env(), shareId, now);
+	return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+const viewRows = () => db.sql.prepare("SELECT viewer_id, owner_id, first_viewed_at FROM views").all();
+
+function bet(ownerId: string, bettorId: string | null, pick: "success" | "fail", goalRound = 0, at = AT.getTime()) {
+	db.sql
+		.prepare("INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+		.run(ownerId, bettorId, goalRound, pick, at, at);
+}
+
+const editGoal = (userId: string) => db.sql.prepare("UPDATE goals SET text = '하루 1시간 운동', edited_at = 1 WHERE user_id = ?").run(userId);
 
 const shareEvents = () => writeDataPoint.mock.calls.map((c) => c[0]).filter((p) => p.indexes[0] === "share").map((p) => p.blobs[0]);
 const linkCount = () => (db.sql.prepare("SELECT COUNT(*) AS n FROM share_links").get() as { n: number }).n;
@@ -148,7 +165,7 @@ describe("0009 마이그레이션", () => {
 });
 
 describe("GET /api/share/:id", () => {
-	it("이름·목표·기간·기록판·오늘 체크 여부·남은 날만 내보낸다", async () => {
+	it("이름·목표·기간·기록판·오늘 체크 여부·남은 날·베팅 마감·베팅 수만 내보낸다", async () => {
 		const owner = await userWithGoal("민지", "2026-12-22");
 		const { body } = await myLink(owner);
 		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at, note) VALUES (?, '2026-12-22', 1, '비밀 기록')").run(owner);
@@ -166,7 +183,24 @@ describe("GET /api/share/:id", () => {
 				results: { "2026-12-22": "success", "2026-12-23": "fail" },
 				todayDone: true,
 				daysLeft: 8,
+				betDeadlineDate: null,
+				betCounts: { success: 0, fail: 0 },
 			},
+		});
+	});
+
+	it("베팅 수는 지금 목표에 건 것만 센다(건 사람이 탈퇴한 베팅 포함)", async () => {
+		const owner = await userWithGoal();
+		db.sql.prepare("UPDATE goals SET bet_deadline_date = '2026-12-26' WHERE user_id = ?").run(owner);
+		const { body } = await myLink(owner);
+		bet(owner, await user("가람"), "success");
+		editGoal(owner);
+		bet(owner, await user("나래"), "fail", 1);
+		bet(owner, await user("다솜"), "success", 1);
+		bet(owner, null, "fail", 1);
+		expect((await view(body.shareId as string)).body).toMatchObject({
+			betDeadlineDate: "2026-12-26",
+			betCounts: { success: 1, fail: 2 },
 		});
 	});
 
@@ -178,6 +212,85 @@ describe("GET /api/share/:id", () => {
 	it("없는 ID 와 형식이 다른 ID 는 404", async () => {
 		expect((await view("AbCdEfGhIjKlMnOpQr_-09")).status).toBe(404);
 		expect((await view("short")).status).toBe(404);
+	});
+});
+
+describe("POST /api/share/:id/view", () => {
+	async function ownerLink(name = "민지") {
+		const owner = await userWithGoal(name);
+		const { body } = await myLink(owner);
+		return { owner, shareId: body.shareId as string };
+	}
+
+	it("로그인한 사람이 남의 링크를 열면 처음 연 시각을 남긴다", async () => {
+		const { owner, shareId } = await ownerLink();
+		const viewer = await user("가람");
+		expect(await recordView(shareId, viewer)).toEqual({ status: 200, body: { ok: true, myBet: null } });
+		expect(viewRows()).toEqual([{ viewer_id: viewer, owner_id: owner, first_viewed_at: AT.getTime() }]);
+	});
+
+	it("지금 목표에 건 내 베팅을 돌려준다", async () => {
+		const { owner, shareId } = await ownerLink();
+		const viewer = await user("가람");
+		bet(owner, viewer, "fail");
+		bet(owner, await user("나래"), "success");
+		expect((await recordView(shareId, viewer)).body).toEqual({ ok: true, myBet: { pick: "fail", updatedAt: AT.getTime() } });
+	});
+
+	it("목표가 바뀌면 고치기 전 목표에 건 베팅은 내 베팅이 아니다", async () => {
+		const { owner, shareId } = await ownerLink();
+		const viewer = await user("가람");
+		bet(owner, viewer, "fail");
+		editGoal(owner);
+		expect((await recordView(shareId, viewer)).body).toEqual({ ok: true, myBet: null });
+		bet(owner, viewer, "success", 1);
+		expect((await recordView(shareId, viewer)).body).toMatchObject({ myBet: { pick: "success" } });
+	});
+
+	it("다시 열어도 처음 시각을 그대로 둔다", async () => {
+		const { shareId } = await ownerLink();
+		const viewer = await user("가람");
+		await recordView(shareId, viewer);
+		await recordView(shareId, viewer, kst("2026-12-26T21:00:00"));
+		expect(viewRows()).toMatchObject([{ first_viewed_at: AT.getTime() }]);
+	});
+
+	it("자기 링크는 남기지 않는다", async () => {
+		const { owner, shareId } = await ownerLink();
+		expect((await recordView(shareId, owner)).status).toBe(200);
+		expect(viewRows()).toEqual([]);
+	});
+
+	it("로그인 안 했으면 401 이고 남기지 않는다", async () => {
+		const { shareId } = await ownerLink();
+		expect((await recordView(shareId, undefined)).status).toBe(401);
+		expect(viewRows()).toEqual([]);
+	});
+
+	it("존재하지 않는 링크와 형식이 다른 ID 는 404", async () => {
+		const viewer = await user("가람");
+		expect((await recordView("AbCdEfGhIjKlMnOpQr_-09", viewer)).status).toBe(404);
+		expect((await recordView("short", viewer)).status).toBe(404);
+	});
+
+	it("탈퇴한 뒤 남은 토큰으로 열면 오류 없이 남기지 않는다", async () => {
+		const { shareId } = await ownerLink();
+		const viewer = await user("가람");
+		const cookie = await cookieOf(viewer);
+		db.sql.prepare("DELETE FROM users WHERE id = ?").run(viewer);
+		const res = await handleShareView(new Request(`${PROD}/api/share/${shareId}/view`, { method: "POST", headers: { cookie } }), env(), shareId, AT);
+		expect(res.status).toBe(200);
+		expect(viewRows()).toEqual([]);
+	});
+
+	it("어느 한쪽이 탈퇴하면 기록이 지워진다", async () => {
+		const a = await ownerLink("가람");
+		const b = await ownerLink("나래");
+		await recordView(a.shareId, b.owner);
+		await recordView(b.shareId, a.owner);
+		expect(viewRows()).toHaveLength(2);
+		db.sql.prepare("DELETE FROM users WHERE id = ?").run(a.owner);
+		expect(viewRows()).toEqual([]);
 	});
 });
 

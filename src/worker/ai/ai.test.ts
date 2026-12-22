@@ -297,3 +297,73 @@ describe("getCopy", () => {
 		expect(d.fetch).not.toHaveBeenCalled();
 	});
 });
+
+describe("베팅 현황", () => {
+	function addBettor(id: string, name: string) {
+		db.sql.prepare("INSERT INTO users (id, display_name, created_at) VALUES (?, ?, 0)").run(id, name);
+	}
+
+	function addBet(ownerId: string, bettorId: string | null, pick: "success" | "fail", at: number, goalRound = 0) {
+		db.sql
+			.prepare("INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?)")
+			.run(ownerId, bettorId, goalRound, pick, at);
+	}
+
+	const setDeadline = (id: string, date: string) => db.sql.prepare("UPDATE goals SET bet_deadline_date = ? WHERE user_id = ?").run(date, id);
+
+	function promptData(d: ReturnType<typeof deps>, call = 0): { bets: unknown } {
+		const body = JSON.parse((d.fetch.mock.calls[call]![1] as RequestInit).body as string) as { input: { content: string }[] };
+		return JSON.parse(body.input.at(-1)!.content) as { bets: unknown };
+	}
+
+	/** 사람 다섯이 건다: 탈퇴(이름 없음), 기본 이름, 이름 셋(최근 순 다솜·나래·가람). 고치기 전 목표에 건 사람은 세지 않는다. */
+	function addBets(ownerId: string) {
+		for (const [id, name] of [["b1", "가람"], ["b2", "나래"], ["b3", "다솜"], ["b4", "참여자"], ["b5", "라온"]] as const) addBettor(id, name);
+		addBet(ownerId, "b1", "success", 1);
+		addBet(ownerId, "b2", "fail", 2);
+		addBet(ownerId, "b3", "success", 3);
+		addBet(ownerId, "b4", "fail", 4);
+		addBet(ownerId, null, "fail", 5);
+		db.sql.prepare("UPDATE goals SET edited_at = 1 WHERE user_id = ?").run(ownerId);
+		db.sql.prepare("UPDATE bets SET goal_round = 1 WHERE owner_id = ?").run(ownerId);
+		addBet(ownerId, "b5", "success", 9, 0);
+	}
+
+	const expected = { success: 2, fail: 3, bettorNames: ["다솜", "나래", "가람"] };
+
+	it("사전 생성은 베팅 마감일이 지난 사람만 지금 목표에 건 베팅 수와 최근 이름 셋을 넣는다", async () => {
+		addUser("closed");
+		setDeadline("closed", "2026-12-23");
+		addBets("closed");
+		const d = deps(async () => pregenOk());
+		await runPregen(d);
+		expect(promptData(d).bets).toEqual(expected);
+	});
+
+	it("사전 생성은 베팅 마감일 당일(아직 바뀔 수 있음)이면 넣지 않는다", async () => {
+		addUser("open");
+		setDeadline("open", TODAY);
+		addBets("open");
+		const d = deps(async () => pregenOk());
+		await runPregen(d);
+		expect(promptData(d).bets).toBeNull();
+	});
+
+	it("조회 시점 생성은 마감 전이어도 지금 값을 넣는다", async () => {
+		addUser("u");
+		setDeadline("u", "2026-12-26");
+		addBets("u");
+		addCheck("u", TODAY);
+		const d = deps(async () => aiBody({ text: "새 칭찬", meme: null }));
+		expect(await getCopy(d, "u", TODAY)).toMatchObject({ source: "ai" });
+		expect(promptData(d).bets).toEqual(expected);
+	});
+
+	it("건 사람이 없으면 넣지 않는다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		const d = deps(async () => aiBody({ text: "새 칭찬", meme: null }));
+		await getCopy(d, "u", TODAY);
+		expect(promptData(d).bets).toBeNull();
+	});
+});

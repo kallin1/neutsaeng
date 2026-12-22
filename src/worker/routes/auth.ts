@@ -1,7 +1,17 @@
-import { createUser, findAccount, saveGoogleRefreshToken, tokenContext } from "../accounts.ts";
-import type { AppEnv } from "../env.ts";
+import { isNameAllowed } from "../../copy/index.ts";
+import { normalizeDisplayName } from "../../shared/me.ts";
 import { shareIdFromNext } from "../../shared/share.ts";
+import {
+	createUser,
+	findAccount,
+	saveGoogleRefreshToken,
+	sealGoogleRefreshToken,
+	storeSealedGoogleRefreshToken,
+	tokenContext,
+} from "../accounts.ts";
+import type { AppEnv } from "../env.ts";
 import { json, notFound, redirect } from "../http.ts";
+import { clearJoinCookie, joinCookie, readJoinCookie } from "../join-cookie.ts";
 import { recordShare } from "../metrics.ts";
 import {
 	authorizeUrl,
@@ -12,6 +22,7 @@ import {
 	readOAuthCookie,
 	revokeGoogle,
 	unlinkKakao,
+	type OAuthCookieValue,
 	type OAuthDeps,
 	type Provider,
 	type ProviderIdentity,
@@ -30,14 +41,15 @@ export async function handleAuth(request: Request, env: AppEnv, url: URL, deps: 
 	}
 
 	const post = request.method === "POST" ? url.pathname : null;
-	if (post === "/auth/refresh" || post === "/auth/logout" || post === "/auth/withdraw") {
+	if (post === "/auth/refresh" || post === "/auth/logout" || post === "/auth/withdraw" || post === "/auth/join") {
 		if (!isSameOrigin(request, env)) return json({ ok: false, error: "forbidden" }, { status: 403 });
 		if (post === "/auth/refresh") return refresh(request, env, deps);
 		if (post === "/auth/logout") return logout(request, env);
+		if (post === "/auth/join") return join(request, env, deps);
 		return withdraw(request, env, deps);
 	}
 
-	// TODO: 가입 확인 — 만 14세 이상, 약관·개인정보 동의(AI 문구용 데이터가 OpenAI(국외)로 전송됨 고지)
+	// TODO: 가입 확인 — 약관·개인정보 동의(AI 문구용 데이터가 OpenAI(국외)로 전송됨 고지)
 	return notFound();
 }
 
@@ -99,7 +111,7 @@ async function handleCallback(
 	if (!identity) return fail("provider");
 
 	try {
-		return await finishLogin(env, provider, identity, saved.shareId, deps, cleared);
+		return await finishLogin(env, provider, identity, saved, deps, cleared);
 	} catch (e) {
 		console.log(JSON.stringify({ event: "auth.login_failed", provider, error: e instanceof Error ? e.message : "unknown" }));
 		return fail("server");
@@ -110,23 +122,77 @@ async function finishLogin(
 	env: AppEnv,
 	provider: Provider,
 	identity: ProviderIdentity,
-	shareId: string | null,
+	saved: OAuthCookieValue,
 	deps: OAuthDeps,
 	cleared: string,
 ): Promise<Response> {
 	const now = deps.now();
+	const shareId = saved.shareId;
 	const found = await findAccount(env.DB, provider, identity.providerUserId);
-	const userId = found?.userId ?? (await createUser(env.DB, provider, identity.providerUserId, now));
+	// 처음 보는 계정은 아직 만들지 않고 가입 화면에서 이름과 나이 확인을 받는다.
+	if (!found) {
+		// 전에 동의만 하고 가입을 마치지 않은 구글 계정은 토큰을 다시 주지 않아, 탈퇴 때 연결을 해제할 수 있게 한 번 더 동의받는다.
+		if (provider === "google" && !identity.refreshToken && !saved.consent) {
+			const state = newState();
+			return redirect(authorizeUrl(env, provider, state, true), [oauthCookie(env, provider, state, shareId, true)]);
+		}
+		const refreshTokenEnc =
+			provider === "google" && identity.refreshToken
+				? await sealGoogleRefreshToken(env.PROVIDER_TOKEN_KEY, identity.providerUserId, identity.refreshToken)
+				: null;
+		const pending = { provider, providerUserId: identity.providerUserId, shareId, refreshTokenEnc };
+		return redirect("/join", [cleared, await joinCookie(env, pending, now)]);
+	}
 	if (provider === "google" && identity.refreshToken) {
 		await saveGoogleRefreshToken(env.DB, env.PROVIDER_TOKEN_KEY, identity.providerUserId, identity.refreshToken);
 	}
-	const cookies = await issueSession(env, userId, now);
-	// 공유 페이지에서 로그인했으면 그리로 돌아간다. 목표가 없는 새 사용자도 목표 없이 베팅할 수 있으므로 공유 페이지로.
-	if (shareId) {
-		if (!found) recordShare(env, "signup");
-		return redirect(`/s/${shareId}`, [cleared, ...cookies]);
+	const cookies = await issueSession(env, found.userId, now);
+	return redirect(afterLoginPath(shareId, found.hasGoal), [cleared, ...cookies]);
+}
+
+/** 공유 페이지에서 로그인했으면 그리로 돌아간다. 목표가 없는 새 사용자도 목표 없이 베팅할 수 있으므로 공유 페이지로. */
+function afterLoginPath(shareId: string | null, hasGoal: boolean): string {
+	if (shareId) return `/s/${shareId}`;
+	return hasGoal ? "/home" : "/goal";
+}
+
+/**
+ * POST /auth/join — 가입 쿠키의 소셜 계정으로 사용자를 만들고 로그인한다. body { displayName, over14: true }
+ *   - 정상: 200 { ok, next }  next 는 돌아갈 공유 페이지나 목표 등록
+ *   - 가입 쿠키 없음·위조·만료: 401 join_expired (다시 로그인)
+ *   - 이름: 400 bad_name / blocked_name (PATCH /api/me 와 같은 규칙)
+ *   - 만 14세 이상 확인 없음: 400 age_not_confirmed
+ * 그 사이 같은 계정이 가입됐으면(다른 탭 등) 새로 만들지 않고 그 사용자로 로그인한다.
+ */
+async function join(request: Request, env: AppEnv, deps: OAuthDeps): Promise<Response> {
+	const now = deps.now();
+	const pending = await readJoinCookie(request, env, now);
+	if (!pending) return withCookies(json({ ok: false, error: "join_expired" }, { status: 401 }), [clearJoinCookie(env)]);
+
+	const body = await readBody(request);
+	const name = normalizeDisplayName(body.displayName);
+	if (!name) return json({ ok: false, error: "bad_name" }, { status: 400 });
+	if (!isNameAllowed(name)) return json({ ok: false, error: "blocked_name" }, { status: 400 });
+	if (body.over14 !== true) return json({ ok: false, error: "age_not_confirmed" }, { status: 400 });
+
+	const found = await findAccount(env.DB, pending.provider, pending.providerUserId);
+	const userId = found?.userId ?? (await createUser(env.DB, pending.provider, pending.providerUserId, now, name));
+	if (pending.provider === "google" && pending.refreshTokenEnc) {
+		await storeSealedGoogleRefreshToken(env.DB, pending.providerUserId, pending.refreshTokenEnc);
 	}
-	return redirect(found?.hasGoal ? "/home" : "/goal", [cleared, ...cookies]);
+	const cookies = await issueSession(env, userId, now);
+	if (!found && pending.shareId) recordShare(env, "signup");
+	const next = afterLoginPath(pending.shareId, found?.hasGoal ?? false);
+	return withCookies(json({ ok: true, next }), [clearJoinCookie(env), ...cookies]);
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown>> {
+	try {
+		const v: unknown = await request.json();
+		return typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
+	} catch {
+		return {};
+	}
 }
 
 /**

@@ -1,8 +1,9 @@
 // AI 문구용 D1 읽기·쓰기. SQL 은 모두 prepare().bind() 로만.
 // 테이블: migrations/0001_init.sql(goals, checks, judgments, copies, ai_usage), 0002_ai_copy.sql(나머지),
-//         0003_pregen_claim.sql(pregen_copies.claimed_at), 0007_copy_style.sql(copies.style)
+//         0003_pregen_claim.sql(pregen_copies.claimed_at), 0007_copy_style.sql(copies.style), 0011_bets.sql(bets)
 
 import {
+	type BetStatus,
 	type CopyKind,
 	type CopyResult,
 	type CopyText,
@@ -11,10 +12,13 @@ import {
 	type PregenMetrics,
 	type PregenState,
 	type PregenStatus,
+	MAX_BETTOR_NAMES,
 	PREGEN_ACTIVE_DAYS,
 	PREGEN_MAX_ATTEMPTS,
 } from "../../copy/index.ts";
 import { addDays } from "../../shared/day.ts";
+import { DEFAULT_DISPLAY_NAME } from "../accounts.ts";
+import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 
 // ── 하루 AI 호출 수 ─────────────────────────────────────
 
@@ -59,6 +63,51 @@ export async function getJudgmentsBefore(
 		.all<JudgmentDbRow>();
 	for (const r of results) map.get(r.user_id)?.push(toJudgment(r));
 	return map;
+}
+
+// ── 베팅 현황 ───────────────────────────────────────────
+
+/**
+ * 사람별 지금 목표에 건 베팅 수와 최근에 걸거나 바꾼 사람 이름을 읽는 두 문장. 결과는 betStatusesOf 로 묶는다.
+ * closedBefore 를 주면 베팅 마감일이 그 판정일보다 앞선 사람만 읽는다.
+ * 기본 이름은 "참여자 님"으로 부르게 되어 이름 후보에서 뺀다.
+ */
+export function betStatusStmts(db: D1Database, userIds: readonly string[], closedBefore?: string): D1PreparedStatement[] {
+	const ids = JSON.stringify(userIds);
+	const closed = closedBefore === undefined ? "" : " AND g.bet_deadline_date < ?";
+	const closedArgs = closedBefore === undefined ? [] : [closedBefore];
+	const where = `b.owner_id IN (SELECT value FROM json_each(?)) AND b.goal_round = ${CURRENT_GOAL_ROUND}${closed}`;
+	return [
+		db
+			.prepare(
+				`SELECT b.owner_id, b.pick, COUNT(*) AS n FROM bets b JOIN goals g ON g.user_id = b.owner_id
+				 WHERE ${where} GROUP BY b.owner_id, b.pick`,
+			)
+			.bind(ids, ...closedArgs),
+		db
+			.prepare(
+				`SELECT owner_id, display_name FROM (
+				   SELECT b.owner_id, u.display_name, ROW_NUMBER() OVER (PARTITION BY b.owner_id ORDER BY b.updated_at DESC) AS rn
+				   FROM bets b JOIN goals g ON g.user_id = b.owner_id JOIN users u ON u.id = b.bettor_id
+				   WHERE ${where} AND u.display_name <> ?
+				 ) WHERE rn <= ? ORDER BY owner_id, rn`,
+			)
+			.bind(ids, ...closedArgs, DEFAULT_DISPLAY_NAME, MAX_BETTOR_NAMES),
+	];
+}
+
+/** betStatusStmts 결과 → 사람별 베팅 현황. 건 사람이 없으면 넣지 않는다(문구에 베팅 얘기를 빼려고). */
+export function betStatusesOf(counts: D1Result<unknown> | undefined, names: D1Result<unknown> | undefined): Map<string, BetStatus> {
+	const statuses = new Map<string, BetStatus & { bettorNames: string[] }>();
+	for (const c of (counts?.results ?? []) as { owner_id: string; pick: "success" | "fail"; n: number }[]) {
+		const s = statuses.get(c.owner_id) ?? { success: 0, fail: 0, bettorNames: [] };
+		s[c.pick] = c.n;
+		statuses.set(c.owner_id, s);
+	}
+	for (const n of (names?.results ?? []) as { owner_id: string; display_name: string }[]) {
+		statuses.get(n.owner_id)?.bettorNames.push(n.display_name);
+	}
+	return statuses;
 }
 
 // ── 사전 생성 ───────────────────────────────────────────

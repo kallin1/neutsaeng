@@ -16,14 +16,19 @@ describe("routeLabel", () => {
 	it("공유 링크 ID 는 지운다", () => {
 		expect(routeLabel("/s/AbC123xyz")).toBe("/s/:id");
 		expect(routeLabel("/api/share/AbC123xyz")).toBe("/api/share/:id");
+		expect(routeLabel("/api/share/AbC123xyz/view")).toBe("/api/share/:id/view");
 		expect(routeLabel("/api/share")).toBe("/api/share");
 	});
 
 	it("아는 API·로그인 경로는 그대로", () => {
 		expect(routeLabel("/api/check")).toBe("/api/check");
+		expect(routeLabel("/api/bets/mine")).toBe("/api/bets/mine");
+		expect(routeLabel("/api/friends")).toBe("/api/friends");
+		expect(routeLabel("/api/reveals")).toBe("/api/reveals");
 		expect(routeLabel("/api/health/cron")).toBe("/api/health/cron");
 		expect(routeLabel("/auth/kakao/callback")).toBe("/auth/kakao/callback");
 		expect(routeLabel("/auth/google")).toBe("/auth/google");
+		expect(routeLabel("/auth/join")).toBe("/auth/join");
 	});
 
 	it("모르는 경로는 묶어서 칸 값 종류가 늘지 않게 한다", () => {
@@ -35,6 +40,7 @@ describe("routeLabel", () => {
 
 	it("프론트 화면 경로는 그대로", () => {
 		expect(routeLabel("/home")).toBe("/home");
+		expect(routeLabel("/join")).toBe("/join");
 		expect(routeLabel("/card/result")).toBe("/card/result");
 	});
 });

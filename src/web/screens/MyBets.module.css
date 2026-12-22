@@ -76,10 +76,15 @@
 	font-weight: 900;
 }
 
-.cheered {
+.changed {
 	font-size: var(--fs-note);
 	font-weight: 700;
-	color: var(--pink);
+	color: var(--text-muted);
+}
+
+/* 적중 계산에서 빠진 베팅 */
+.changedRow {
+	opacity: 0.55;
 }
 
 .chip {
@@ -100,7 +105,7 @@
 	background: var(--orange);
 }
 
-.more {
+.empty {
 	padding: 10px 0;
 	font-size: var(--fs-caption);
 	color: var(--text-muted);
@@ -118,4 +123,11 @@
 
 .notice b {
 	color: var(--cream);
+}
+
+.error {
+	text-align: center;
+	font-size: var(--fs-body-sm);
+	line-height: var(--lh-body);
+	color: var(--orange);
 }

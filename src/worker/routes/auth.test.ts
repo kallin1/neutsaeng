@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createUser, DEFAULT_DISPLAY_NAME } from "../accounts.ts";
+import { createUser } from "../accounts.ts";
 import { createTestD1, type TestD1 } from "../ai/d1-sqlite.test-helper.ts";
 import type { AppEnv } from "../env.ts";
 import { getSessionUserId } from "../session.ts";
@@ -85,6 +85,26 @@ function googleRoute(claims: Record<string, unknown>, refreshToken?: string): Ro
 			: new Response("unexpected", { status: 500 });
 }
 
+/** 로그인 콜백까지. 처음 보는 계정이면 가입 쿠키를 받는다. 구글이 동의 화면으로 다시 보내면 그 왕복도 거친다. */
+async function callback(provider: "kakao" | "google" = "kakao", route: Route = kakaoOk, query = "") {
+	const { state, cookie } = await begin(provider, query);
+	const res = await call(`/auth/${provider}/callback?code=c1&state=${state}`, deps(route), cookie);
+	const location = new URL(res.headers.get("location")!, ORIGIN);
+	if (location.origin !== "https://accounts.google.com") return res;
+	const again = location.searchParams.get("state")!;
+	return call(`/auth/google/callback?code=c2&state=${again}`, deps(route), cookieHeader(setCookies(res)));
+}
+
+const joinBody = { displayName: "민지", over14: true };
+
+/** 콜백 → 가입 */
+async function signUp(provider: "kakao" | "google" = "kakao", route: Route = kakaoOk, query = "") {
+	const res = await callback(provider, route, query);
+	return post("/auth/join", cookieHeader(setCookies(res)), ORIGIN, noFetch(), joinBody);
+}
+
+const userCount = () => (db.sql.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
+
 const storedToken = () =>
 	(db.sql.prepare("SELECT refresh_token_enc FROM accounts").get() as { refresh_token_enc: string | null }).refresh_token_enc;
 
@@ -112,26 +132,23 @@ describe("로그인 시작", () => {
 });
 
 describe("카카오 콜백", () => {
-	it("처음 로그인하면 기본 이름으로 가입하고 세션을 주고 목표 등록으로 보낸다", async () => {
+	it("처음 보는 계정이면 사용자를 만들지 않고 가입 쿠키를 주고 가입 화면으로", async () => {
 		const { state, cookie } = await begin("kakao");
 		const d = deps(kakaoOk);
 		const res = await call(`/auth/kakao/callback?code=c1&state=${state}`, d, cookie);
 
 		expect(res.status).toBe(302);
-		expect(res.headers.get("location")).toBe("/goal");
-		const account = db.sql.prepare("SELECT a.provider_user_id, u.display_name FROM accounts a JOIN users u ON u.id = a.user_id").all();
-		expect(account).toEqual([{ provider_user_id: "4242", display_name: DEFAULT_DISPLAY_NAME }]);
+		expect(res.headers.get("location")).toBe("/join");
+		expect(userCount()).toBe(0);
+		expect(db.sql.prepare("SELECT COUNT(*) AS n FROM refresh_sessions").get()).toEqual({ n: 0 });
+		const [cleared, joinCookie, ...rest] = setCookies(res);
+		expect(cleared).toMatch(/^ns_oauth=; .*Max-Age=0/);
+		expect(joinCookie).toMatch(/^ns_join=[\w-]+\.\d+\.[\w-]+; Path=\/auth; Max-Age=900; HttpOnly; SameSite=Lax; Secure$/);
+		expect(rest).toEqual([]);
 
 		const tokenBody = new URLSearchParams(String(d.calls.mock.calls[0]![1]!.body));
 		expect(Object.fromEntries(tokenBody)).toMatchObject({ code: "c1", client_secret: "kakao-secret", client_id: "kakao-rest" });
 		expect(d.calls.mock.calls[1]![1]!.headers).toEqual({ authorization: "Bearer kakao-token" });
-
-		const session = new Request(ORIGIN, { headers: { cookie: cookieHeader(setCookies(res)) } });
-		const userId = (db.sql.prepare("SELECT id FROM users").get() as { id: string }).id;
-		expect(await getSessionUserId(session, env(), NOW)).toBe(userId);
-		expect(setCookies(res)[0]).toMatch(/^ns_oauth=; .*Max-Age=0/);
-		// 로그인한 날이 마지막 접속일(사전 생성 대상 선정용). NOW 는 한국 12/24 12:00.
-		expect(db.sql.prepare("SELECT user_id, judge_date FROM last_seen").all()).toEqual([{ user_id: userId, judge_date: "2026-12-24" }]);
 	});
 
 	it("이미 가입하고 목표가 있으면 같은 사용자로 홈에", async () => {
@@ -189,9 +206,12 @@ describe("공유 페이지에서 로그인", () => {
 		expect(setCookies(res)).toEqual([`ns_oauth=kakao.${state}.${SHARE_ID}; Path=/auth; Max-Age=600; HttpOnly; SameSite=Lax; Secure`]);
 	});
 
-	it("목표가 없는 새 사용자도 공유 페이지로 돌아가고 가입 지표를 남긴다", async () => {
+	it("처음 보는 계정은 가입한 뒤 공유 페이지로 돌아가고 가입 지표를 남긴다", async () => {
 		const res = await login(next(`/s/${SHARE_ID}`));
-		expect(res.headers.get("location")).toBe(`/s/${SHARE_ID}`);
+		expect(res.headers.get("location")).toBe("/join");
+		expect(signups()).toBe(0);
+		const joined = await post("/auth/join", cookieHeader(setCookies(res)), ORIGIN, noFetch(), joinBody);
+		expect(await joined.json()).toEqual({ ok: true, next: `/s/${SHARE_ID}` });
 		expect(signups()).toBe(1);
 	});
 
@@ -210,13 +230,27 @@ describe("공유 페이지에서 로그인", () => {
 			const { res, state } = await begin("kakao", next(value));
 			expect(setCookies(res)).toEqual([`ns_oauth=kakao.${state}; Path=/auth; Max-Age=600; HttpOnly; SameSite=Lax; Secure`]);
 		}
-		expect((await login(next("https://evil.example"))).headers.get("location")).toBe("/goal");
+		const res = await login(next("https://evil.example"));
+		const joined = await post("/auth/join", cookieHeader(setCookies(res)), ORIGIN, noFetch(), joinBody);
+		expect(await joined.json()).toEqual({ ok: true, next: "/goal" });
 		expect(signups()).toBe(0);
 	});
 
-	it("next 가 없으면 기존 동작 그대로", async () => {
-		expect((await login("")).headers.get("location")).toBe("/goal");
+	it("next 가 없으면 가입 뒤 목표 등록으로", async () => {
+		const joined = await signUp();
+		expect(await joined.json()).toEqual({ ok: true, next: "/goal" });
 		expect(signups()).toBe(0);
+	});
+
+	it("동의 표시가 붙은 쿠키도 읽고, 표시 자리가 틀리면 state 오류", async () => {
+		expect((await login("", (c) => `${c}.consent`)).headers.get("location")).toBe("/join");
+		const withMark = await login(next(`/s/${SHARE_ID}`), (c) => `${c}.consent`);
+		expect(withMark.headers.get("location")).toBe("/join");
+		const joined = await post("/auth/join", cookieHeader(setCookies(withMark)), ORIGIN, noFetch(), joinBody);
+		expect(await joined.json()).toEqual({ ok: true, next: `/s/${SHARE_ID}` });
+		expect((await login(next(`/s/${SHARE_ID}`), (c) => `${c}.consent.consent`)).headers.get("location")).toBe("/login?error=state");
+		const swapped = await login("", (c) => `${c}.consent.${SHARE_ID}`);
+		expect(swapped.headers.get("location")).toBe("/login?error=state");
 	});
 
 	it("쿠키 조각이 네 개 이상이거나 세 번째 조각이 ID 형식이 아니면 state 오류", async () => {
@@ -229,17 +263,15 @@ describe("공유 페이지에서 로그인", () => {
 
 describe("구글 콜백", () => {
 	it("id_token 의 sub 로 가입한다", async () => {
-		const { state, cookie } = await begin("google");
-		const res = await call(`/auth/google/callback?code=c1&state=${state}`, deps(googleRoute(googleClaims)), cookie);
-		expect(res.headers.get("location")).toBe("/goal");
+		const res = await signUp("google", googleRoute(googleClaims));
+		expect(res.status).toBe(200);
 		expect(db.sql.prepare("SELECT provider, provider_user_id FROM accounts").all()).toEqual([
 			{ provider: "google", provider_user_id: "g-sub-1" },
 		]);
 	});
 
 	it("리프레시 토큰을 받으면 암호화해 두고, 다음 로그인에 없으면 그대로 둔다", async () => {
-		const first = await begin("google");
-		await call(`/auth/google/callback?code=c1&state=${first.state}`, deps(googleRoute(googleClaims, "google-refresh")), first.cookie);
+		await signUp("google", googleRoute(googleClaims, "google-refresh"));
 		const sealed = storedToken();
 		expect(sealed).not.toContain("google-refresh");
 		expect(await decryptToken("test-token-key", sealed!, "google:g-sub-1")).toBe("google-refresh");
@@ -249,9 +281,63 @@ describe("구글 콜백", () => {
 		expect(storedToken()).toBe(sealed);
 	});
 
+	describe("처음 보는 계정인데 리프레시 토큰이 없으면(전에 동의만 하고 가입을 안 마침)", () => {
+		const SHARE_ID = "AbCdEfGhIjKlMnOpQr_-09";
+
+		async function firstCallback(query = "") {
+			const { state, cookie } = await begin("google", query);
+			return call(`/auth/google/callback?code=c1&state=${state}`, deps(googleRoute(googleClaims)), cookie);
+		}
+
+		it("동의 화면으로 한 번 더 보내고 공유 ID 를 유지한다", async () => {
+			const res = await firstCallback(`?next=${encodeURIComponent(`/s/${SHARE_ID}`)}`);
+			const location = new URL(res.headers.get("location")!);
+			expect(`${location.origin}${location.pathname}`).toBe("https://accounts.google.com/o/oauth2/v2/auth");
+			expect(location.searchParams.get("prompt")).toBe("consent");
+			expect(location.searchParams.get("access_type")).toBe("offline");
+			const state = location.searchParams.get("state")!;
+			expect(setCookies(res)).toEqual([`ns_oauth=google.${state}.${SHARE_ID}.consent; Path=/auth; Max-Age=600; HttpOnly; SameSite=Lax; Secure`]);
+			expect(userCount()).toBe(0);
+		});
+
+		it("다시 동의했는데도 토큰이 없으면 토큰 없이 가입 화면으로", async () => {
+			const res = await firstCallback(`?next=${encodeURIComponent(`/s/${SHARE_ID}`)}`);
+			const again = new URL(res.headers.get("location")!).searchParams.get("state")!;
+			const second = await call(`/auth/google/callback?code=c2&state=${again}`, deps(googleRoute(googleClaims)), cookieHeader(setCookies(res)));
+			expect(second.headers.get("location")).toBe("/join");
+			const joined = await post("/auth/join", cookieHeader(setCookies(second)), ORIGIN, noFetch(), joinBody);
+			expect(await joined.json()).toEqual({ ok: true, next: `/s/${SHARE_ID}` });
+			expect(storedToken()).toBeNull();
+		});
+
+		it("다시 동의해서 토큰이 오면 그 토큰으로 가입한다", async () => {
+			const res = await firstCallback();
+			const again = new URL(res.headers.get("location")!).searchParams.get("state")!;
+			const second = await call(
+				`/auth/google/callback?code=c2&state=${again}`,
+				deps(googleRoute(googleClaims, "google-refresh")),
+				cookieHeader(setCookies(res)),
+			);
+			await post("/auth/join", cookieHeader(setCookies(second)), ORIGIN, noFetch(), joinBody);
+			expect(await decryptToken("test-token-key", storedToken()!, "google:g-sub-1")).toBe("google-refresh");
+		});
+
+		it("처음 동의해 토큰이 있으면 바로 가입 화면으로", async () => {
+			const { state, cookie } = await begin("google");
+			const res = await call(`/auth/google/callback?code=c1&state=${state}`, deps(googleRoute(googleClaims, "google-refresh")), cookie);
+			expect(res.headers.get("location")).toBe("/join");
+		});
+
+		it("이미 가입한 구글 계정은 토큰이 없어도 다시 보내지 않고 로그인한다", async () => {
+			await createUser(db.d1, "google", "g-sub-1", NOW);
+			const res = await firstCallback();
+			expect(res.headers.get("location")).toBe("/goal");
+			expect(setCookies(res).some((c) => c.startsWith("ns_at="))).toBe(true);
+		});
+	});
+
 	it("카카오는 토큰을 남기지 않는다", async () => {
-		const { state, cookie } = await begin("kakao");
-		await call(`/auth/kakao/callback?code=c1&state=${state}`, deps(kakaoOk), cookie);
+		await signUp();
 		expect(storedToken()).toBeNull();
 	});
 
@@ -277,20 +363,117 @@ describe("createUser", () => {
 	});
 });
 
-async function post(path: string, cookie?: string, origin: string | null = ORIGIN, d = noFetch()): Promise<Response> {
+async function post(path: string, cookie?: string, origin: string | null = ORIGIN, d = noFetch(), body?: unknown): Promise<Response> {
 	const url = new URL(path, ORIGIN);
 	const headers: Record<string, string> = {};
 	if (cookie) headers.cookie = cookie;
 	if (origin) headers.origin = origin;
-	return handleAuth(new Request(url, { method: "POST", headers }), env(), url, d);
+	const init: RequestInit = { method: "POST", headers };
+	if (body !== undefined) init.body = JSON.stringify(body);
+	return handleAuth(new Request(url, init), env(), url, d);
 }
 
-/** 카카오로 처음 로그인한 세션 쿠키 */
+/** 카카오로 처음 가입한 세션 쿠키 */
 async function loggedIn(): Promise<string> {
-	const { state, cookie } = await begin("kakao");
-	const res = await call(`/auth/kakao/callback?code=c1&state=${state}`, deps(kakaoOk), cookie);
-	return cookieHeader(setCookies(res));
+	return cookieHeader(setCookies(await signUp()));
 }
+
+describe("POST /auth/join", () => {
+	const joinCookieOf = async (query = "") => cookieHeader(setCookies(await callback("kakao", kakaoOk, query)));
+	const join = (cookie: string | undefined, body: unknown = joinBody, d = noFetch(), origin: string | null = ORIGIN) =>
+		post("/auth/join", cookie, origin, d, body);
+
+	it("이름으로 사용자를 만들고 세션을 주고 가입 쿠키를 지운다", async () => {
+		const res = await join(await joinCookieOf(), { displayName: "  민지  짱 ", over14: true });
+
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({ ok: true, next: "/goal" });
+		const account = db.sql.prepare("SELECT a.provider_user_id, u.id, u.display_name FROM accounts a JOIN users u ON u.id = a.user_id").all() as {
+			id: string;
+		}[];
+		expect(account).toEqual([{ provider_user_id: "4242", id: account[0]!.id, display_name: "민지 짱" }]);
+		const [cleared, ...sessionCookies] = setCookies(res);
+		expect(cleared).toBe("ns_join=; Path=/auth; Max-Age=0; HttpOnly; SameSite=Lax; Secure");
+		const session = new Request(ORIGIN, { headers: { cookie: cookieHeader(sessionCookies) } });
+		expect(await getSessionUserId(session, env(), NOW)).toBe(account[0]!.id);
+		// 가입한 날이 마지막 접속일(사전 생성 대상 선정용). NOW 는 한국 12/24 12:00.
+		expect(db.sql.prepare("SELECT user_id, judge_date FROM last_seen").all()).toEqual([{ user_id: account[0]!.id, judge_date: "2026-12-24" }]);
+	});
+
+	it.each([
+		["빈 이름", { displayName: "  ", over14: true }, "bad_name"],
+		["11자", { displayName: "가".repeat(11), over14: true }, "bad_name"],
+		["이름 없음", { over14: true }, "bad_name"],
+		["욕", { displayName: "지랄하네", over14: true }, "blocked_name"],
+		["14세 확인 없음", { displayName: "민지" }, "age_not_confirmed"],
+		["14세 확인이 true 가 아님", { displayName: "민지", over14: "true" }, "age_not_confirmed"],
+	])("%s 이면 400 이고 만들지 않는다", async (_, body, error) => {
+		const res = await join(await joinCookieOf(), body);
+		expect(res.status).toBe(400);
+		expect(await res.json()).toEqual({ ok: false, error });
+		expect(userCount()).toBe(0);
+		expect(setCookies(res)).toEqual([]);
+	});
+
+	it("가입 쿠키가 없거나 위조했거나 만료면 401 join_expired 이고 쿠키를 지운다", async () => {
+		const cookie = await joinCookieOf();
+		const value = cookie.slice("ns_join=".length);
+		const [payload, exp, sig] = value.split(".") as [string, string, string];
+		const forged = Buffer.from(JSON.stringify({ provider: "kakao", providerUserId: "9999", shareId: null, refreshTokenEnc: null })).toString("base64url");
+		const session = cookieHeader(setCookies(await signUp())).match(/ns_at=([^;]+)/)![1]!;
+		const later = { ...noFetch(), now: () => new Date(NOW.getTime() + 15 * 60 * 1000) };
+
+		for (const [c, d] of [
+			[undefined, noFetch()],
+			[`ns_join=${forged}.${exp}.${sig}`, noFetch()],
+			[`ns_join=${payload}.${Number(exp) + 1}.${sig}`, noFetch()],
+			// 액세스 토큰은 서명이 맞아도 가입 쿠키로 받지 않는다.
+			[`ns_join=${session}`, noFetch()],
+			[cookie, later],
+		] as const) {
+			const res = await join(c, joinBody, d);
+			expect(res.status).toBe(401);
+			expect(await res.json()).toEqual({ ok: false, error: "join_expired" });
+			expect(setCookies(res)).toEqual(["ns_join=; Path=/auth; Max-Age=0; HttpOnly; SameSite=Lax; Secure"]);
+		}
+		expect(userCount()).toBe(1);
+	});
+
+	it("같은 가입 쿠키로 동시에 보내도 사용자는 하나이고 둘 다 그 사용자로 로그인한다", async () => {
+		const cookie = await joinCookieOf();
+		const [a, b] = await Promise.all([join(cookie), join(cookie, { displayName: "다른이름", over14: true })]);
+		expect([a.status, b.status]).toEqual([200, 200]);
+		expect(userCount()).toBe(1);
+		const userId = (db.sql.prepare("SELECT id FROM users").get() as { id: string }).id;
+		for (const res of [a, b]) {
+			const session = new Request(ORIGIN, { headers: { cookie: cookieHeader(setCookies(res)) } });
+			expect(await getSessionUserId(session, env(), NOW)).toBe(userId);
+		}
+	});
+
+	it("그 사이 다른 탭에서 가입했으면 새로 만들지 않고 이름도 바꾸지 않는다", async () => {
+		const cookie = await joinCookieOf();
+		await join(await joinCookieOf());
+		const res = await join(cookie, { displayName: "다른이름", over14: true });
+		expect(res.status).toBe(200);
+		expect(db.sql.prepare("SELECT display_name FROM users").all()).toEqual([{ display_name: "민지" }]);
+	});
+
+	it("구글 리프레시 토큰은 가입 쿠키에 암호화한 채로 담았다가 저장한다", async () => {
+		const res = await callback("google", googleRoute(googleClaims, "google-refresh"));
+		const cookie = cookieHeader(setCookies(res));
+		const payload = Buffer.from(cookie.slice("ns_join=".length).split(".")[0]!, "base64url").toString();
+		expect(payload).not.toContain("google-refresh");
+		await join(cookie);
+		expect(await decryptToken("test-token-key", storedToken()!, "google:g-sub-1")).toBe("google-refresh");
+	});
+
+	it("다른 사이트에서 온 요청은 403 이고 만들지 않는다", async () => {
+		const res = await join(await joinCookieOf(), joinBody, noFetch(), "https://evil.example");
+		expect(res.status).toBe(403);
+		expect(userCount()).toBe(0);
+	});
+});
 
 describe("POST /auth/refresh", () => {
 	it("리프레시 토큰을 새 것으로 바꾸고 새 세션 쿠키를 준다", async () => {
@@ -356,9 +539,7 @@ describe("POST /auth/withdraw", () => {
 	const count = (table: string) => (db.sql.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
 
 	async function googleLoggedIn(refreshToken?: string): Promise<string> {
-		const { state, cookie } = await begin("google");
-		const res = await call(`/auth/google/callback?code=c1&state=${state}`, deps(googleRoute(googleClaims, refreshToken)), cookie);
-		return cookieHeader(setCookies(res));
+		return cookieHeader(setCookies(await signUp("google", googleRoute(googleClaims, refreshToken))));
 	}
 
 	it("세션이 없으면 401 이고 아무것도 지우지 않는다", async () => {

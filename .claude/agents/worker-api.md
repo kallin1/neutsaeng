@@ -7,8 +7,8 @@ description: src/worker 의 API·인증·공유 라우트와 cron(scheduled)을 
 
 ## 범위
 - src/worker/**
-  - index.ts(fetch·scheduled 진입점), routes/*(api.ts 가 /api/* 를 나눠 보냄, auth·me·goal·check·copy·share·health·client-error)
-  - session.ts·cookie.ts·oauth.ts·accounts.ts·token-crypto.ts(인증), og.ts(공유 OG), judge.ts·scheduled.ts(cron)
+  - index.ts(fetch·scheduled 진입점), routes/*(api.ts 가 /api/* 를 나눠 보냄, auth·me·goal·check·copy·share·bets·friends·reveals·health·client-error)
+  - session.ts·cookie.ts·oauth.ts·accounts.ts·token-crypto.ts·join-cookie.ts(인증·가입), goal-round.ts(지금 목표 회차 SQL 식), og.ts(공유 OG), judge.ts·scheduled.ts(cron)
   - ai/*(문구 생성 연결: 사전 생성, 조회, 저장), monitor/*·metrics.ts·alert.ts(감시)
 - cloudflare.config.ts 의 바인딩·변수 추가
 

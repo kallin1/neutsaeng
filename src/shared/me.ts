@@ -5,6 +5,14 @@ import type { GoalView } from "./goal.ts";
 /** 친구에게 보일 이름 최대 길이(글자 수) */
 export const NAME_MAX_LENGTH = 10;
 
+/** 앞뒤 공백을 빼고 안쪽 연속 공백은 하나로. 문자열이 아니거나 비었거나 너무 길거나 제어 문자가 있으면 null. */
+export function normalizeDisplayName(raw: unknown): string | null {
+	if (typeof raw !== "string" || /\p{Cc}/u.test(raw)) return null;
+	const name = raw.trim().replace(/\s+/g, " ");
+	const length = [...name].length;
+	return length >= 1 && length <= NAME_MAX_LENGTH ? name : null;
+}
+
 export type DayResult = "success" | "fail";
 
 /** 화면에 보여줄 저장된 문구(/api/copy 응답의 copy 와 같은 모양) */

@@ -1,13 +1,16 @@
 import type { AppEnv } from "../env.ts";
 import { notFound } from "../http.ts";
+import { handleBetsOnMe, handlePlaceBet } from "./bets.ts";
 import { handleCheck } from "./check.ts";
 import { handleClientError } from "./client-error.ts";
 import { handleCopy } from "./copy.ts";
 import { handleDevCopy } from "./dev-copy.ts";
 import { handleGoal } from "./goal.ts";
+import { handleFriends } from "./friends.ts";
 import { handleCronHealth, handleHealth } from "./health.ts";
 import { handleMe, handleUpdateMe } from "./me.ts";
-import { handleGetShare, handleMyShare } from "./share.ts";
+import { handleReveal } from "./reveals.ts";
+import { handleGetShare, handleMyShare, handleShareView } from "./share.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
@@ -33,10 +36,20 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 문구 받기(세션 사용자)
 	if (url.pathname === "/api/copy" && request.method === "POST") return handleCopy(request, _env);
 
-	// 공유 링크: 내 링크(세션 사용자), 공유 페이지 조회(로그인 없이)
+	// 공유 링크: 내 링크(세션 사용자), 공유 페이지 조회(로그인 없이), 링크를 연 기록(세션 사용자)
 	if (url.pathname === "/api/share" && request.method === "GET") return handleMyShare(request, _env);
 	const share = /^\/api\/share\/([^/]+)$/.exec(url.pathname);
 	if (share && request.method === "GET") return handleGetShare(_env, share[1]!);
+	const shareView = /^\/api\/share\/([^/]+)\/view$/.exec(url.pathname);
+	if (shareView && request.method === "POST") return handleShareView(request, _env, shareView[1]!);
+
+	// 베팅: 걸기(세션 사용자), 내 목표에 건 베팅(세션 사용자)
+	if (url.pathname === "/api/bets" && request.method === "POST") return handlePlaceBet(request, _env);
+	if (url.pathname === "/api/bets/mine" && request.method === "GET") return handleBetsOnMe(request, _env);
+
+	// 친구 목록(세션 사용자), 목표 공개 허용(세션 사용자)
+	if (url.pathname === "/api/friends" && request.method === "GET") return handleFriends(request, _env);
+	if (url.pathname === "/api/reveals" && request.method === "POST") return handleReveal(request, _env);
 
 	// 로컬 개발용: 아직 없는 목표 등록·체크·판정을 대신 채운다(운영에서는 404)
 	if (url.pathname.startsWith("/api/dev/")) return handleDevCopy(request, _env, url);
@@ -53,7 +66,6 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.
 	// 완료: POST /api/goal 목표 등록(routes/goal.ts) — 등록한 판정일부터 12/31까지, 베팅 마감일을 함께 저장.
 	// 완료: PUT /api/goal 목표 수정(routes/goal.ts) — 베팅 마감일까지 1번만, 마감일에 고치면 베팅 마감 하루 연장. 그날 사전 생성 문구는 지운다.
-	// TODO: 목표를 수정하면 이전 베팅은 '목표 바뀜' 기록으로만 남긴다(베팅 테이블이 생기면).
 	// 체크·문구
 	// 완료: POST   /api/check          오늘 체크 저장(routes/check.ts) — 1인 1일 1회, 중복이면 기존 값 반환. 판정일은 서버 시각으로. 참여 기간 밖이면 거절.
 	// 완료: POST   /api/copy           오늘 문구(routes/copy.ts) — 체크와 별도 요청이라 문구가 실패해도 체크는 남는다.
@@ -62,10 +74,11 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 결과
 	// TODO: GET    /api/result         시즌 결과(1/1 04:00 전에는 '집계 중')
 	// 친구·베팅
-	// TODO: GET    /api/share/:id 에 베팅 상태
-	// TODO: POST   /api/bets           베팅(로그인 필수, 성공/실패, 목표당 1인 1회, 바꿀 수 없음, 마감·참여 1일·스위치 확인)
-	// TODO: GET    /api/bets/mine      나한테 건 베팅
-	// TODO: GET    /api/friends        친구들(내가 건 사람·나한테 건 사람)
+	// 완료: GET    /api/share/:id 에 베팅 수·베팅 마감(routes/share.ts), 내 베팅은 POST /api/share/:id/view 응답으로
+	// 완료: POST   /api/bets           베팅(routes/bets.ts) — 성공/실패, 목표 회차당 1인 1회, 마감 전까지 바꿀 수 있음, 마감·참여 1일 확인. 고치기 전 목표에 건 베팅은 '목표 바뀜' 기록으로 남는다.
+	// 완료: GET    /api/bets/mine      나한테 건 베팅(routes/bets.ts)
+	// 완료: GET    /api/friends        친구 목록(routes/friends.ts) — 내가 목표를 볼 수 있는 사람(링크를 엶, 베팅함, 나에게 공개함)·나에게 베팅한 사람, 100명까지
+	// 완료: POST   /api/reveals        목표 공개 허용(routes/reveals.ts) — 내가 목표를 볼 수 있는 사람 중에서 골라 허용, 거두지 않음
 	// 응원 기능은 없다(비회원 베팅도 없음).
 	// 판정(judgments)을 쓰는 API 는 만들지 않는다 — 판정 확정은 cron 만 한다.
 	return notFound();

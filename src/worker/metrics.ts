@@ -88,6 +88,7 @@ export function statusClass(status: number): string {
 export function routeLabel(pathname: string): string {
 	if (pathname.startsWith("/s/")) return "/s/:id";
 	if (pathname.startsWith("/api/dev/")) return "/api/dev";
+	if (/^\/api\/share\/[^/]+\/view$/.test(pathname)) return "/api/share/:id/view";
 	if (pathname.startsWith("/api/share/")) return "/api/share/:id";
 	if (KNOWN_ROUTES.has(pathname)) return pathname;
 	if (/^\/auth\/(kakao|google)(\/callback)?$/.test(pathname)) return pathname;
@@ -104,16 +105,22 @@ const KNOWN_ROUTES = new Set([
 	"/api/check",
 	"/api/copy",
 	"/api/share",
+	"/api/bets",
+	"/api/bets/mine",
+	"/api/friends",
+	"/api/reveals",
 	"/api/client-error",
 	"/auth/refresh",
 	"/auth/logout",
 	"/auth/withdraw",
+	"/auth/join",
 ]);
 
 /** 프론트 오류 보고에 오는 화면 경로(src/web/router.tsx). 그 밖의 값은 "other". */
 const SCREEN_ROUTES = new Set([
 	"/",
 	"/login",
+	"/join",
 	"/goal",
 	"/start",
 	"/goal/edit",
