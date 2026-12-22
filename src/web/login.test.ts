@@ -58,6 +58,7 @@ describe("loginErrorMessage", () => {
 
 	it("모르는 코드도 일반 안내를 보여준다", () => {
 		expect(loginErrorMessage("cancelled")).toBe("로그인을 취소했어요.");
+		expect(loginErrorMessage("join_expired")).toBe("가입 시간이 지났어요. 다시 로그인해 주세요.");
 		expect(loginErrorMessage("state")).toBe("로그인하지 못했어요. 다시 시도해 주세요.");
 	});
 });

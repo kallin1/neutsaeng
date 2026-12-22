@@ -6,6 +6,7 @@ import { EditGoal } from "./screens/EditGoal.tsx";
 import { Friends } from "./screens/Friends.tsx";
 import { Goal } from "./screens/Goal.tsx";
 import { Home } from "./screens/Home.tsx";
+import { Join } from "./screens/Join.tsx";
 import { Landing } from "./screens/Landing.tsx";
 import { Login } from "./screens/Login.tsx";
 import { MemeCards } from "./screens/MemeCards.tsx";
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
 		children: [
 			{ path: "/", element: <Landing /> },
 			{ path: "/login", element: <Login /> },
+			{ path: "/join", element: <Join /> },
 			{
 				id: "session",
 				loader: requireLogin,

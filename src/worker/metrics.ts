@@ -113,12 +113,14 @@ const KNOWN_ROUTES = new Set([
 	"/auth/refresh",
 	"/auth/logout",
 	"/auth/withdraw",
+	"/auth/join",
 ]);
 
 /** 프론트 오류 보고에 오는 화면 경로(src/web/router.tsx). 그 밖의 값은 "other". */
 const SCREEN_ROUTES = new Set([
 	"/",
 	"/login",
+	"/join",
 	"/goal",
 	"/start",
 	"/goal/edit",

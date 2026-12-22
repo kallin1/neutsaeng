@@ -28,6 +28,7 @@ describe("routeLabel", () => {
 		expect(routeLabel("/api/health/cron")).toBe("/api/health/cron");
 		expect(routeLabel("/auth/kakao/callback")).toBe("/auth/kakao/callback");
 		expect(routeLabel("/auth/google")).toBe("/auth/google");
+		expect(routeLabel("/auth/join")).toBe("/auth/join");
 	});
 
 	it("모르는 경로는 묶어서 칸 값 종류가 늘지 않게 한다", () => {
@@ -39,6 +40,7 @@ describe("routeLabel", () => {
 
 	it("프론트 화면 경로는 그대로", () => {
 		expect(routeLabel("/home")).toBe("/home");
+		expect(routeLabel("/join")).toBe("/join");
 		expect(routeLabel("/card/result")).toBe("/card/result");
 	});
 });

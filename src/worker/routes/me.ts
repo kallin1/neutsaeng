@@ -5,7 +5,7 @@
 import { isNameAllowed } from "../../copy/index.ts";
 import type { CheckView } from "../../shared/check.ts";
 import { addDays, judgeDateOf } from "../../shared/day.ts";
-import { dayResultsOf, NAME_MAX_LENGTH, type MeView, type StoredCopyView } from "../../shared/me.ts";
+import { dayResultsOf, normalizeDisplayName, type MeView, type StoredCopyView } from "../../shared/me.ts";
 import { toCopyResult, type CopyDbRow } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
@@ -105,7 +105,6 @@ export async function handleUpdateMe(request: Request, env: AppEnv, now = new Da
 	return json({ ok: true, user: { displayName: updated.display_name } });
 }
 
-/** 앞뒤 공백을 빼고 안쪽 연속 공백은 하나로. 비었거나 너무 길거나 제어 문자가 있으면 null. */
 async function readDisplayName(request: Request): Promise<string | null> {
 	let body: unknown;
 	try {
@@ -114,11 +113,7 @@ async function readDisplayName(request: Request): Promise<string | null> {
 		return null;
 	}
 	if (typeof body !== "object" || body === null) return null;
-	const raw = (body as Record<string, unknown>).displayName;
-	if (typeof raw !== "string" || /\p{Cc}/u.test(raw)) return null;
-	const name = raw.trim().replace(/\s+/g, " ");
-	const length = [...name].length;
-	return length >= 1 && length <= NAME_MAX_LENGTH ? name : null;
+	return normalizeDisplayName((body as Record<string, unknown>).displayName);
 }
 
 function emptyMe(user: MeView["user"], today: string): MeView {

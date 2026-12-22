@@ -38,6 +38,8 @@ export function loginErrorMessage(code: string | null): string | null {
 			return "로그인 서비스와 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
 		case "session":
 			return "다시 로그인해 주세요.";
+		case "join_expired":
+			return "가입 시간이 지났어요. 다시 로그인해 주세요.";
 		default:
 			return "로그인하지 못했어요. 다시 시도해 주세요.";
 	}
