@@ -23,6 +23,7 @@ describe("routeLabel", () => {
 	it("아는 API·로그인 경로는 그대로", () => {
 		expect(routeLabel("/api/check")).toBe("/api/check");
 		expect(routeLabel("/api/bets/mine")).toBe("/api/bets/mine");
+		expect(routeLabel("/api/friends")).toBe("/api/friends");
 		expect(routeLabel("/api/health/cron")).toBe("/api/health/cron");
 		expect(routeLabel("/auth/kakao/callback")).toBe("/auth/kakao/callback");
 		expect(routeLabel("/auth/google")).toBe("/auth/google");
