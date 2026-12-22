@@ -9,7 +9,7 @@
   - 정적 파일이 먼저 나가고, `/api/*`, `/auth/*`, `/s/*` 만 Worker가 먼저 받는다.
   - 어떤 정적 파일과도 맞지 않는 경로는 SPA로 `index.html`.
 - Cloudflare 설정은 `cloudflare.config.ts` (cf CLI 형식). `@cloudflare/vite-plugin` 2.x는 `wrangler.jsonc`를 읽지 않는다.
-- 기획서·명세 링크: [docs/README.md](docs/README.md)
+- 문서 목록: [docs/README.md](docs/README.md)
 
 ## 시작하기
 
