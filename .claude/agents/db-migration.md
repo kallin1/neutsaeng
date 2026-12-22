@@ -8,23 +8,24 @@ description: D1 스키마 변경, migrations/*.sql 작성, 쿼리 검토가 필�
 ## 범위
 - migrations/**, scripts/d1-migrate.mjs, Worker 안의 SQL
 
-## 규칙
-- 이미 적용된 마이그레이션 파일은 고치지 않는다. 변경은 `npx cf d1 migrations create <이름>` 으로 새 번호 파일을 만든다.
-  (0001_init.sql 주석의 "새벽 2시 경계"는 옛 규칙이다. 지금은 새벽 4시)
-- 모든 user_id 는 users(id) ON DELETE CASCADE. 탈퇴하면 목표·기록·베팅·카드가 모두 지워져야 한다.
-- 시각은 INTEGER(epoch ms), 판정일은 TEXT(YYYY-MM-DD).
-- SQL 은 항상 prepare().bind(). 문자열을 이어 붙이지 않는다.
-- 저장하는 개인정보는 제공자 사용자 ID 와 표시 이름뿐(이메일 저장 금지. 제공자 토큰은 구글 리프레시 토큰만 암호화해 accounts.refresh_token_enc 에).
-- 중복 방지는 기본키·유니크로 강제한다: 체크 1인 1일 1회, 베팅 목표당 1인 1회, 응원 친구 1명당 하루 1회.
+## 시작 전
+- AGENTS.md 를 읽는다. 특히 구조 표의 migrations 경계, "데이터 접근", "개인정보와 비밀값", "코드 스타일"의 날짜·CASCADE 규칙.
+- docs/status.md 에서 이 범위의 남은 작업과 일정을 확인한다.
+
+## 이 범위만의 규칙
+- 새 마이그레이션은 `npx cf d1 migrations create <이름>` 으로 만든다.
+- 중복 방지는 기본키·유니크로 강제한다(체크 1인 1일 1회, 베팅 목표당 1인 1회).
+- 구글 리프레시 토큰은 암호화해 accounts.refresh_token_enc 에만 둔다.
+- 0001_init.sql 주석 중 옛 내용: "새벽 2시 경계"(지금은 새벽 4시), "베팅·응원 테이블은 아직 미정"(베팅만 만든다. 응원 테이블 없음).
+
+## 지금 테이블 (migrations/0001~0009)
+- 사용자·인증: users, accounts(구글 리프레시 토큰 암호화), refresh_sessions, last_seen(마지막 접속 판정일)
+- 목표·기록: goals(참여 기간, 베팅 마감일, 수정 여부), checks, judgments, results
+- 문구: copies(표시한 문구), pregen_copies(사전 생성·재시도 상태), pregen_metrics(판정일별 지표), ai_usage(하루 호출 수)
+- 공유: share_links
+- 감시: cron_runs(완료 기록), cron_alerts, monitor_alerts
 
 ## 끝내기 전
 - npm run db:migrate:local 로 적용되는지 확인
-
-## TODO (기획 확정, 스키마는 세부 작업에서)
-- 베팅·응원 테이블. 목표가 바뀐 뒤에는 이전 베팅을 '목표 바뀜' 기록으로 남기고 적중에서 뺀다.
-- 목표: 참여 일수, 베팅 마감일(등록 때 계산해 저장, 목표 수정 기한도 같음), 수정 여부
-- 사용자 마지막 접속(사전 생성 대상: 그제 이후 접속)
-- 문구: 판정일별 성공·실패 사전 생성 문구와 표시한 문구, 출처(사전·실시간·공용)
-- 일별 집계: 사전 생성 운영 지표
-- 기능 스위치(AI 생성, 짤, 베팅), 짤 라이브러리(태그, 사용 중지), 공용 문구 풀
-- 테이블별 쓰기 주체(API / cron) 정리
+- 테이블을 추가·변경했으면 위 "지금 테이블" 목록을 고친다.
+- 끝낸 작업은 docs/status.md 에 체크한다(같은 PR).

@@ -82,25 +82,30 @@ cloudflare.config.ts       Worker 설정 (이름, D1, cron, 변수·비밀값, a
 vite.config.ts             React + Cloudflare 플러그인
 index.html                 웹앱 진입 HTML
 src/
-  web/                     React 웹앱 (화면은 예시 데이터로 동작, API 연결 전)
+  web/                     React 웹앱
+    screens/               화면 (시안 design/*.dc.html 과 1:1)
+    components/            공용 UI
+    me.ts goal.ts check.ts copyApi.ts shareApi.ts session.ts login.ts
+                           API 호출 (화면에서 fetch 를 직접 하지 않는다)
+    mock.ts                아직 API 가 없는 화면의 예시 데이터
+    styles/                tokens.css, global.css
   worker/
     index.ts               Worker 진입점 (fetch + scheduled)
-    env.ts                 Env 타입
-    http.ts                JSON 응답 헬퍼
-    scheduled.ts           cron 분기: 판정 확정, 문구 사전 생성
+    routes/                api.ts(/api/* 분기), auth, me, goal, check, copy, share, health, client-error, dev-copy(로컬 전용)
+    session.ts cookie.ts oauth.ts accounts.ts token-crypto.ts
+                           카카오·구글 로그인, 세션, 탈퇴 시 연결 해제
+    og.ts                  /s/:id 공유 링크 OG 메타
+    scheduled.ts           cron 분기: 판정 확정, 문구 사전 생성, 감시
     judge.ts               판정 확정 SQL(어제 성공·실패, 12/31엔 시즌 결과)
-    routes/
-      api.ts               /api/*  (GET /api/health)
-      auth.ts              /auth/* (카카오·구글 OAuth, 세션 — TODO)
-      share.ts             /s/:id  (지금은 index.html, OG 메타 주입 — TODO)
+    ai/                    문구 생성 연결(사전 생성, 조회 시점 생성, 저장)
+    monitor/ metrics.ts alert.ts
+                           감시 지표·알림 (docs/monitoring.md)
   copy/                    문구 생성 모듈 (플랫폼 코드 import 금지)
-    types.ts  fallback.ts  index.ts  index.test.ts
-  shared/
-    day.ts                 판정일 계산 (KST 04:00 경계, UTC 기준)
-    day.test.ts
-migrations/0001_init.sql   D1 초기 스키마
+  shared/                  웹·Worker 공용 순수 함수와 타입 (day.ts 판정일, season, goal, me, share)
+migrations/                D1 스키마 (0001~)
 scripts/d1-migrate.mjs     D1 마이그레이션 래퍼
-docs/README.md             기획서·명세 링크
+design/                    화면 시안(.dc.html)과 tokens.css
+docs/                      status.md(진행 상황·남은 작업), monitoring.md, README.md(문서 링크)
 .github/workflows/ci.yml   push(main)·PR: npm ci → typecheck → test
 .dev.vars.example          로컬 비밀값 이름 목록
 .claude/agents/            개발용 에이전트 정의 (파일 하나 = 에이전트 하나)

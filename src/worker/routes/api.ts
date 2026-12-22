@@ -43,7 +43,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 
 	// TODO: health·공유 페이지 조회 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
 	//       D1 에는 행 단위 권한이 없어 이 검사가 유일한 경계다.
-	// TODO: IP·계정별 요청 수 제한. 체크·베팅·응원은 더 엄격하게.
+	// TODO: IP·계정별 요청 수 제한. 체크·베팅은 더 엄격하게.
 	// TODO: 기능 스위치(AI 생성, 짤, 베팅)를 배포 없이 끄고 켤 수 있게 읽어서 반영
 	//
 	// 나
@@ -63,10 +63,10 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// TODO: GET    /api/result         시즌 결과(1/1 04:00 전에는 '집계 중')
 	// 친구·베팅
 	// TODO: GET    /api/share/:id 에 베팅 상태
-	// TODO: POST   /api/bets           베팅(성공/실패, 목표당 1인 1회, 바꿀 수 없음, 마감·참여 1일·스위치 확인)
+	// TODO: POST   /api/bets           베팅(로그인 필수, 성공/실패, 목표당 1인 1회, 바꿀 수 없음, 마감·참여 1일·스위치 확인)
 	// TODO: GET    /api/bets/mine      나한테 건 베팅
 	// TODO: GET    /api/friends        친구들(내가 건 사람·나한테 건 사람)
-	// TODO: POST   /api/cheers         응원(친구 1명당 하루 1회, 서버에서 강제)
+	// 응원 기능은 없다(비회원 베팅도 없음).
 	// 판정(judgments)을 쓰는 API 는 만들지 않는다 — 판정 확정은 cron 만 한다.
 	return notFound();
 }
