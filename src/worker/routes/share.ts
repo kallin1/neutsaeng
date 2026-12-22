@@ -20,7 +20,7 @@ import { json, notFound } from "../http.ts";
 import { recordShare } from "../metrics.ts";
 import { shareMetaOf, shareMetaTags, type ShareMeta } from "../og.ts";
 import { getSessionUserId, toBase64Url } from "../session.ts";
-import { betCountsOf, betViewOf, type BetRow } from "./bets.ts";
+import { betCountsOf, betCountsStmt, betViewOf, type BetRow } from "./bets.ts";
 
 export async function handleMyShare(request: Request, env: AppEnv, now = new Date()): Promise<Response> {
 	const userId = await getSessionUserId(request, env, now);
@@ -80,14 +80,7 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 			.bind(shareId),
 		db.prepare(`SELECT judge_date FROM checks WHERE user_id = ${owner}`).bind(shareId),
 		db.prepare(`SELECT judge_date, success FROM judgments WHERE user_id = ${owner}`).bind(shareId),
-		db
-			.prepare(
-				`SELECT b.pick, COUNT(*) AS n
-				 FROM share_links s JOIN goals g ON g.user_id = s.user_id
-				 JOIN bets b ON b.owner_id = s.user_id AND b.goal_round = ${CURRENT_GOAL_ROUND}
-				 WHERE s.id = ? GROUP BY b.pick`,
-			)
-			.bind(shareId),
+		betCountsStmt(db, shareId),
 	]);
 
 	const row = rows<OwnerRow>(ownerRes)[0];

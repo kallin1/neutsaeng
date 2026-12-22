@@ -4,7 +4,7 @@
  * - GET /api/share/:id — 공유 페이지 데이터
  * - POST /api/share/:id/view — 링크를 연 기록 남기기
  */
-import type { MyShareLink, ShareView } from "../shared/share.ts";
+import type { MyBetOnShare, MyShareLink, ShareView } from "../shared/share.ts";
 import { apiFetch } from "./session.ts";
 
 export type ShareResult = { ok: true; share: ShareView } | { ok: false; error: string };
@@ -24,9 +24,16 @@ export async function fetchShare(shareId: string): Promise<ShareResult> {
 	}
 }
 
-/** 화면은 결과를 쓰지 않아 실패를 무시한다. */
-export async function recordShareView(shareId: string): Promise<void> {
-	await apiFetch(`/api/share/${encodeURIComponent(shareId)}/view`, { method: "POST" }).catch(() => undefined);
+/** 링크를 연 기록을 남기고 내 베팅을 받는다. 로그인 안 했거나 실패하면 null(베팅은 걸 때 다시 확인한다). */
+export async function recordShareView(shareId: string): Promise<MyBetOnShare | null> {
+	try {
+		const res = await apiFetch(`/api/share/${encodeURIComponent(shareId)}/view`, { method: "POST" });
+		if (!res.ok) return null;
+		const body = (await res.json()) as Partial<MyBetOnShare>;
+		return { myBet: body.myBet ?? null };
+	} catch {
+		return null;
+	}
 }
 
 export type MyShareLinkResult = { ok: true; url: string } | { ok: false; error: string };

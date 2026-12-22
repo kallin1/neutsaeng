@@ -7,6 +7,13 @@ export interface BetView {
 	updatedAt: number;
 }
 
+/** POST /api/bets 응답 */
+export interface PlacedBet {
+	bet: BetView;
+	/** 저장한 뒤 지금 목표에 건 베팅 수(그 사이 다른 사람의 베팅 포함) */
+	betCounts: Record<BetPick, number>;
+}
+
 /** GET /api/bets/mine 응답 */
 export interface BetsOnMe {
 	/** 지금 목표에 건 베팅 수 */

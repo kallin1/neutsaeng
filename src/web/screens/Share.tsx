@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { daysLeft, judgeDateOf } from "../../shared/day.ts";
+import type { BetPick } from "../../shared/bet.ts";
 import type { ShareView } from "../../shared/share.ts";
+import { betDeadlineText, betErrorMessage, betPercents, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
 import { boardCells, type DayResult } from "../board.ts";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { Card, CardLabel } from "../components/Card.tsx";
@@ -18,15 +20,14 @@ import { fetchShare, recordShareView } from "../shareApi.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Share.module.css";
 
-type Pick = "success" | "fail";
-
 /**
  * 서버 데이터(real)로 그린다. 로컬 개발에서 링크가 없고 예시 친구 ID(/s/1 등)면 시안 예시(mock)로 그린다.
  * 없는 링크면 랜딩으로 보낸다.
  */
 type Source =
 	| { kind: "loading" }
-	| { kind: "real"; share: ShareView }
+	/** myBet: 내 베팅. 열람 기록 응답이 오기 전이면 undefined, 로그인 안 했으면 null */
+	| { kind: "real"; share: ShareView; myBet: BetPick | null | undefined }
 	| { kind: "mock"; friend: Friend }
 	| { kind: "missing" }
 	| { kind: "error" };
@@ -42,8 +43,10 @@ export function Share() {
 		void fetchShare(id).then((r) => {
 			if (!alive) return;
 			if (r.ok) {
-				void recordShareView(id);
-				return setSource({ kind: "real", share: r.share });
+				void recordShareView(id).then((view) => {
+					if (alive) setSource((s) => (s.kind === "real" ? { ...s, myBet: view?.myBet?.pick ?? null } : s));
+				});
+				return setSource({ kind: "real", share: r.share, myBet: undefined });
 			}
 			const friend = devToolsEnabled ? friends.find((f) => f.id === id) : undefined;
 			if (friend) return setSource({ kind: "mock", friend });
@@ -100,14 +103,10 @@ export function Share() {
 				</div>
 			</Card>
 
-			{/* 베팅 현황·저장은 베팅 API 가 생기면 연결한다. 지금은 실제 데이터일 때 열린 상태로 보인다. */}
 			{source.kind === "real" ? (
-				<BetOpen name={page.name} next={`/s/${id}`} />
-			) : shareState === "open" ? (
-				// 상태가 바뀌면 고른 값도 처음으로
-				<BetOpen key="open" name={page.name} deadlineNote={shareBet.deadlineNote} />
+				<RealBet shareId={id} share={source.share} viewedBet={source.myBet} />
 			) : (
-				<BetClosed key="closed" left={page.left} />
+				<MockBet key={shareState} name={page.name} left={page.left} open={shareState === "open"} />
 			)}
 		</Screen>
 	);
@@ -149,19 +148,104 @@ function mockPage(friend: Friend, shareState: keyof typeof shareScenarios): Shar
 	};
 }
 
-/**
- * next 가 있으면(실제 공유 링크) 로그인 버튼이 로그인 뒤 이 공유 페이지로 돌아오게 보낸다.
- * 없으면(시안 예시) 로그인 없이 건 것처럼 보여준다.
- */
-function BetOpen({ name, next, deadlineNote }: { name: string; next?: string; deadlineNote?: string }) {
-	const [pick, setPick] = useState<Pick | null>(null);
-	const [locked, setLocked] = useState(false);
+/** viewedBet: 열람 기록 응답의 내 베팅. 응답 전이면 undefined */
+function RealBet({ shareId, share, viewedBet }: { shareId: string; share: ShareView; viewedBet: BetPick | null | undefined }) {
+	const [counts, setCounts] = useState(share.betCounts);
+	const [saved, setSaved] = useState(viewedBet ?? null);
+	const [closed, setClosed] = useState(!isBetOpen(share.today, share.betDeadlineDate));
+	const placedHere = useRef(false);
+
+	// 열람 응답이 베팅보다 늦게 오면 이번에 건 값이 더 새롭다.
+	useEffect(() => {
+		if (viewedBet !== undefined && !placedHere.current) setSaved(viewedBet);
+	}, [viewedBet]);
+
+	if (closed || share.betDeadlineDate === null) return <BetClosed counts={counts} left={share.daysLeft} />;
+
+	const place = async (pick: BetPick): Promise<PlaceOutcome> => {
+		const r = await placeBet(shareId, pick);
+		if (r.ok) {
+			placedHere.current = true;
+			setCounts(r.placed.betCounts);
+			setSaved(r.placed.bet.pick);
+			return "saved";
+		}
+		if (r.error === "unauthorized") return "login";
+		if (r.error === "bet_closed") {
+			setClosed(true);
+			return "saved";
+		}
+		return { notice: betErrorMessage(r.error) };
+	};
+
+	return (
+		<BetOpen
+			name={share.displayName}
+			counts={counts}
+			saved={saved}
+			place={place}
+			next={`/s/${shareId}`}
+			deadlineNote={`마감 전까지 바꿀 수 있어요 · ${betDeadlineText(share.betDeadlineDate)} 마감`}
+		/>
+	);
+}
+
+/** 시안 예시. 로그인 없이 건 것처럼 보여준다. */
+function MockBet({ name, left, open }: { name: string; left: number; open: boolean }) {
+	const [saved, setSaved] = useState<BetPick | null>(null);
+	if (!open) return <BetClosed counts={shareBet.closedCounts} left={left} />;
+	return (
+		<BetOpen
+			name={name}
+			counts={shareBet.openCounts}
+			saved={saved}
+			place={async () => "login"}
+			onMockLogin={setSaved}
+			deadlineNote={shareBet.deadlineNote}
+		/>
+	);
+}
+
+type PlaceOutcome = "saved" | "login" | { notice: string };
+
+interface BetOpenProps {
+	name: string;
+	/** 내가 건 뒤에 비율로 보여준다. */
+	counts: BetCounts;
+	/** 내가 지금 건 쪽 */
+	saved: BetPick | null;
+	place: (pick: BetPick) => Promise<PlaceOutcome>;
+	/** 로그인 뒤 돌아올 공유 페이지. 없으면(시안 예시) 로그인 버튼이 onMockLogin 을 부른다. */
+	next?: string;
+	onMockLogin?: (pick: BetPick) => void;
+	deadlineNote: string;
+}
+
+/** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 비율을 보여 주고 다른 쪽을 고르면 "이걸로 바꾼다". */
+function BetOpen({ name, counts, saved, place, next, onMockLogin, deadlineNote }: BetOpenProps) {
+	const [pick, setPick] = useState<BetPick | null>(saved);
+	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
+	const percents = saved ? betPercents(counts) : null;
 
+	// 내 베팅을 늦게 받으면, 아직 아무것도 안 골랐을 때만 그쪽을 고른 상태로.
+	useEffect(() => {
+		setPick((p) => p ?? saved);
+	}, [saved]);
+
+	const confirm = async () => {
+		if (!pick || busy) return;
+		setBusy(true);
+		setNotice(null);
+		const outcome = await place(pick);
+		setBusy(false);
+		if (outcome === "login") setSheet(true);
+		else if (outcome !== "saved") setNotice(outcome.notice);
+	};
 	const confirmMock = () => {
 		setSheet(false);
-		setLocked(true);
+		if (pick) onMockLogin?.(pick);
 	};
 	// OAuth 는 제공자 화면을 거쳐 돌아오므로 fetch 가 아니라 페이지를 이동한다.
 	const kakao = () => (next ? window.location.assign(loginPath("kakao", next)) : confirmMock());
@@ -191,22 +275,28 @@ function BetOpen({ name, next, deadlineNote }: { name: string; next?: string; de
 								pick && pick !== side ? styles.dimmed : "",
 							].join(" ")}
 							aria-pressed={pick === side}
-							onClick={() => !locked && setPick(side)}
+							disabled={busy}
+							onClick={() => setPick(side)}
 						>
 							<span className={styles.choiceLabel}>{side === "success" ? "성공" : "실패"}</span>
-							<span className={styles.choicePct}>{locked ? `${shareBet.afterLockPercent[side]}%` : ""}</span>
+							<span className={styles.choicePct}>{percents ? `${percents[side]}%` : ""}</span>
 						</button>
 					))}
 				</div>
 			</section>
 
 			<ScreenFooter gap="sm">
-				{pick && !locked && (
-					<PrimaryButton size="md" onClick={() => setSheet(true)}>
-						이걸로 건다
+				{notice && !sheet && (
+					<p className={styles.notice} role="alert">
+						{notice}
+					</p>
+				)}
+				{pick && pick !== saved && (
+					<PrimaryButton size="md" onClick={() => void confirm()} disabled={busy}>
+						{saved ? "이걸로 바꾼다" : "이걸로 건다"}
 					</PrimaryButton>
 				)}
-				{locked && (
+				{saved && pick === saved && (
 					<>
 						<div className={styles.lockedText}>걸었어요. 결과는 1/1에.</div>
 						<Link to="/goal" className={styles.tryLink}>
@@ -214,7 +304,7 @@ function BetOpen({ name, next, deadlineNote }: { name: string; next?: string; de
 						</Link>
 					</>
 				)}
-				{deadlineNote && <div className={styles.note}>{deadlineNote}</div>}
+				<div className={styles.note}>{deadlineNote}</div>
 			</ScreenFooter>
 
 			<BottomSheet open={sheet} onClose={() => setSheet(false)} label="로그인">
@@ -239,14 +329,14 @@ function BetOpen({ name, next, deadlineNote }: { name: string; next?: string; de
 	);
 }
 
-function BetClosed({ left }: { left: number }) {
+function BetClosed({ counts, left }: { counts: BetCounts; left: number }) {
 	const navigate = useNavigate();
-	const { success, fail } = shareBet.closedCounts;
+	const { success, fail } = counts;
 	return (
 		<>
 			<section aria-label="베팅 결과" className={styles.result}>
 				<div className={styles.betHead}>
-					<h2 className={styles.betTitle}>친구 {success + fail}명이 걸었어요</h2>
+					<h2 className={styles.betTitle}>{success + fail > 0 ? `친구 ${success + fail}명이 걸었어요` : "아무도 안 걸었어요"}</h2>
 					<div className={styles.betSub}>베팅은 마감됐어요. 결과는 1/1에.</div>
 				</div>
 				<div className={styles.counts}>

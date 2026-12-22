@@ -1,5 +1,5 @@
 // POST /api/bets — 공유 링크 주인의 지금 목표에 걸기, 마감 전이면 바꾸기, body { shareId, pick }
-//   - 정상: 200 { ok, bet: BetView }
+//   - 정상: 200 { ok, ...PlacedBet }
 //   - 잘못된 요청: 400
 //   - 비로그인: 401
 //   - 자기 목표: 403
@@ -10,7 +10,7 @@
 //   - 비로그인: 401
 //   - 존재하지 않는 목표: 404
 
-import type { BetOnMe, BetPick, BetsOnMe, BetView } from "../../shared/bet.ts";
+import type { BetOnMe, BetPick, BetsOnMe, BetView, PlacedBet } from "../../shared/bet.ts";
 import { judgeDateOf } from "../../shared/day.ts";
 import { isShareId } from "../../shared/share.ts";
 import type { AppEnv } from "../env.ts";
@@ -37,19 +37,28 @@ export async function handlePlaceBet(request: Request, env: AppEnv, now = new Da
 	const today = judgeDateOf(now);
 	// 건 사람이 있을 때만 넣는다(탈퇴한 뒤 남은 토큰). 마감 조건이 SELECT 쪽에 있어 마감 뒤에는 바꾸기도 막힌다.
 	// 마감일이 NULL(참여 1일)이면 비교가 거짓이라 막힌다.
-	const saved = await env.DB.prepare(
-		`INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at)
-		 SELECT s.user_id, u.id, ${CURRENT_GOAL_ROUND}, ?, ?, ?
-		 FROM share_links s JOIN goals g ON g.user_id = s.user_id JOIN users u ON u.id = ?
-		 WHERE s.id = ? AND s.user_id <> u.id AND ? <= g.bet_deadline_date
-		 ON CONFLICT(owner_id, bettor_id, goal_round) DO UPDATE SET pick = excluded.pick, updated_at = excluded.updated_at
-		 RETURNING pick, updated_at`,
-	)
-		.bind(body.pick, now.getTime(), now.getTime(), bettorId, body.shareId, today)
-		.first<BetRow>();
-	if (saved) return json({ ok: true, bet: betViewOf(saved) });
+	const db = env.DB;
+	// 저장 뒤 수를 같은 batch 에서 센다(화면이 그 사이 다른 사람의 베팅까지 받게).
+	const [savedRes, countsRes] = await db.batch<unknown>([
+		db
+			.prepare(
+				`INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at)
+				 SELECT s.user_id, u.id, ${CURRENT_GOAL_ROUND}, ?, ?, ?
+				 FROM share_links s JOIN goals g ON g.user_id = s.user_id JOIN users u ON u.id = ?
+				 WHERE s.id = ? AND s.user_id <> u.id AND ? <= g.bet_deadline_date
+				 ON CONFLICT(owner_id, bettor_id, goal_round) DO UPDATE SET pick = excluded.pick, updated_at = excluded.updated_at
+				 RETURNING pick, updated_at`,
+			)
+			.bind(body.pick, now.getTime(), now.getTime(), bettorId, body.shareId, today),
+		betCountsStmt(db, body.shareId),
+	]);
+	const saved = savedRes?.results[0] as BetRow | undefined;
+	if (saved) {
+		const placed: PlacedBet = { bet: betViewOf(saved), betCounts: betCountsOf(countsRes?.results) };
+		return json({ ok: true, ...placed });
+	}
 
-	return betRejection(env.DB, bettorId, body.shareId, today);
+	return betRejection(db, bettorId, body.shareId, today);
 }
 
 /** 저장이 안 된 이유 */
@@ -100,6 +109,18 @@ export async function handleBetsOnMe(request: Request, env: AppEnv, now = new Da
 
 export function betViewOf(row: BetRow): BetView {
 	return { pick: row.pick, updatedAt: row.updated_at };
+}
+
+/** 공유 링크 주인의 지금 목표에 건 베팅 수. 결과는 betCountsOf 로 */
+export function betCountsStmt(db: D1Database, shareId: string): D1PreparedStatement {
+	return db
+		.prepare(
+			`SELECT b.pick, COUNT(*) AS n
+			 FROM share_links s JOIN goals g ON g.user_id = s.user_id
+			 JOIN bets b ON b.owner_id = s.user_id AND b.goal_round = ${CURRENT_GOAL_ROUND}
+			 WHERE s.id = ? GROUP BY b.pick`,
+		)
+		.bind(shareId);
 }
 
 /** `SELECT pick, COUNT(*) AS n … GROUP BY pick` 결과 → 선택별 수(없는 쪽은 0) */

@@ -66,12 +66,23 @@ const betRows = () => db.sql.prepare("SELECT owner_id, bettor_id, goal_round, pi
 const editGoal = (userId: string) => db.sql.prepare("UPDATE goals SET text = '하루 1시간 운동', edited_at = 1 WHERE user_id = ?").run(userId);
 
 describe("POST /api/bets", () => {
+	it("응답의 베팅 수는 저장한 뒤 지금 목표에 건 다른 사람 베팅까지 센다", async () => {
+		const o = await owner();
+		const [a, b, c] = [await user(), await user(), await user()];
+		await place(a, { shareId: o.shareId, pick: "success" });
+		await place(b, { shareId: o.shareId, pick: "success" });
+		expect((await place(c, { shareId: o.shareId, pick: "fail" })).body.betCounts).toEqual({ success: 2, fail: 1 });
+		expect((await place(c, { shareId: o.shareId, pick: "success" })).body.betCounts).toEqual({ success: 3, fail: 0 });
+		editGoal(o.userId);
+		expect((await place(a, { shareId: o.shareId, pick: "fail" })).body.betCounts).toEqual({ success: 0, fail: 1 });
+	});
+
 	it("남의 목표에 걸면 지금 목표 회차로 남긴다", async () => {
 		const o = await owner();
 		const bettor = await user();
 		expect(await place(bettor, { shareId: o.shareId, pick: "fail" })).toEqual({
 			status: 200,
-			body: { ok: true, bet: { pick: "fail", updatedAt: AT.getTime() } },
+			body: { ok: true, bet: { pick: "fail", updatedAt: AT.getTime() }, betCounts: { success: 0, fail: 1 } },
 		});
 		expect(betRows()).toEqual([
 			{ owner_id: o.userId, bettor_id: bettor, goal_round: 0, pick: "fail", created_at: AT.getTime(), updated_at: AT.getTime() },
@@ -85,7 +96,7 @@ describe("POST /api/bets", () => {
 		await place(bettor, { shareId: o.shareId, pick: "success" });
 		expect(await place(bettor, { shareId: o.shareId, pick: "fail" }, later)).toEqual({
 			status: 200,
-			body: { ok: true, bet: { pick: "fail", updatedAt: later.getTime() } },
+			body: { ok: true, bet: { pick: "fail", updatedAt: later.getTime() }, betCounts: { success: 0, fail: 1 } },
 		});
 		expect(await place(bettor, { shareId: o.shareId, pick: "success" }, kst("2026-12-27T04:00:00"))).toEqual({
 			status: 403,
