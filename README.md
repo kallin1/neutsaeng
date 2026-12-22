@@ -83,17 +83,18 @@ vite.config.ts             React + Cloudflare 플러그인
 index.html                 웹앱 진입 HTML
 src/
   web/                     React 웹앱
-    screens/               화면 (시안 design/*.dc.html 과 1:1)
+    screens/               화면 (시안 design/*.dc.html 과 1:1, 가입 화면 Join 은 시안 없음)
     components/            공용 UI
-    me.ts goal.ts check.ts copyApi.ts shareApi.ts session.ts login.ts
+    me.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts session.ts login.ts
                            API 호출 (화면에서 fetch 를 직접 하지 않는다)
     mock.ts                아직 API 가 없는 화면의 예시 데이터
     styles/                tokens.css, global.css
   worker/
     index.ts               Worker 진입점 (fetch + scheduled)
-    routes/                api.ts(/api/* 분기), auth, me, goal, check, copy, share, health, client-error, dev-copy(로컬 전용)
-    session.ts cookie.ts oauth.ts accounts.ts token-crypto.ts
-                           카카오·구글 로그인, 세션, 탈퇴 시 연결 해제
+    routes/                api.ts(/api/* 분기), auth, me, goal, check, copy, share, bets, friends, reveals, health, client-error, dev-copy(로컬 전용)
+    session.ts cookie.ts oauth.ts accounts.ts token-crypto.ts join-cookie.ts
+                           카카오·구글 로그인, 세션, 가입(이름·나이 확인 전까지 가입 쿠키), 탈퇴 시 연결 해제
+    goal-round.ts          지금 목표 회차 SQL 식(베팅·공유·친구·문구가 같이 쓴다)
     og.ts                  /s/:id 공유 링크 OG 메타
     scheduled.ts           cron 분기: 판정 확정, 문구 사전 생성, 감시
     judge.ts               판정 확정 SQL(어제 성공·실패, 12/31엔 시즌 결과)
@@ -101,7 +102,7 @@ src/
     monitor/ metrics.ts alert.ts
                            감시 지표·알림 (docs/monitoring.md)
   copy/                    문구 생성 모듈 (플랫폼 코드 import 금지)
-  shared/                  웹·Worker 공용 순수 함수와 타입 (day.ts 판정일, season, goal, me, share)
+  shared/                  웹·Worker 공용 순수 함수와 타입 (day.ts 판정일, season, goal, me, share, bet, friends)
 migrations/                D1 스키마 (0001~)
 scripts/d1-migrate.mjs     D1 마이그레이션 래퍼
 design/                    화면 시안(.dc.html)과 tokens.css
