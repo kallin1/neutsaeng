@@ -8,6 +8,7 @@ import { handleGoal } from "./goal.ts";
 import { handleFriends } from "./friends.ts";
 import { handleCronHealth, handleHealth } from "./health.ts";
 import { handleMe, handleUpdateMe } from "./me.ts";
+import { handleResult } from "./result.ts";
 import { handleReveal } from "./reveals.ts";
 import { handleGetShare, handleMyShare, handleShareView } from "./share.ts";
 
@@ -34,6 +35,9 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 
 	// 문구 받기(세션 사용자)
 	if (url.pathname === "/api/copy" && request.method === "POST") return handleCopy(request, _env);
+
+	// 시즌 결과(세션 사용자)
+	if (url.pathname === "/api/result" && request.method === "GET") return handleResult(request, _env);
 
 	// 공유 링크: 내 링크(세션 사용자), 공유 페이지 조회(로그인 없이), 링크를 연 기록(세션 사용자)
 	if (url.pathname === "/api/share" && request.method === "GET") return handleMyShare(request, _env);
@@ -67,7 +71,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	//                                  저장된 문구가 있으면 그대로 반환(재생성 금지).
 	//                                  실패했거나 한 줄 기록 없이 성공했으면 사전 생성 문구. 한 줄 기록을 쓴 성공자나 사전 생성 문구가 없으면 생성(5초, 재시도 없음) → 실패면 사전 생성 문구 → 없으면 공용 문구.
 	// 결과
-	// TODO: GET    /api/result         시즌 결과(1/1 04:00 전에는 '집계 중')
+	// 완료: GET    /api/result         시즌 결과(routes/result.ts) — 1/1 04:00 전이나 cron 집계 전에는 '집계 중'. 적중 수는 시즌 성공 여부로 고른다.
 	// 친구·베팅
 	// 완료: GET    /api/share/:id 에 베팅 수·베팅 마감(routes/share.ts), 내 베팅은 POST /api/share/:id/view 응답으로
 	// 완료: POST   /api/bets           베팅(routes/bets.ts) — 성공/실패, 목표 회차당 1인 1회, 마감 전까지 바꿀 수 있음, 마감·참여 1일 확인. 고치기 전 목표에 건 베팅은 '목표 바뀜' 기록으로 남는다.
