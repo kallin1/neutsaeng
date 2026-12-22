@@ -1,14 +1,7 @@
 /**
  * 세션(로그인 상태) 클라이언트. 세션 토큰은 HttpOnly 쿠키라 화면에서 읽지 않고, API 응답으로만 판단한다.
  */
-
-export interface Me {
-	displayName: string;
-	/** 연결된 소셜 계정이 없으면 null */
-	provider: "kakao" | "google" | null;
-	/** 가입한 판정일 */
-	joinedDate: string;
-}
+import type { AccountView } from "../shared/me.ts";
 
 let refreshing: Promise<boolean> | null = null;
 
@@ -35,19 +28,45 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
 	return send();
 }
 
-/** 로그인했으면 내 정보, 아니면 null(네트워크 오류 포함) */
-export async function fetchMe(): Promise<Me | null> {
+export type MeResult = { ok: true; user: AccountView } | { ok: false; error: "unauthorized" | "server" | "network" };
+
+/** 내 계정 정보. 401 은 세션 갱신까지 실패한 것이라 로그인 안 됨이다. */
+export async function fetchMe(): Promise<MeResult> {
 	try {
 		const res = await apiFetch("/api/me");
-		if (!res.ok) return null;
-		const body = (await res.json()) as { user?: Me };
-		return body.user ?? null;
+		if (res.status === 401) return { ok: false, error: "unauthorized" };
+		if (!res.ok) return { ok: false, error: "server" };
+		const body = (await res.json()) as { user?: AccountView };
+		return body.user ? { ok: true, user: body.user } : { ok: false, error: "server" };
 	} catch {
-		return null;
+		return { ok: false, error: "network" };
 	}
 }
 
+/**
+ * session loader 가 쓸 계정 정보. null 이면 로그인 화면으로 보낸다.
+ * 일시적 오류에는 이미 받아 둔 값을 쓴다(처음 들어올 때는 없어서 null).
+ */
+export function accountAfter(result: MeResult, previous: AccountView | null): AccountView | null {
+	if (result.ok) return result.user;
+	return result.error === "unauthorized" ? null : previous;
+}
+
+let knownAccount: AccountView | null = null;
+
+/** session loader 용. 받은 값을 기억해 두고 다음 일시적 오류 때 쓴다. */
+export async function loadAccount(): Promise<AccountView | null> {
+	knownAccount = accountAfter(await fetchMe(), knownAccount);
+	return knownAccount;
+}
+
+/** 이름 저장에 성공하면 기억한 값도 바꾼다. 바로 뒤 revalidate 가 실패해도 새 이름이 보이게. */
+export function rememberDisplayName(displayName: string): void {
+	if (knownAccount) knownAccount = { ...knownAccount, displayName };
+}
+
 export async function logout(): Promise<void> {
+	knownAccount = null;
 	await fetch("/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
 }
 
@@ -73,7 +92,9 @@ export async function join(displayName: string, over14: boolean): Promise<JoinRe
 /** 탈퇴. 서버가 소셜 연결을 해제하고 데이터를 지운다. 성공하면 true(네트워크 오류는 false). */
 export async function withdraw(): Promise<boolean> {
 	try {
-		return (await apiFetch("/auth/withdraw", { method: "POST" })).ok;
+		const ok = (await apiFetch("/auth/withdraw", { method: "POST" })).ok;
+		if (ok) knownAccount = null;
+		return ok;
 	} catch {
 		return false;
 	}

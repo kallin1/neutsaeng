@@ -6,7 +6,7 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
 import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
-import { fetchMeView } from "../me.ts";
+import { fetchHome } from "../home.ts";
 import styles from "./EditGoal.module.css";
 
 export function EditGoal() {
@@ -22,8 +22,8 @@ export function EditGoal() {
 	useEffect(() => {
 		let active = true;
 		// 경고 문구용 베팅 수. 못 받으면 경고만 숨긴다.
-		void fetchMeView().then((r) => {
-			if (active && r.ok) setBetCount(r.me.betCount);
+		void fetchHome().then((r) => {
+			if (active && r.ok) setBetCount(r.home.betCount);
 		});
 		fetchGoal().then((result) => {
 			if (!active) return;

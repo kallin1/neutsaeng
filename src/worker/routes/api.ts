@@ -7,6 +7,7 @@ import { handleCopy } from "./copy.ts";
 import { handleGoal } from "./goal.ts";
 import { handleFriends } from "./friends.ts";
 import { handleCronHealth, handleHealth } from "./health.ts";
+import { handleHome } from "./home.ts";
 import { handleMe, handleUpdateMe } from "./me.ts";
 import { handleResult } from "./result.ts";
 import { handleReveal } from "./reveals.ts";
@@ -23,9 +24,12 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 브라우저 오류 보고(로그인 전 화면에서도 나서 세션 없이 받는다). 메시지는 저장하지 않는다.
 	if (url.pathname === "/api/client-error" && request.method === "POST") return handleClientError(request, _env);
 
-	// 로그인 상태(세션 사용자)
+	// 로그인 상태와 계정 정보(세션 사용자)
 	if (url.pathname === "/api/me" && request.method === "GET") return handleMe(request, _env);
 	if (url.pathname === "/api/me" && request.method === "PATCH") return handleUpdateMe(request, _env);
+
+	// 홈 데이터(세션 사용자)
+	if (url.pathname === "/api/home" && request.method === "GET") return handleHome(request, _env);
 
 	// 목표 조회·등록·수정(세션 사용자)
 	if (url.pathname === "/api/goal" && ["GET", "POST", "PUT"].includes(request.method)) return handleGoal(request, _env);
@@ -59,7 +63,8 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// TODO: IP·계정별 요청 수 제한. 체크·베팅은 더 엄격하게.
 	//
 	// 나
-	// 완료: GET /api/me — 표시 이름·제공자·목표·오늘 체크·저장된 오늘 칭찬·기록판·어제 실패와 돌려까기(routes/me.ts). AI 는 부르지 않는다.
+	// 완료: GET /api/me — 표시 이름·제공자·가입일(routes/me.ts)
+	// 완료: GET /api/home — 목표·오늘 체크·저장된 오늘 칭찬·기록판·어제 실패와 돌려까기·친구 수·베팅 수(routes/home.ts). AI 는 부르지 않는다.
 	// 완료: PATCH  /api/me             이름 변경(routes/me.ts) — 1~10자, 욕 금지
 	// 목표
 	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.

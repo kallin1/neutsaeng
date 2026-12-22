@@ -1,5 +1,5 @@
 import type { BetPick } from "./bet.ts";
-import type { DayResult } from "./me.ts";
+import type { DayResult } from "./home.ts";
 
 /** GET /api/friends 응답 */
 export interface FriendsView {

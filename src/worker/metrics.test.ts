@@ -21,6 +21,7 @@ describe("routeLabel", () => {
 	});
 
 	it("아는 API·로그인 경로는 그대로", () => {
+		expect(routeLabel("/api/home")).toBe("/api/home");
 		expect(routeLabel("/api/check")).toBe("/api/check");
 		expect(routeLabel("/api/bets/mine")).toBe("/api/bets/mine");
 		expect(routeLabel("/api/friends")).toBe("/api/friends");

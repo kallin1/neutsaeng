@@ -11,7 +11,7 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TopBar, TopBarText } from "../components/TopBar.tsx";
 import { monthDayWeekday } from "../format.ts";
 import { fetchYesterdayCopy, memeOf, type CopyView } from "../copyApi.ts";
-import { fetchMeView } from "../me.ts";
+import { fetchHome } from "../home.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
 import styles from "./Roast.module.css";
 
@@ -30,15 +30,15 @@ export function Roast() {
 	const [loading, setLoading] = useState(true);
 	const [revealed, setRevealed] = useState(false);
 
-	// 어제 실패와 이미 본 돌려까기는 /api/me 에서, 아직 안 봤으면 /api/copy 로 받는다(사전 생성 → 없으면 생성 → 실패면 공용 문구).
+	// 어제 실패와 이미 본 돌려까기는 /api/home 에서, 아직 안 봤으면 /api/copy 로 받는다(사전 생성 → 없으면 생성 → 실패면 공용 문구).
 	useEffect(() => {
 		let alive = true;
 		void (async () => {
-			const r = await fetchMeView();
+			const r = await fetchHome();
 			if (!alive) return;
-			const fail = r.ok && r.me.goal ? r.me.yesterdayFail : null;
-			if (r.ok && r.me.goal && fail) {
-				setDay({ judgeDate: fail.judgeDate, startDate: r.me.goal.startDate, goal: r.me.goal.text });
+			const fail = r.ok && r.home.goal ? r.home.yesterdayFail : null;
+			if (r.ok && r.home.goal && fail) {
+				setDay({ judgeDate: fail.judgeDate, startDate: r.home.goal.startDate, goal: r.home.goal.text });
 				setRevealed(isRevealed("roast", fail.judgeDate));
 				const c = fail.roast ?? (await fetchYesterdayCopy());
 				if (!alive) return;
