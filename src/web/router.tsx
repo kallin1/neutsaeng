@@ -1,5 +1,4 @@
 import { createBrowserRouter, Navigate, Outlet, redirect, ScrollRestoration } from "react-router";
-import { DevPanel } from "./components/DevPanel.tsx";
 import { Account } from "./screens/Account.tsx";
 import { DayCard } from "./screens/DayCard.tsx";
 import { EditGoal } from "./screens/EditGoal.tsx";
@@ -22,7 +21,6 @@ function Layout() {
 		<>
 			<Outlet />
 			<ScrollRestoration />
-			<DevPanel />
 		</>
 	);
 }

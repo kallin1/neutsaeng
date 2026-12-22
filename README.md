@@ -35,6 +35,8 @@ npm run dev
 #    http://localhost:5173  → 랜딩 화면 (API 확인: /api/health)
 ```
 
+로컬에서도 실제 카카오·구글 로그인으로 들어간다. 두 콘솔의 Redirect URI 에 `http://localhost:5173/auth/kakao/callback`, `http://localhost:5173/auth/google/callback` 을 등록해 둔다. 처음부터 다시 해 보려면 내 계정에서 탈퇴하고 다시 가입한다.
+
 로컬 cron 실행:
 
 ```sh
@@ -50,9 +52,6 @@ npx cf workers secrets update OPENAI_API_KEY --worker neutsaeng --text "<값>"
 # SESSION_SIGNING_KEY, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET, KAKAO_ADMIN_KEY,
 # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PROVIDER_TOKEN_KEY, ALERT_WEBHOOK_URL 도 같은 방식
 # 감시 사용량 조회 CF_ANALYTICS_TOKEN, OPENAI_ADMIN_KEY 도 등록한다(안 쓰면 0). 만드는 법: docs/monitoring.md 6
-# DEV_MODE 는 운영에 0 으로 등록한다(선언된 비밀값이 없으면 배포가 막힌다).
-# 1 은 로컬(.dev.vars) 전용이다. 운영에 1 을 넣으면 로그인 없이 API 가 열린다.
-npx cf workers secrets update DEV_MODE --worker neutsaeng --text "0"
 
 npm run db:migrate:remote
 npm run deploy
@@ -88,11 +87,11 @@ src/
     components/            공용 UI
     me.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts session.ts login.ts
                            API 호출 (화면에서 fetch 를 직접 하지 않는다)
-    mock.ts                시안 예시 데이터(카드 미리보기·로컬 개발 예시 화면만)
+    mock.ts                시안 예시 데이터(카드 미리보기만)
     styles/                tokens.css, global.css
   worker/
     index.ts               Worker 진입점 (fetch + scheduled)
-    routes/                api.ts(/api/* 분기), auth, me, goal, check, copy, share, bets, friends, reveals, health, client-error, dev-copy(로컬 전용)
+    routes/                api.ts(/api/* 분기), auth, me, goal, check, copy, share, bets, friends, reveals, health, client-error
     session.ts cookie.ts oauth.ts accounts.ts token-crypto.ts join-cookie.ts
                            카카오·구글 로그인, 세션, 가입(이름·나이 확인 전까지 가입 쿠키), 탈퇴 시 연결 해제
     goal-round.ts          지금 목표 회차 SQL 식(베팅·공유·친구·문구가 같이 쓴다)

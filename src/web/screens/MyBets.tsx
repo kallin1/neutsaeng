@@ -9,10 +9,7 @@ import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { RatioBar } from "../components/RatioBar.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
-import { devToolsEnabled } from "../copyApi.ts";
 import { fetchMeView } from "../me.ts";
-import { myBets } from "../mock.ts";
-import { useMockState } from "../state.tsx";
 import styles from "./MyBets.module.css";
 
 const BET_LABEL = { success: "성공에 걺", fail: "실패에 걺" } as const;
@@ -21,7 +18,6 @@ const BET_TONE = { success: styles.pink, fail: styles.orange } as const;
 type Source =
 	| { kind: "loading" }
 	| { kind: "real"; me: MeView; goal: GoalView; bets: BetsOnMe }
-	| { kind: "mock" }
 	| { kind: "error" };
 
 interface BetsPage {
@@ -32,10 +28,9 @@ interface BetsPage {
 	deadline: { title: string; text: string };
 }
 
-/** 나한테 건 베팅: 친구들이 내 목표에 건 결과 목록. 로컬 개발에서 목표가 없으면 시안 예시로 그린다. */
+/** 나한테 건 베팅: 친구들이 내 목표에 건 결과 목록 */
 export function MyBets() {
 	const navigate = useNavigate();
-	const mock = useMockState();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 
 	useEffect(() => {
@@ -43,7 +38,6 @@ export function MyBets() {
 		void Promise.all([fetchMeView(), fetchBetsOnMe()]).then(([me, bets]) => {
 			if (!alive) return;
 			if (me.ok && me.me.goal && bets.ok) return setSource({ kind: "real", me: me.me, goal: me.me.goal, bets: bets.bets });
-			if (devToolsEnabled) return setSource({ kind: "mock" });
 			if (me.ok && !me.me.goal) return navigate("/goal", { replace: true });
 			if ((!me.ok && me.error === "unauthorized") || (!bets.ok && bets.error === "unauthorized")) return navigate("/login");
 			setSource({ kind: "error" });
@@ -67,7 +61,7 @@ export function MyBets() {
 		);
 	}
 
-	const page: BetsPage = source.kind === "real" ? realPage(source.me, source.goal, source.bets) : mockPage(mock.name, mock.goal);
+	const page = realPage(source.me, source.goal, source.bets);
 	const { success, fail } = page.counts;
 
 	return (
@@ -125,16 +119,6 @@ function realPage(me: MeView, goal: GoalView, bets: BetsOnMe): BetsPage {
 		counts: bets.counts,
 		bets: bets.bets,
 		deadline: deadlineNotice(me.today, goal.startDate, goal.betDeadlineDate),
-	};
-}
-
-function mockPage(name: string, goal: string): BetsPage {
-	return {
-		name,
-		goal,
-		counts: myBets.counts,
-		bets: myBets.list,
-		deadline: { title: "베팅은 마감됐어요", text: myBets.closedNote },
 	};
 }
 

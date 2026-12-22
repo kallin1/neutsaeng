@@ -4,7 +4,7 @@
 
 export interface Me {
 	displayName: string;
-	/** 로컬 개발용 사용자는 null */
+	/** 연결된 소셜 계정이 없으면 null */
 	provider: "kakao" | "google" | null;
 	/** 가입한 판정일 */
 	joinedDate: string;

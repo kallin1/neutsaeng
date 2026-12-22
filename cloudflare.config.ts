@@ -88,9 +88,6 @@ export default defineConfig((ctx) => ({
 			CF_ANALYTICS_TOKEN: bindings.secret(),
 			// OpenAI Admin 키(비용 조회, 알림 9). 권한을 좁힐 수 없는 조직 관리자 키라 만료일을 짧게 잡아 만든다.
 			OPENAI_ADMIN_KEY: bindings.secret(),
-			// 로컬 개발 표시. 로컬 .dev.vars 는 DEV_MODE=1, 운영에는 0 으로 등록한다(session.ts isLocalDev).
-			// secret() 으로 선언한 값은 운영에 등록돼 있어야 배포되므로 운영에도 0 을 넣어 둔다. 운영에 1 을 넣으면 안 된다.
-			DEV_MODE: bindings.secret(),
 		},
 	},
 }));

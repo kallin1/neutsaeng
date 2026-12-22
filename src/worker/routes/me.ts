@@ -9,7 +9,7 @@ import { dayResultsOf, normalizeDisplayName, type MeView, type StoredCopyView } 
 import { toCopyResult, type CopyDbRow } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
-import { DEV_USER_ID, getSessionUserId, isLocalDev } from "../session.ts";
+import { getSessionUserId } from "../session.ts";
 import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 import { relationsStatement } from "./friends.ts";
 import { GOAL_COLUMNS, goalViewOf, type GoalRow } from "./goal.ts";
@@ -54,10 +54,6 @@ export async function handleMe(request: Request, env: AppEnv, now = new Date()):
 
 	const userRow = rows<UserRow>(user)[0];
 	if (!userRow) {
-		// 개발용 사용자는 DEV 패널이 처음 쓸 때 만들어지므로, 아직 없어도 로그인한 것으로 본다(로컬에서 예시 화면을 둘러보려고).
-		if (userId === DEV_USER_ID && isLocalDev(env)) {
-			return json({ ok: true, ...emptyMe({ displayName: "개발", provider: null, joinedDate: today }, today) });
-		}
 		// 탈퇴한 뒤 남은 액세스 토큰
 		return unauthorized();
 	}
@@ -121,7 +117,7 @@ export async function handleUpdateMe(request: Request, env: AppEnv, now = new Da
 	const updated = await env.DB.prepare("UPDATE users SET display_name = ? WHERE id = ? RETURNING display_name")
 		.bind(name, userId)
 		.first<{ display_name: string }>();
-	// 탈퇴한 뒤 남은 토큰(개발용 사용자가 아직 없을 때도)
+	// 탈퇴한 뒤 남은 토큰
 	if (!updated) return unauthorized();
 	return json({ ok: true, user: { displayName: updated.display_name } });
 }

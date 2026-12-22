@@ -27,7 +27,7 @@ import {
 	type Provider,
 	type ProviderIdentity,
 } from "../oauth.ts";
-import { clearSessionCookies, issueSession, readSessionUserId, revokeSession, rotateSession } from "../session.ts";
+import { clearSessionCookies, getSessionUserId, issueSession, revokeSession, rotateSession } from "../session.ts";
 import { decryptToken } from "../token-crypto.ts";
 
 const defaultDeps: OAuthDeps = { fetch: (input, init) => fetch(input, init), now: () => new Date() };
@@ -197,11 +197,11 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
 
 /**
  * 탈퇴(계정 화면). 소셜 연결을 해제하고 사용자를 지운다(목표·기록·세션 등은 CASCADE).
- * 카카오는 어드민 키로, 구글은 저장해 둔 리프레시 토큰으로 해제한다. 개발용 사용자로 대신하지 않는다(실제 세션만).
+ * 카카오는 어드민 키로, 구글은 저장해 둔 리프레시 토큰으로 해제한다.
  * 연결 해제가 실패해도 데이터는 지운다(탈퇴하면 즉시 삭제). 실패는 회원번호 없이 남긴다.
  */
 async function withdraw(request: Request, env: AppEnv, deps: OAuthDeps): Promise<Response> {
-	const userId = await readSessionUserId(request, env, deps.now());
+	const userId = await getSessionUserId(request, env, deps.now());
 	if (!userId) return json({ ok: false, error: "unauthorized" }, { status: 401 });
 	try {
 		const account = await env.DB.prepare(

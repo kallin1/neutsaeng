@@ -12,20 +12,18 @@ import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import type { DayState } from "../components/RecordBoard.tsx";
 import { Screen } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
-import { devToolsEnabled } from "../copyApi.ts";
 import { fetchFriends, friendStatus, hasRevealCandidates, revealErrorMessage, revealGoal } from "../friends.ts";
 import { fetchGoal } from "../goal.ts";
-import { FRIENDS_TODAY, friends as mockFriends } from "../mock.ts";
 import styles from "./Friends.module.css";
 
 const DOT_TEXT: Record<DayState, string> = { success: "성공", fail: "실패", today: "오늘", left: "남음", before: "시작 전" };
 const PICK_LABEL: Record<BetPick, string> = { success: "성공", fail: "실패" };
 const PICK_TONE: Record<BetPick, string | undefined> = { success: styles.pinkText, fail: styles.orangeText };
 
-/** hasGoal: 내 목표가 있어야 공개할 수 있다. 로컬 개발에서 목록을 못 받으면 시안 예시로 그린다. */
+/** hasGoal: 내 목표가 있어야 공개할 수 있다. */
 type Source =
 	| { kind: "loading" }
-	| { kind: "ready"; view: FriendsView; hasGoal: boolean; mock: boolean }
+	| { kind: "ready"; view: FriendsView; hasGoal: boolean }
 	| { kind: "error" };
 
 /** 친구들: 공유 링크로 오간 사람(내가 목표를 볼 수 있는 사람과 나에게 베팅한 사람) */
@@ -40,8 +38,7 @@ export function Friends() {
 		let alive = true;
 		void Promise.all([fetchFriends(), fetchGoal()]).then(([friends, goal]) => {
 			if (!alive) return;
-			if (friends.ok) return setSource({ kind: "ready", view: friends.view, hasGoal: goal.ok, mock: false });
-			if (devToolsEnabled) return setSource({ kind: "ready", view: mockView(), hasGoal: true, mock: true });
+			if (friends.ok) return setSource({ kind: "ready", view: friends.view, hasGoal: goal.ok });
 			if (friends.error === "unauthorized") return navigate("/login");
 			setSource({ kind: "error" });
 		});
@@ -93,7 +90,6 @@ export function Friends() {
 						friends={source.view.friends}
 						onClose={() => setRevealing(false)}
 						onRevealed={onRevealed}
-						mock={source.mock}
 					/>
 				</>
 			)}
@@ -156,12 +152,10 @@ interface RevealSheetProps {
 	friends: readonly FriendView[];
 	onClose: () => void;
 	onRevealed: (count: number) => void;
-	/** 시안 예시면 서버에 보내지 않는다. */
-	mock: boolean;
 }
 
 /** 목록에서 골라 내 목표를 보여 준다. 이미 볼 수 있는 사람은 고를 수 없다. */
-function RevealSheet({ open, friends, onClose, onRevealed, mock }: RevealSheetProps) {
+function RevealSheet({ open, friends, onClose, onRevealed }: RevealSheetProps) {
 	const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
@@ -181,7 +175,6 @@ function RevealSheet({ open, friends, onClose, onRevealed, mock }: RevealSheetPr
 
 	const submit = async () => {
 		if (saving || picked.size === 0) return;
-		if (mock) return onRevealed(picked.size);
 		setSaving(true);
 		const result = await revealGoal([...picked]);
 		setSaving(false);
@@ -219,24 +212,4 @@ function RevealSheet({ open, friends, onClose, onRevealed, mock }: RevealSheetPr
 			</PrimaryButton>
 		</BottomSheet>
 	);
-}
-
-/** 로컬 개발에서 목록을 못 받을 때의 시안 예시 */
-function mockView(): FriendsView {
-	return {
-		today: FRIENDS_TODAY,
-		friends: mockFriends.map((f, i) => ({
-			userId: f.id,
-			displayName: f.name,
-			visible: {
-				shareId: f.id,
-				goal: { text: f.goal, startDate: f.startDate, endDate: "2026-12-31" },
-				results: f.results,
-				todayDone: f.todayDone,
-				myBet: f.myBet,
-			},
-			theirBet: i === 0 ? "success" : null,
-			canSeeMyGoal: i < 2,
-		})),
-	};
 }

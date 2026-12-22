@@ -11,16 +11,14 @@ import { TextField } from "../components/TextField.tsx";
 import { monthDay } from "../format.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
 import { logout, withdraw, type Me } from "../session.ts";
-import { useMockState } from "../state.tsx";
 import styles from "./Account.module.css";
 
 const PROVIDER_LABEL = { kakao: "카카오", google: "Google" } as const;
 
 export function Account() {
 	const navigate = useNavigate();
-	const state = useMockState();
 	const session = useRouteLoaderData("session") as Me | undefined;
-	const [name, setName] = useState(session?.displayName ?? state.name);
+	const [name, setName] = useState(session?.displayName ?? "");
 	const [leaving, setLeaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [withdrawing, setWithdrawing] = useState(false);
@@ -28,7 +26,7 @@ export function Account() {
 	const [draftName, setDraftName] = useState(name);
 	const [nameNotice, setNameNotice] = useState<string | null>(null);
 	const [savingName, setSavingName] = useState(false);
-	// 로컬 개발용 사용자는 제공자가 없다.
+	// 연결된 소셜 계정이 없으면 제공자 표시를 뺀다.
 	const provider = session?.provider ? PROVIDER_LABEL[session.provider] : null;
 
 	const openNameSheet = () => {
@@ -47,7 +45,6 @@ export function Account() {
 			return setNameNotice(nameErrorMessage(result.error));
 		}
 		setName(result.displayName);
-		state.setName(result.displayName);
 		setEditing(false);
 	};
 

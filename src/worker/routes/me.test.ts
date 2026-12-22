@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 function env(origin = PROD): AppEnv {
-	return { DB: db.d1, APP_ORIGIN: origin, DEV_MODE: origin === LOCAL ? "1" : "0", SESSION_SIGNING_KEY: "test-signing-key" } as unknown as AppEnv;
+	return { DB: db.d1, APP_ORIGIN: origin, SESSION_SIGNING_KEY: "test-signing-key" } as unknown as AppEnv;
 }
 
 async function sessionCookie(userId: string, origin = PROD): Promise<string> {
@@ -45,9 +45,8 @@ describe("GET /api/me", () => {
 		expect((await handleMe(get(cookie), env())).status).toBe(401);
 	});
 
-	it("로컬에서 세션이 없으면 개발용 사용자(아직 DB 에 없어도)", async () => {
-		const res = await handleMe(get(), env(LOCAL));
-		expect(await res.json()).toMatchObject({ ok: true, user: { displayName: "개발", provider: null }, goal: null });
+	it("로컬에서도 세션이 없으면 401", async () => {
+		expect((await handleMe(get(), env(LOCAL))).status).toBe(401);
 	});
 });
 

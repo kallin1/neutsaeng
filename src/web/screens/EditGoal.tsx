@@ -7,12 +7,10 @@ import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
 import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
 import { fetchMeView } from "../me.ts";
-import { useMockState } from "../state.tsx";
 import styles from "./EditGoal.module.css";
 
 export function EditGoal() {
 	const navigate = useNavigate();
-	const state = useMockState();
 	const [current, setCurrent] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
 	const [saving, setSaving] = useState(false);
@@ -58,7 +56,6 @@ export function EditGoal() {
 			if (["edit_not_allowed", "already_edited", "season_over"].includes(result.error)) setEditable(false);
 			return setNotice(goalErrorMessage(result.error));
 		}
-		state.setGoal(result.goal.text);
 		navigate("/home");
 	};
 

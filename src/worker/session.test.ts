@@ -3,11 +3,9 @@ import { createTestD1, type TestD1 } from "./ai/d1-sqlite.test-helper.ts";
 import type { AppEnv } from "./env.ts";
 import {
 	ACCESS_TTL_MS,
-	DEV_USER_ID,
 	getSessionUserId,
 	hashToken,
 	issueSession,
-	readSessionUserId,
 	REFRESH_TTL_MS,
 	revokeSession,
 	rotateSession,
@@ -29,7 +27,7 @@ beforeEach(() => {
 });
 
 function env(origin = PROD): AppEnv {
-	return { DB: db.d1, APP_ORIGIN: origin, DEV_MODE: origin === LOCAL ? "1" : "0", SESSION_SIGNING_KEY: KEY } as unknown as AppEnv;
+	return { DB: db.d1, APP_ORIGIN: origin, SESSION_SIGNING_KEY: KEY } as unknown as AppEnv;
 }
 
 /** Set-Cookie 값들을 다음 요청의 Cookie 헤더로 */
@@ -86,11 +84,10 @@ describe("getSessionUserId", () => {
 		expect(await getSessionUserId(request("ns_at=bad"), env(), NOW)).toBeNull();
 	});
 
-	it("로컬에서는 세션이 있으면 세션 사용자, 없으면 개발용 사용자", async () => {
+	it("로컬에서도 세션이 없으면 null(로그인 없이 대신하는 사용자는 없다)", async () => {
 		const cookies = await issueSession(env(LOCAL), "u1", NOW);
 		expect(await getSessionUserId(request(cookieHeader(cookies)), env(LOCAL), NOW)).toBe("u1");
-		expect(await getSessionUserId(request(), env(LOCAL), NOW)).toBe(DEV_USER_ID);
-		expect(await readSessionUserId(request(), env(LOCAL), NOW)).toBeNull();
+		expect(await getSessionUserId(request(), env(LOCAL), NOW)).toBeNull();
 	});
 
 	it("서명 키가 비어 있으면 세션 없음으로 본다", async () => {

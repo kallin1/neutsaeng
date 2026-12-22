@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 function env(): AppEnv {
-	return { DB: db.d1, APP_ORIGIN: PROD, DEV_MODE: "0", SESSION_SIGNING_KEY: "test-signing-key" } as unknown as AppEnv;
+	return { DB: db.d1, APP_ORIGIN: PROD, SESSION_SIGNING_KEY: "test-signing-key" } as unknown as AppEnv;
 }
 
 async function userWithGoal(startDate = "2026-12-22"): Promise<string> {
