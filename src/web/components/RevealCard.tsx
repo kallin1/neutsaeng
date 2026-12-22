@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { fireConfetti, preloadConfetti } from "../confetti.ts";
+import { isSoundOn, playRevealSound, preloadRevealSound, setSoundOn } from "../sound.ts";
 import { CLAP_RAIN_MS, ClapRain } from "./ClapRain.tsx";
 import type { CopyKind } from "./CopyCard.tsx";
 import styles from "./RevealCard.module.css";
@@ -10,7 +11,7 @@ type Props = {
 	/** 문구가 도착했는지. 전에는 "도착 중…"으로 두고 누를 수 없다 */
 	ready: boolean;
 	revealed: boolean;
-	/** 닫힌 카드를 처음 눌렀을 때. 열린 상태 저장·효과음은 부르는 쪽이 한다 */
+	/** 닫힌 카드를 처음 눌렀을 때. 열린 상태 저장은 부르는 쪽이 한다 */
 	onReveal: () => void;
 	/** 열린 면 */
 	children: ReactNode;
@@ -49,6 +50,7 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 	// 다시 보기로 닫은 것. 기기에 저장한 열린 상태는 그대로 둬서 새로고침하면 열린 채로 나온다
 	const [closedAgain, setClosedAgain] = useState(false);
 	const [burst, setBurst] = useState<Burst | null>(null);
+	const [soundOn, setSoundOnState] = useState(() => isSoundOn());
 	const open = revealed && !closedAgain;
 
 	function playEffect() {
@@ -82,7 +84,9 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 	}, [open]);
 
 	useEffect(() => {
-		if (kind === "praise" && ready && !open) preloadConfetti();
+		if (!ready || open) return;
+		preloadRevealSound(kind);
+		if (kind === "praise") preloadConfetti();
 	}, [kind, ready, open]);
 
 	useEffect(() => {
@@ -94,6 +98,7 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 
 	function reveal() {
 		openedHere.current = true;
+		playRevealSound(kind);
 		if (closedAgain) setClosedAgain(false);
 		else onReveal();
 	}
@@ -101,6 +106,11 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 	function closeAgain() {
 		closedHere.current = true;
 		setClosedAgain(true);
+	}
+
+	function toggleSound() {
+		setSoundOn(!soundOn);
+		setSoundOnState(!soundOn);
 	}
 
 	const className = [
@@ -148,6 +158,9 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 				<button type="button" className={styles.replay} onClick={closeAgain} hidden={!open}>
 					{REPLAY[kind]}
 				</button>
+				<button type="button" className={styles.sound} onClick={toggleSound} aria-label="소리 끄기" aria-pressed={!soundOn}>
+					<SpeakerIcon on={soundOn} />
+				</button>
 			</div>
 			{burst &&
 				burst.effect.length > 0 &&
@@ -176,6 +189,16 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 				)}
 			{burst?.claps && createPortal(<ClapRain key={burst.id} delay={REVEAL_EFFECT_DELAY_MS} />, document.body)}
 		</div>
+	);
+}
+
+/** 스피커, 켜짐이면 음파·꺼짐이면 X */
+function SpeakerIcon({ on }: { on: boolean }) {
+	return (
+		<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+			<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+			{on ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /> : <path d="M17 9l5 6M22 9l-5 6" />}
+		</svg>
 	);
 }
 

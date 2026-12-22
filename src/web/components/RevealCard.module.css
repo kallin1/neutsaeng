@@ -24,6 +24,25 @@
 	text-underline-offset: 3px;
 }
 
+/* 다시 보기가 숨어 있어도 오른쪽 끝에 둔다 */
+.sound {
+	margin-left: auto;
+	margin-right: calc(-1 * var(--gap-sm));
+	width: 44px;
+	height: 44px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	color: var(--text-sub);
+}
+
+.sound[aria-pressed="true"] {
+	color: var(--text-muted);
+}
+
 .root {
 	position: relative;
 	perspective: 900px;
