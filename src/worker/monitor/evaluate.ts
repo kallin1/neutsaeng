@@ -1,18 +1,23 @@
 // 감시 지표 → 알림 판단(순수 함수). 기준값은 config.ts, 근거는 운영 설계 문서 7·9절.
-// 알림 1·2(서비스 다운·판정 안 됨)는 UptimeRobot, 8(D1 한도)은 대시보드 수동, 9(OpenAI 예산)는 OpenAI 메일이 맡는다.
+// 알림 1·2(서비스 다운·판정 안 됨)는 UptimeRobot 이 맡는다. 8(D1 한도)·9(OpenAI 예산)는 키가 등록돼 있을 때만 판단한다.
 
 import {
 	AI_CAP_RATIO,
 	AI_FAIL,
 	CHECK_5XX_MIN,
+	D1_QUOTA,
 	FRONTEND_ERRORS_MIN,
 	HTTP_5XX,
+	OPENAI_BUDGET_RATIO,
+	REFORECAST,
 	WINDOW_MINUTES,
 	WORKER_QUOTA,
 } from "./config.ts";
 import type { AiStats, RequestStats } from "./queries.ts";
+import type { D1Usage } from "./usage.ts";
 
-export type AlertKey = "check_5xx" | "http_5xx" | "ai_fail" | "ai_cap" | "worker_quota" | "frontend_errors" | "monitor_query";
+export type AlertKey = "check_5xx" | "http_5xx" | "ai_fail" | "ai_cap" | "worker_quota" | "frontend_errors" | "monitor_query"
+	| "d1_quota" | "openai_budget" | "usage_query";
 
 export interface AlertCheck {
 	key: AlertKey;
@@ -98,7 +103,7 @@ export interface QuotaUsage {
  * 알림 7: 18시 사용률로 하루 끝 사용량을 미리 본다(사람이 몰리는 23~04시가 한도 하루의 끝이라
  * 단순 80% 알림은 대응할 시간이 없을 때 울린다). 18시 구간 값은 하루 내내 같아서 18시 뒤에도 계속 같은 판단이 나온다.
  */
-export function workerQuota(q: QuotaUsage): AlertCheck {
+export function workerQuota(q: QuotaUsage, d1Auto = false): AlertCheck {
 	const nowRatio = q.usedNow / WORKER_QUOTA.DAILY_LIMIT;
 	const earlyRatio = q.usedBy18 === null ? null : q.usedBy18 / WORKER_QUOTA.DAILY_LIMIT;
 	const early = earlyRatio !== null && earlyRatio >= WORKER_QUOTA.EARLY_RATIO;
@@ -112,7 +117,7 @@ export function workerQuota(q: QuotaUsage): AlertCheck {
 			earlyRatio === null
 				? `${WORKER_QUOTA.CHECK_HOUR_KST}시 판단 전`
 				: `${WORKER_QUOTA.CHECK_HOUR_KST}시까지 ${pct(earlyRatio)} (기준 ${pct(WORKER_QUOTA.EARLY_RATIO)} — 하루 끝 80% 예상 신호)`,
-			"D1 읽기·쓰기 사용률도 대시보드에서 확인(알림 8)",
+			...(d1Auto ? [] : ["D1 읽기·쓰기 사용률도 대시보드에서 확인(알림 8)"]),
 		],
 		action: "Workers Paid 전환(30분 안). 한도 초기화는 한국 09시",
 	};
@@ -137,5 +142,65 @@ export function monitorQuery(error: string | null): AlertCheck {
 		title: "감시 지표 조회 실패",
 		detail: error ? [error, "이 동안 알림 3·4·5·7·10 은 판단하지 못한다"] : [],
 		action: "ANALYTICS 바인딩·데이터셋 확인. Cloudflare 대시보드로 직접 확인",
+	};
+}
+
+export interface D1QuotaUsage {
+	/** 한도 초기화(UTC 0시 = 한국 09시)부터 지금까지 */
+	usedNow: D1Usage;
+	/** 한국 09~18시 구간. 18시 전이면 null */
+	usedBy18: D1Usage | null;
+}
+
+/** 읽기·쓰기 행 중 한도에 더 가까운 쪽의 비율 */
+export function d1Ratio(u: D1Usage): number {
+	return Math.max(u.rowsRead / D1_QUOTA.ROWS_READ_PER_DAY, u.rowsWritten / D1_QUOTA.ROWS_WRITTEN_PER_DAY);
+}
+
+/** 알림 8: 알림 7 과 같은 방식. D1 은 한도를 넘으면 초기화까지 쿼리가 실패해 체크 저장이 막힌다. */
+export function d1Quota(q: D1QuotaUsage): AlertCheck {
+	const nowRatio = d1Ratio(q.usedNow);
+	const earlyRatio = q.usedBy18 === null ? null : d1Ratio(q.usedBy18);
+	const early = earlyRatio !== null && earlyRatio >= D1_QUOTA.EARLY_RATIO;
+	const hard = nowRatio >= D1_QUOTA.HARD_RATIO;
+	const n = (x: number) => x.toLocaleString("en-US");
+	return {
+		key: "d1_quota",
+		firing: early || hard,
+		title: "8 D1 무료 한도",
+		detail: [
+			`읽기 ${n(q.usedNow.rowsRead)}/${n(D1_QUOTA.ROWS_READ_PER_DAY)}행 · 쓰기 ${n(q.usedNow.rowsWritten)}/${n(D1_QUOTA.ROWS_WRITTEN_PER_DAY)}행 = ${pct(nowRatio)} (기준 ${pct(D1_QUOTA.HARD_RATIO)})`,
+			earlyRatio === null
+				? `${WORKER_QUOTA.CHECK_HOUR_KST}시 판단 전`
+				: `${WORKER_QUOTA.CHECK_HOUR_KST}시까지 ${pct(earlyRatio)} (기준 ${pct(D1_QUOTA.EARLY_RATIO)} — 하루 끝 80% 예상 신호)`,
+		],
+		action: "Workers Paid 전환(D1 한도도 같이 풀림). 읽기가 많으면 비싼 쿼리 확인: npx cf d1 insights queries. 초기화는 한국 09시",
+	};
+}
+
+/** 알림 9: 이번 달 실제 청구 비용. 예산이 호출을 막지 않으면 AI_DAILY_CAP 이 유일한 차단 장치다. */
+export function openAiBudget(spentUsd: number, projectScoped: boolean): AlertCheck {
+	const budget = REFORECAST.AI_BUDGET_USD;
+	const ratio = budget > 0 ? spentUsd / budget : 0;
+	return {
+		key: "openai_budget",
+		firing: budget > 0 && ratio >= OPENAI_BUDGET_RATIO,
+		title: "9 OpenAI 예산",
+		detail: [
+			`이번 달 실제 비용 $${spentUsd.toFixed(2)}/$${budget} = ${pct(ratio)} (기준 ${pct(OPENAI_BUDGET_RATIO)})`,
+			projectScoped ? "이 프로젝트 비용만" : "조직 전체 비용(OPENAI_PROJECT_ID 미설정)",
+		],
+		action: "예산 증액 또는 AI_DAILY_CAP 하향. OpenAI 대시보드에서 비용 추이 확인",
+	};
+}
+
+/** 사용량 조회(알림 8·9) 자체가 실패하면 그 알림이 조용해지므로 따로 알린다. */
+export function usageQuery(errors: readonly string[]): AlertCheck {
+	return {
+		key: "usage_query",
+		firing: errors.length > 0,
+		title: "사용량 조회 실패",
+		detail: errors.length ? [...errors, "이 동안 해당 알림(8 D1 한도 · 9 OpenAI 예산)은 판단하지 못한다"] : [],
+		action: "토큰·키가 만료됐거나 권한이 바뀌었는지 확인. 그동안 Cloudflare·OpenAI 대시보드로 직접 확인",
 	};
 }

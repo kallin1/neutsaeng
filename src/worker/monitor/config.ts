@@ -13,6 +13,8 @@ export const RESEND_MINUTES = 30;
 export const RESEND_MINUTES_BY_ALERT: Partial<Record<string, number>> = {
 	worker_quota: 6 * 60,
 	ai_cap: 3 * 60,
+	d1_quota: 6 * 60,
+	openai_budget: 6 * 60,
 };
 
 /** 알림 3: /api/check 5xx 가 구간 안에 이 건수 이상. 체크 실패는 복구할 수 없어 비율이 아닌 건수로 본다. ⚠️ */
@@ -43,6 +45,23 @@ export const WORKER_QUOTA = {
 	 */
 	CRON_INVOCATIONS_PER_DAY: 692,
 } as const;
+
+/**
+ * 알림 8: D1 무료 한도(하루, UTC 0시 = 한국 09시 초기화). 읽기·쓰기 행 중 사용률이 높은 쪽으로 본다.
+ * 판단 방식은 알림 7 과 같다(18시까지 EARLY_RATIO, 언제든 HARD_RATIO).
+ */
+export const D1_QUOTA = {
+	ROWS_READ_PER_DAY: 5_000_000,
+	ROWS_WRITTEN_PER_DAY: 100_000,
+	EARLY_RATIO: 0.2,
+	HARD_RATIO: 0.8,
+} as const;
+
+/** 알림 9: 이번 달 OpenAI 실제 비용이 예산(REFORECAST.AI_BUDGET_USD)의 이 비율 이상. ⚠️ */
+export const OPENAI_BUDGET_RATIO = 0.8;
+
+/** 외부 사용량 조회(알림 8·9)는 매시 첫 감시 실행(분 0~9)에서만 한다. 10분마다 부를 만큼 급하지 않다. */
+export const USAGE_CHECK_MINUTE_LT = 10;
 
 /** 알림 10: 프론트 오류가 구간 안에 이 건수 이상. ⚠️ */
 export const FRONTEND_ERRORS_MIN = 50;

@@ -22,7 +22,7 @@
 - **공유**: 공유 링크 발급·조회(`GET /api/share`, `GET /api/share/:id`), `/s/:id` OG 미리보기, 로그인 후 원래 화면으로 이동. 링크를 연 기록(`POST /api/share/:id/view`, 응답에 내 베팅).
 - **베팅**: `POST /api/bets`(로그인 필수, 마감 전까지 바꿀 수 있음, 응답에 베팅 수), `GET /api/bets/mine`, `GET /api/share/:id` 에 베팅 수·베팅 마감일. 목표를 고치기 전 베팅은 목표 회차로 구분해 '목표 바뀜' 기록으로 남는다. AI 문구 재료에 베팅 현황(`ai/copy.ts`, `ai/pregen.ts`).
 - **친구**: `GET /api/friends`(링크를 열었거나 베팅했거나 내 목표를 공개받은 사람, 나에게 베팅한 사람), `POST /api/reveals`(목록에서 골라 내 목표 공개, 거두지 않음).
-- **감시**: 요청 지표, 감시 cron 알림, `/api/health`·`/api/health/cron`(HEAD 허용), 브라우저 오류 보고, 하루 요약. [monitoring.md](monitoring.md)
+- **감시**: 요청 지표, 감시 cron 알림, `/api/health`·`/api/health/cron`(HEAD 허용), 브라우저 오류 보고, 하루 요약, D1 한도·OpenAI 예산 자동 조회(매시, 키 있을 때). [monitoring.md](monitoring.md)
 - **화면**: 시안 기준 전 화면. 홈·목표·체크·문구·공유 링크·가입·공유 화면 베팅·친구·나한테 건 베팅은 실제 API, 나머지는 예시 데이터(`src/web/mock.ts`).
 
 ## 남은 작업
@@ -34,7 +34,7 @@
 - [ ] 가입 확인: 약관·개인정보 동의(AI 문구용 데이터가 OpenAI(국외)로 전송됨 고지) — `routes/auth.ts`, 가입 화면(`Join.tsx`)
 - [ ] 약관·개인정보처리방침 문서와 링크(로그인·내 계정 화면)
 - [ ] 개발용 코드 정리: `routes/dev-copy.ts`, `copyApi.ts` 의 `devCheck`·`devFailYesterday`(이제 실제 체크·판정이 있음)
-- [ ] 운영 배포 점검: 비밀값, 마이그레이션 원격 적용, `DEV_MODE=0`
+- [ ] 운영 배포 점검: 비밀값(감시용 `CF_ANALYTICS_TOKEN`·`OPENAI_ADMIN_KEY` 포함, 안 쓰면 `0`), 마이그레이션 원격 적용, `DEV_MODE=0`
 
 ### 2. 베팅 (베타 중, 첫 베팅 마감 전까지)
 
