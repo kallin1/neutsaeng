@@ -157,11 +157,12 @@ function afterLoginPath(shareId: string | null, hasGoal: boolean): string {
 }
 
 /**
- * POST /auth/join — 가입 쿠키의 소셜 계정으로 사용자를 만들고 로그인한다. body { displayName, over14: true }
+ * POST /auth/join — 가입 쿠키의 소셜 계정으로 사용자를 만들고 로그인한다. body { displayName, over14: true, agreePrivacy: true, agreeTransfer: true }
  *   - 정상: 200 { ok, next }  next 는 돌아갈 공유 페이지나 목표 등록
  *   - 가입 쿠키 없음·위조·만료: 401 join_expired (다시 로그인)
  *   - 이름: 400 bad_name / blocked_name (PATCH /api/me 와 같은 규칙)
  *   - 만 14세 이상 확인 없음: 400 age_not_confirmed
+ *   - 개인정보 수집·이용 또는 국외 이전 동의 없음: 400 consent_required (동의 여부는 따로 저장하지 않는다. 가입 일시가 곧 동의 일시)
  * 그 사이 같은 계정이 가입됐으면(다른 탭 등) 새로 만들지 않고 그 사용자로 로그인한다.
  */
 async function join(request: Request, env: AppEnv, deps: OAuthDeps): Promise<Response> {
@@ -174,6 +175,7 @@ async function join(request: Request, env: AppEnv, deps: OAuthDeps): Promise<Res
 	if (!name) return json({ ok: false, error: "bad_name" }, { status: 400 });
 	if (!isNameAllowed(name)) return json({ ok: false, error: "blocked_name" }, { status: 400 });
 	if (body.over14 !== true) return json({ ok: false, error: "age_not_confirmed" }, { status: 400 });
+	if (body.agreePrivacy !== true || body.agreeTransfer !== true) return json({ ok: false, error: "consent_required" }, { status: 400 });
 
 	const found = await findAccount(env.DB, pending.provider, pending.providerUserId);
 	const userId = found?.userId ?? (await createUser(env.DB, pending.provider, pending.providerUserId, now, name));

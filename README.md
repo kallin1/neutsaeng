@@ -83,9 +83,10 @@ vite.config.ts             React + Cloudflare 플러그인
 index.html                 웹앱 진입 HTML
 src/
   web/                     React 웹앱
-    screens/               화면 (시안 design/*.dc.html 과 1:1, 가입 화면 Join 은 시안 없음)
+    screens/               화면 (시안 design/*.dc.html 과 1:1, 가입 화면 Join·개인정보처리방침 Privacy 는 시안 없음)
     components/            공용 UI
     me.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts session.ts login.ts
+    policy.ts              개인정보처리방침 화면용 마크다운 해석(docs/privacy-policy.md 를 그대로 그림)
                            API 호출 (화면에서 fetch 를 직접 하지 않는다)
     mock.ts                시안 예시 데이터(카드 미리보기만)
     styles/                tokens.css, global.css

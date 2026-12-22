@@ -84,7 +84,12 @@
 .terms {
 	text-align: center;
 	font-size: var(--fs-note);
+	line-height: var(--lh-body);
 	color: var(--text-muted);
+}
+
+.terms a {
+	text-decoration: underline;
 }
 
 .sheetButtons {
