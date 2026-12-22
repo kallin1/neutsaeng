@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
-import { boardStartOf, daysBetween, daysLeft, deadlineOf } from "../../shared/day.ts";
+import { boardStartOf, daysBetween, daysLeft, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { MeView } from "../../shared/me.ts";
 import { boardCells } from "../board.ts";
@@ -17,6 +17,7 @@ import { hms, monthDay, monthDayWeekday } from "../format.ts";
 import { checkErrorMessage, saveCheck } from "../check.ts";
 import { fetchTodayCopy, type CopyView } from "../copyApi.ts";
 import { fetchMeView } from "../me.ts";
+import { fetchResult } from "../result.ts";
 import { fetchMyShareLink, shareLink } from "../shareApi.ts";
 import styles from "./Home.module.css";
 
@@ -29,10 +30,14 @@ type Source = { kind: "loading" } | { kind: "ready"; me: MeView; goal: GoalView 
 /** 오늘 체크: 했으면 한 줄 기록(없으면 "") */
 type Today = { done: false } | { done: true; note: string };
 
+/** 시즌이 끝난 뒤 결과 집계 상태. 못 받았으면 결과 카드가 다시 알려 주므로 ready 로 둔다. */
+type ResultStatus = "loading" | "pending" | "ready";
+
 export function Home() {
 	const navigate = useNavigate();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
-	const now = useNow();
+	const seasonOver = source.kind === "ready" && source.me.today > SEASON_LAST_DAY;
+	const now = useNow(!seasonOver);
 	const [today, setToday] = useState<Today>({ done: false });
 	const [todayCopy, setTodayCopy] = useState<CopyView | null>(null);
 	const [note, setNote] = useState("");
@@ -41,6 +46,7 @@ export function Home() {
 	const [notice, setNotice] = useState<string | null>(null);
 	const [sharing, setSharing] = useState(false);
 	const [shareNotice, setShareNotice] = useState<string | null>(null);
+	const [resultStatus, setResultStatus] = useState<ResultStatus>("loading");
 
 	// 들어올 때 홈 데이터를 받는다. 오늘 체크는 했는데 문구를 아직 못 받았으면(지난번 요청 실패) 이어서 받는다.
 	useEffect(() => {
@@ -53,6 +59,12 @@ export function Home() {
 			}
 			if (!r.me.goal) return navigate("/goal", { replace: true });
 			setSource({ kind: "ready", me: r.me, goal: r.me.goal });
+			if (r.me.today > SEASON_LAST_DAY) {
+				const result = await fetchResult();
+				if (!alive) return;
+				if (!result.ok && result.error === "unauthorized") return navigate("/login");
+				return setResultStatus(result.ok && result.view.status === "pending" ? "pending" : "ready");
+			}
 			if (!r.me.todayCheck) return;
 			setToday({ done: true, note: r.me.todayCheck.note ?? "" });
 			setTodayCopy(r.me.todayCopy);
@@ -149,25 +161,43 @@ export function Home() {
 				}
 			/>
 
-			<div className={styles.stats}>
-				<div className={styles.dayBlock}>
-					<span className={styles.dayIndex}>DAY {dayIndex}</span>
-					{/* 오늘 판정일 안의 한 시각으로 센다(서버 판정일 기준) */}
-					<div className={styles.daysLeft}>남은 {daysLeft(new Date(deadlineOf(todayDate).getTime() - 1))}일</div>
+			{seasonOver ? (
+				<div className={styles.stats}>
+					<div className={styles.daysLeft}>수고했어요!</div>
 				</div>
-				<div className={`${styles.deadline} ${lateNight ? styles.deadlineLate : ""}`}>
-					{lateNight ? "진짜 안 할 거예요?" : "새벽 4시 마감까지"}
-					<br />
-					<span className={styles.countdown}>{hms(Math.max(0, msLeft))}</span>
+			) : (
+				<div className={styles.stats}>
+					<div className={styles.dayBlock}>
+						<span className={styles.dayIndex}>DAY {dayIndex}</span>
+						{/* 오늘 판정일 안의 한 시각으로 센다(서버 판정일 기준) */}
+						<div className={styles.daysLeft}>남은 {daysLeft(new Date(deadlineOf(todayDate).getTime() - 1))}일</div>
+					</div>
+					<div className={`${styles.deadline} ${lateNight ? styles.deadlineLate : ""}`}>
+						{lateNight ? "진짜 안 할 거예요?" : "새벽 4시 마감까지"}
+						<br />
+						<span className={styles.countdown}>{hms(Math.max(0, msLeft))}</span>
+					</div>
 				</div>
-			</div>
+			)}
 
 			<Card>
 				<CardLabel>내 목표</CardLabel>
 				<div className={styles.goal}>{goalText}</div>
 			</Card>
 
-			{today.done ? (
+			{seasonOver ? (
+				<div className={styles.check}>
+					{resultStatus === "ready" ? (
+						<PrimaryButton size="xl" to="/card/result">
+							결과 보기
+						</PrimaryButton>
+					) : (
+						<PrimaryButton size="xl" onClick={() => undefined} disabled>
+							{resultStatus === "pending" ? "집계 중" : "불러오는 중…"}
+						</PrimaryButton>
+					)}
+				</div>
+			) : today.done ? (
 				<div className={styles.praise}>
 					<div className={styles.praiseLabel}>칭찬 도착</div>
 					<div className={styles.praiseText}>
@@ -237,12 +267,13 @@ export function Home() {
 	);
 }
 
-/** 지금 시각(1초마다 갱신). 마감 카운트다운용 */
-function useNow(): Date {
+/** 지금 시각(1초마다 갱신). 마감 카운트다운용이라 시즌이 끝나면 멈춘다 */
+function useNow(running: boolean): Date {
 	const [now, setNow] = useState(() => new Date());
 	useEffect(() => {
+		if (!running) return;
 		const id = window.setInterval(() => setNow(new Date()), 1000);
 		return () => window.clearInterval(id);
-	}, []);
+	}, [running]);
 	return now;
 }
