@@ -10,6 +10,7 @@ import { Card, CardLabel } from "../components/Card.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { RecordBoard } from "../components/RecordBoard.tsx";
+import { RevealCard } from "../components/RevealCard.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextField } from "../components/TextField.tsx";
 import { TopBar } from "../components/TopBar.tsx";
@@ -18,6 +19,7 @@ import { checkErrorMessage, saveCheck } from "../check.ts";
 import { fetchTodayCopy, type CopyView } from "../copyApi.ts";
 import { fetchMeView } from "../me.ts";
 import { fetchResult } from "../result.ts";
+import { isRevealed, markRevealed } from "../reveal.ts";
 import { fetchMyShareLink, shareLink } from "../shareApi.ts";
 import styles from "./Home.module.css";
 
@@ -42,6 +44,8 @@ export function Home() {
 	const [todayCopy, setTodayCopy] = useState<CopyView | null>(null);
 	const [note, setNote] = useState("");
 	const [loadingCopy, setLoadingCopy] = useState(false);
+	const [praiseRevealed, setPraiseRevealed] = useState(false);
+	const [roastRevealed, setRoastRevealed] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [sharing, setSharing] = useState(false);
@@ -59,6 +63,8 @@ export function Home() {
 			}
 			if (!r.me.goal) return navigate("/goal", { replace: true });
 			setSource({ kind: "ready", me: r.me, goal: r.me.goal });
+			setPraiseRevealed(isRevealed("praise", r.me.today));
+			setRoastRevealed(!!r.me.yesterdayFail && isRevealed("roast", r.me.yesterdayFail.judgeDate));
 			if (r.me.today > SEASON_LAST_DAY) {
 				const result = await fetchResult();
 				if (!alive) return;
@@ -145,8 +151,10 @@ export function Home() {
 	const cells = boardCells({ seasonStart, startDate, today: todayDate, results: me.results, todayDone: today.done });
 	const goalText = goal.text;
 	const name = me.user.displayName;
-	// 어제 실패면 링크를 보여주고, 이미 본 돌려까기가 있으면 문구도 미리 보여준다.
-	const roastLink = me.yesterdayFail && { text: me.yesterdayFail.roast?.text ?? "새벽 4시 판정이 나왔어요" };
+	// 어제 실패면 링크를 보여주고, 이 기기에서 연 돌려까기면 문구도 미리 보여준다(열기 전에 내용이 보이지 않게).
+	const roastLink = me.yesterdayFail && {
+		text: (roastRevealed && me.yesterdayFail.roast?.text) || "새벽 4시 판정이 나왔어요",
+	};
 
 	return (
 		<Screen label="홈">
@@ -198,13 +206,23 @@ export function Home() {
 					)}
 				</div>
 			) : today.done ? (
-				<div className={styles.praise}>
-					<div className={styles.praiseLabel}>칭찬 도착</div>
-					<div className={styles.praiseText}>
-						{loadingCopy ? "칭찬 만드는 중…" : (todayCopy?.text ?? pickFallback("praise", fallbackSeed(todayDate)))}
+				<RevealCard
+					kind="praise"
+					ready={!loadingCopy}
+					revealed={praiseRevealed}
+					onReveal={() => {
+						markRevealed("praise", todayDate);
+						setPraiseRevealed(true);
+					}}
+				>
+					<div className={styles.praise}>
+						<div className={styles.praiseLabel}>칭찬 도착</div>
+						<div className={styles.praiseText}>
+							{loadingCopy ? "칭찬 만드는 중…" : (todayCopy?.text ?? pickFallback("praise", fallbackSeed(todayDate)))}
+						</div>
+						<div className={styles.praiseNote}>오늘 한 줄: {(today.done && today.note) || "(말없이 해냄)"}</div>
 					</div>
-					<div className={styles.praiseNote}>오늘 한 줄: {(today.done && today.note) || "(말없이 해냄)"}</div>
-				</div>
+				</RevealCard>
 			) : (
 				<div className={styles.check}>
 					<TextField

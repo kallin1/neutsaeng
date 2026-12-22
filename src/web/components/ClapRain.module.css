@@ -1,0 +1,33 @@
+/* 카드 안 변형(흔들림·뒤집기)과 무관하게 화면 전체에 보이도록 body 에 붙는다 */
+.layer {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+/* 화면 바로 아래에서 출발한다 */
+.clap {
+	position: absolute;
+	top: 100%;
+	margin-left: -26px;
+	font-size: 52px;
+	line-height: 1;
+}
+
+.hands {
+	display: inline-block;
+	animation: clap 0.24s ease-in-out infinite;
+}
+
+/* 두 손이 맞부딪히듯 오므렸다 펴기를 되풀이한다 */
+@keyframes clap {
+	0%,
+	100% {
+		transform: scale(1) rotate(0);
+	}
+	50% {
+		transform: scale(0.78, 0.92) rotate(-10deg);
+	}
+}
