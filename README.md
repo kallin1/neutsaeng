@@ -84,9 +84,13 @@ index.html                 웹앱 진입 HTML
 src/
   web/                     React 웹앱
     screens/               화면 (시안 design/*.dc.html 과 1:1, 가입 화면 Join 은 시안 없음)
-    components/            공용 UI
+    components/            공용 UI (카드 공개 RevealCard, 돌려까기 박수 ClapRain 포함)
     me.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts result.ts session.ts login.ts
                            API 호출 (화면에서 fetch 를 직접 하지 않는다)
+    reveal.ts sound.ts     카드를 연 판정일·소리 끄기 기기 저장, 효과음 재생 시작
+    confetti.ts revealSound.ts
+                           칭찬 컨페티·효과음 재생 (처음 쓸 때 받는다)
+    assets/sounds/         효과음 파일과 출처(CREDITS.md)
     mock.ts                시안 예시 데이터(카드 미리보기만)
     styles/                tokens.css, global.css
   worker/
