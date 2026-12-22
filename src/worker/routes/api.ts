@@ -57,7 +57,6 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// TODO: health·공유 페이지 조회 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
 	//       D1 에는 행 단위 권한이 없어 이 검사가 유일한 경계다.
 	// TODO: IP·계정별 요청 수 제한. 체크·베팅은 더 엄격하게.
-	// TODO: 기능 스위치(AI 생성, 짤, 베팅)를 배포 없이 끄고 켤 수 있게 읽어서 반영
 	//
 	// 나
 	// 완료: GET /api/me — 표시 이름·제공자·목표·오늘 체크·저장된 오늘 칭찬·기록판·어제 실패와 돌려까기(routes/me.ts). AI 는 부르지 않는다.

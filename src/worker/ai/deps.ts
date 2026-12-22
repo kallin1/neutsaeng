@@ -12,7 +12,7 @@ export interface AiServiceDeps {
 	safetyKey: string;
 	/** 서비스 하루 AI 호출 상한 */
 	aiCap: number;
-	/** AI 생성 기능 스위치 */
+	/** OpenAI 키가 있어 AI 를 부를 수 있는지 */
 	aiEnabled: boolean;
 	now: Date;
 	/** AI 를 실제로 부를 때마다(감시·비용 측정). 없으면 재지 않는다. */
@@ -25,7 +25,7 @@ export function aiCallObserver(deps: AiServiceDeps, purpose: AiPurpose): { onCal
 	return observe ? { onCall: (call) => observe(purpose, call) } : {};
 }
 
-export function aiDepsFromEnv(env: AppEnv, now: Date, aiEnabled = true): AiServiceDeps {
+export function aiDepsFromEnv(env: AppEnv, now: Date): AiServiceDeps {
 	const cap = Number(env.AI_DAILY_CAP);
 	return {
 		db: env.DB,
@@ -33,8 +33,7 @@ export function aiDepsFromEnv(env: AppEnv, now: Date, aiEnabled = true): AiServi
 		apiKey: env.OPENAI_API_KEY,
 		safetyKey: env.SESSION_SIGNING_KEY ?? "",
 		aiCap: Number.isFinite(cap) && cap >= 0 ? cap : 0,
-		// TODO: 기능 스위치 저장 위치가 정해지면(배포 없이 끄고 켜기) 그 값을 읽어 넘긴다.
-		aiEnabled: aiEnabled && Boolean(env.OPENAI_API_KEY),
+		aiEnabled: Boolean(env.OPENAI_API_KEY),
 		now,
 		onAiCall: (purpose, call) => recordAiCall(env, purpose, COPY_MODEL, call),
 	};
