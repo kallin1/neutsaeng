@@ -57,9 +57,8 @@ async function myLink(userId: string | undefined, now = AT) {
 	return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
 
-async function view(shareId: string, now = AT, viewerId?: string) {
-	const init = viewerId ? { headers: { cookie: await cookieOf(viewerId) } } : {};
-	const res = await handleGetShare(new Request(`${PROD}/api/share/${shareId}`, init), env(), shareId, now);
+async function view(shareId: string, now = AT) {
+	const res = await handleGetShare(env(), shareId, now);
 	return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
 
@@ -102,12 +101,6 @@ describe("GET /api/share", () => {
 
 	it("로그인 안 했으면 401", async () => {
 		expect((await myLink(undefined)).status).toBe(401);
-	});
-
-	it("마지막 접속일을 남긴다", async () => {
-		const owner = await userWithGoal();
-		await myLink(owner);
-		expect(db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = ?").get(owner)).toEqual({ judge_date: "2026-12-24" });
 	});
 
 	it("탈퇴하면 링크도 사라진다", async () => {
@@ -180,13 +173,6 @@ describe("GET /api/share/:id", () => {
 	it("오늘 아직 안 했으면 todayDone false", async () => {
 		const { body } = await myLink(await userWithGoal());
 		expect((await view(body.shareId as string)).body).toMatchObject({ todayDone: false });
-	});
-
-	it("로그인한 사람이 열면 그 사람의 마지막 접속일을 남긴다", async () => {
-		const { body } = await myLink(await userWithGoal());
-		const viewer = await user("가람");
-		await view(body.shareId as string, AT, viewer);
-		expect(db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = ?").get(viewer)).toEqual({ judge_date: "2026-12-24" });
 	});
 
 	it("없는 ID 와 형식이 다른 ID 는 404", async () => {

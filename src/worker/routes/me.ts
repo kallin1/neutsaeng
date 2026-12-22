@@ -6,7 +6,7 @@ import { isNameAllowed } from "../../copy/index.ts";
 import type { CheckView } from "../../shared/check.ts";
 import { addDays, judgeDateOf } from "../../shared/day.ts";
 import { dayResultsOf, NAME_MAX_LENGTH, type MeView, type StoredCopyView } from "../../shared/me.ts";
-import { toCopyResult, touchLastSeen, type CopyDbRow } from "../ai/store.ts";
+import { toCopyResult, type CopyDbRow } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
 import { DEV_USER_ID, getSessionUserId, isLocalDev } from "../session.ts";
@@ -47,9 +47,6 @@ export async function handleMe(request: Request, env: AppEnv, now = new Date()):
 		// 탈퇴한 뒤 남은 액세스 토큰
 		return unauthorized();
 	}
-
-	// 홈을 연 날도 접속일이다(사전 생성 대상 선정용). 실패해도 응답은 준다.
-	await touchLastSeen(db, userId, today).catch(() => undefined);
 
 	const me = emptyMe({ displayName: userRow.display_name, provider: userRow.provider }, today);
 	const goalRow = rows<GoalRow>(goal)[0];

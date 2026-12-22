@@ -5,7 +5,6 @@
 import { daysLeft, judgeDateOf } from "../../shared/day.ts";
 import { dayResultsOf } from "../../shared/me.ts";
 import { isShareId, type MyShareLink, type ShareView } from "../../shared/share.ts";
-import { touchLastSeen } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
 import { recordShare } from "../metrics.ts";
@@ -17,8 +16,6 @@ export async function handleMyShare(request: Request, env: AppEnv, now = new Dat
 	if (!userId) return json({ ok: false, error: "unauthorized" }, { status: 401 });
 
 	const db = env.DB;
-	await touchLastSeen(db, userId, judgeDateOf(now)).catch(() => undefined);
-
 	const select = db.prepare("SELECT id FROM share_links WHERE user_id = ?").bind(userId);
 	let link = await select.first<{ id: string }>();
 	if (!link) {
@@ -53,13 +50,11 @@ interface OwnerRow {
 	end_date: string;
 }
 
-export async function handleGetShare(request: Request, env: AppEnv, shareId: string, now = new Date()): Promise<Response> {
+export async function handleGetShare(env: AppEnv, shareId: string, now = new Date()): Promise<Response> {
 	if (!isShareId(shareId)) return notFound();
 
 	const db = env.DB;
 	const today = judgeDateOf(now);
-	const viewerId = await getSessionUserId(request, env, now);
-	const touched = viewerId ? touchLastSeen(db, viewerId, today).catch(() => undefined) : undefined;
 
 	const owner = "(SELECT user_id FROM share_links WHERE id = ?)";
 	// 1번 왕복으로 다 읽는다.
@@ -74,7 +69,6 @@ export async function handleGetShare(request: Request, env: AppEnv, shareId: str
 		db.prepare(`SELECT judge_date FROM checks WHERE user_id = ${owner}`).bind(shareId),
 		db.prepare(`SELECT judge_date, success FROM judgments WHERE user_id = ${owner}`).bind(shareId),
 	]);
-	await touched;
 
 	const row = rows<OwnerRow>(ownerRes)[0];
 	if (!row) return notFound();

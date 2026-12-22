@@ -6,10 +6,9 @@ import { addDays, daysBetween, judgeDateOf, SEASON_LAST_DAY } from "../../shared
 import { getCopy } from "../ai/copy.ts";
 import { aiDepsFromEnv } from "../ai/deps.ts";
 import { runPregen } from "../ai/pregen.ts";
-import { touchLastSeen } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json, notFound } from "../http.ts";
-import { DEV_USER_ID, isLocalDev } from "../session.ts";
+import { DEV_USER_ID, isLocalDev, touchLastSeen } from "../session.ts";
 import { createShareLinkStmt } from "./share.ts";
 
 const MAX_GOAL = 20;

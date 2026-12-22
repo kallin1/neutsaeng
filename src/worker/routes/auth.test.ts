@@ -130,6 +130,8 @@ describe("카카오 콜백", () => {
 		const userId = (db.sql.prepare("SELECT id FROM users").get() as { id: string }).id;
 		expect(await getSessionUserId(session, env(), NOW)).toBe(userId);
 		expect(setCookies(res)[0]).toMatch(/^ns_oauth=; .*Max-Age=0/);
+		// 로그인한 날이 마지막 접속일(사전 생성 대상 선정용). NOW 는 한국 12/24 12:00.
+		expect(db.sql.prepare("SELECT user_id, judge_date FROM last_seen").all()).toEqual([{ user_id: userId, judge_date: "2026-12-24" }]);
 	});
 
 	it("이미 가입하고 목표가 있으면 같은 사용자로 홈에", async () => {
@@ -305,6 +307,14 @@ describe("POST /auth/refresh", () => {
 		const res = await post("/auth/refresh");
 		expect(res.status).toBe(401);
 		expect(setCookies(res).every((c) => c.includes("Max-Age=0"))).toBe(true);
+	});
+
+	it("갱신하면 그날 판정일을 마지막 접속일로 적는다", async () => {
+		const session = await loggedIn();
+		const nextDay = new Date(Date.UTC(2026, 11, 24, 19)); // 한국 12/25 04:00
+		const res = await post("/auth/refresh", session, ORIGIN, { ...noFetch(), now: () => nextDay });
+		expect(res.status).toBe(200);
+		expect(db.sql.prepare("SELECT judge_date FROM last_seen").all()).toEqual([{ judge_date: "2026-12-25" }]);
 	});
 
 	it("다른 사이트에서 온 요청은 403", async () => {
