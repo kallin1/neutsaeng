@@ -23,9 +23,6 @@ interface MockState {
 	/** DEV 패널에 보여줄 마지막 AI 문구 작업 결과 */
 	devResult: DevResult | null;
 	setDevResult: (r: DevResult | null) => void;
-	/** 오늘 응원한 친구 id(친구당 하루 1번) */
-	cheered: ReadonlySet<string>;
-	cheer: (friendId: string) => void;
 	/** 공유 페이지 상태(개발 토글). 나중에는 서버 데이터로 정해진다. */
 	shareState: ShareStateId;
 	setShareState: (id: ShareStateId) => void;
@@ -40,7 +37,6 @@ export function MockStateProvider({ children }: { children: ReactNode }) {
 	const [today, setToday] = useState({ done: false, note: "" });
 	const [todayCopy, setTodayCopy] = useState<CopyView | null>(null);
 	const [devResult, setDevResult] = useState<DevResult | null>(null);
-	const [cheered, setCheered] = useState<ReadonlySet<string>>(new Set());
 	const [shareState, setShareState] = useState<ShareStateId>("open");
 	// 화면의 effect 의존성에 넣어도 다시 돌지 않게 고정한다.
 	const completeToday = useCallback((note: string) => setToday({ done: true, note }), []);
@@ -70,12 +66,10 @@ export function MockStateProvider({ children }: { children: ReactNode }) {
 			setTodayCopy,
 			devResult,
 			setDevResult,
-			cheered,
-			cheer: (id) => setCheered((prev) => new Set(prev).add(id)),
 			shareState,
 			setShareState,
 		}),
-		[name, goal, homeScenario, today, todayCopy, devResult, cheered, shareState, completeToday, resetToday],
+		[name, goal, homeScenario, today, todayCopy, devResult, shareState, completeToday, resetToday],
 	);
 	return <MockStateContext value={value}>{children}</MockStateContext>;
 }

@@ -130,8 +130,6 @@ export interface Friend {
 	startDate: string;
 	results: Readonly<Record<string, DayResult>>;
 	todayDone: boolean;
-	/** 이름 옆 상태 칩 */
-	chip: { label: string; tone: "white" | "pink" | "orange" };
 	/** 내가 이 친구에게 건 베팅(없으면 "목표 보기") */
 	myBet: "success" | "fail" | null;
 }
@@ -147,7 +145,6 @@ export const friends: Friend[] = [
 		startDate: "2026-12-23",
 		results: { "2026-12-23": "success" },
 		todayDone: false,
-		chip: { label: "오늘 아직", tone: "white" },
 		myBet: "success",
 	},
 	{
@@ -157,7 +154,6 @@ export const friends: Friend[] = [
 		startDate: "2026-12-22",
 		results: { "2026-12-22": "success", "2026-12-23": "fail" },
 		todayDone: true,
-		chip: { label: "오늘 완료", tone: "pink" },
 		myBet: null,
 	},
 	{
@@ -167,7 +163,6 @@ export const friends: Friend[] = [
 		startDate: "2026-12-22",
 		results: { "2026-12-22": "fail", "2026-12-23": "fail" },
 		todayDone: false,
-		chip: { label: "오늘 아직", tone: "white" },
 		myBet: "fail",
 	},
 	{
@@ -177,7 +172,6 @@ export const friends: Friend[] = [
 		startDate: "2026-12-22",
 		results: { "2026-12-22": "success", "2026-12-23": "fail" },
 		todayDone: false,
-		chip: { label: "어제 실패", tone: "orange" },
 		myBet: null,
 	},
 ];
