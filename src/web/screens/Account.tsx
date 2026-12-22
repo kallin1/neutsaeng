@@ -85,15 +85,10 @@ export function Account() {
 				</div>
 			</Card>
 
-			{/* TODO: 문의하기 */}
 			<div className={styles.menu}>
 				<button type="button" className={styles.menuItem} onClick={openNameSheet}>
 					<span>친구에게 보일 이름</span>
 					<span className={styles.menuValue}>{name} ›</span>
-				</button>
-				<button type="button" className={styles.menuItem}>
-					<span>문의하기</span>
-					<span className={styles.menuValue}>›</span>
 				</button>
 			</div>
 
@@ -108,6 +103,8 @@ export function Account() {
 					탈퇴하기
 				</button>
 				<div className={styles.terms}>
+					문의: <a href="mailto:conoz3hang@gmail.com">conoz3hang@gmail.com</a>
+					<br />
 					{/* TODO: 약관·개인정보처리방침 문서가 생기면 연결 */}
 					<a href="#">이용약관</a> · <a href="#">개인정보처리방침</a>
 				</div>
