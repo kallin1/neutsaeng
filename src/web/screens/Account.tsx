@@ -85,15 +85,10 @@ export function Account() {
 				</div>
 			</Card>
 
-			{/* TODO: 문의하기 */}
 			<div className={styles.menu}>
 				<button type="button" className={styles.menuItem} onClick={openNameSheet}>
 					<span>친구에게 보일 이름</span>
 					<span className={styles.menuValue}>{name} ›</span>
-				</button>
-				<button type="button" className={styles.menuItem}>
-					<span>문의하기</span>
-					<span className={styles.menuValue}>›</span>
 				</button>
 			</div>
 

@@ -4,3 +4,4 @@
 | --- | --- |
 | 진행 상황·남은 작업·일정 | [status.md](status.md) |
 | 모니터링 설정·알림 | [monitoring.md](monitoring.md) |
+| 개인정보처리방침 초안 | [privacy-policy.md](privacy-policy.md) |
