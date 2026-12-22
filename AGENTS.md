@@ -102,6 +102,30 @@ Worker 하나가 정적 파일(웹앱)·API·cron을 모두 맡는다. 정적 �
 - `src/shared`, `src/copy`는 단위 테스트 필수(Vitest). 시간 관련 코드는 경계값(03:59:59, 04:00:00, 12/31→1/1)을 꼭 넣는다.
 - `src/copy` 테스트는 `fetch`를 주입해 실제 AI를 부르지 않는다.
 
+## 문서 갱신
+
+코드를 바꾼 작업을 끝낼 때 문서도 같은 PR에서 맞춘다. Stop hook(`.claude/hooks/doc-sync.mjs`)이 코드 변경을 감지하면 이 절차를 밟게 한다. 같은 변경으로는 한 번만 묻는다.
+
+**바로 고친다** (사실만 옮기는 것, 묻지 않음)
+- `docs/status.md`: 끝낸 항목 체크, "끝난 것"으로 옮기기, 기준 커밋·날짜
+- `README.md` 폴더 구조: 폴더·주요 파일 추가·삭제
+- `.claude/agents/*`의 "범위" 파일 목록, `db-migration.md`의 "지금 테이블"
+
+**묻고 고친다** (규칙·결정이 바뀌는 것). 어느 문서의 무엇을 어떻게 고칠지 제안하고, 답을 받은 뒤 고친다.
+- `AGENTS.md`의 규칙, 결정된 것·아직 안 정한 것
+- `.claude/agents/*`의 규칙
+- `docs/monitoring.md`의 알림·기준
+
+| 바뀐 코드 | 확인할 문서 |
+| --- | --- |
+| `src/worker/routes` | `KNOWN_ROUTES`(코드), AGENTS.md "데이터 접근", README |
+| `src/worker/monitor`, `metrics.ts`, `alert.ts` | `docs/monitoring.md` |
+| `migrations` | `db-migration.md` "지금 테이블", AGENTS.md "데이터 접근" |
+| `src/copy`, `src/worker/ai` | AGENTS.md "AI 문구", `copy-writer.md` |
+| `src/web` | `web-ui.md`, AGENTS.md "문구와 화면" |
+| `cloudflare.config.ts` | README, `.dev.vars.example`, AGENTS.md "명령어" |
+| 무엇이든 | `docs/status.md` |
+
 ## 결정된 것
 
 - 베타 12/23~25(친구 대상), 정식 출시 12/26.

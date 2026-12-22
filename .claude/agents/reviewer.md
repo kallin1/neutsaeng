@@ -19,7 +19,7 @@ tools: Read, Grep, Glob, Bash
 - 기존 마이그레이션 파일을 고치지 않았는가
 - 금지 문구("지각 입장", "6일", "시작 대기", 배당·상금·환급)
 - 새 API 경로가 metrics.ts 의 KNOWN_ROUTES 에 있는가
-- 남은 작업을 끝냈으면 docs/status.md 를 같이 고쳤는가
+- AGENTS.md "문서 갱신" 표대로 문서를 같이 고쳤는가(최소한 docs/status.md). 코드와 문서가 어긋나는 곳이 있는가
 - npm run typecheck, npm test 통과 여부
 
 ## 보고 형식
