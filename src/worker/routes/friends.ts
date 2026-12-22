@@ -7,9 +7,9 @@ import { judgeDateOf } from "../../shared/day.ts";
 import type { FriendGoalView, FriendsView, FriendView } from "../../shared/friends.ts";
 import { dayResultsOf } from "../../shared/me.ts";
 import type { AppEnv } from "../env.ts";
+import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 import { json } from "../http.ts";
 import { getSessionUserId } from "../session.ts";
-import { CURRENT_GOAL_ROUND } from "./bets.ts";
 
 /** 목록 상한 */
 export const FRIENDS_LIMIT = 100;

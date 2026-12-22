@@ -14,11 +14,9 @@ import type { BetOnMe, BetPick, BetsOnMe, BetView } from "../../shared/bet.ts";
 import { judgeDateOf } from "../../shared/day.ts";
 import { isShareId } from "../../shared/share.ts";
 import type { AppEnv } from "../env.ts";
+import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 import { json, notFound } from "../http.ts";
 import { getSessionUserId } from "../session.ts";
-
-/** goals g 의 지금 목표 회차. 목표는 1번만 고칠 수 있다. */
-export const CURRENT_GOAL_ROUND = "CASE WHEN g.edited_at IS NULL THEN 0 ELSE 1 END";
 
 /** 내 목표에 건 베팅 목록 상한 */
 export const BETS_ON_ME_LIMIT = 100;

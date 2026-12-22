@@ -15,11 +15,12 @@ import { daysLeft, judgeDateOf } from "../../shared/day.ts";
 import { dayResultsOf } from "../../shared/me.ts";
 import { isShareId, type MyBetOnShare, type MyShareLink, type ShareView } from "../../shared/share.ts";
 import type { AppEnv } from "../env.ts";
+import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 import { json, notFound } from "../http.ts";
 import { recordShare } from "../metrics.ts";
 import { shareMetaOf, shareMetaTags, type ShareMeta } from "../og.ts";
 import { getSessionUserId, toBase64Url } from "../session.ts";
-import { betCountsOf, betViewOf, CURRENT_GOAL_ROUND, type BetRow } from "./bets.ts";
+import { betCountsOf, betViewOf, type BetRow } from "./bets.ts";
 
 export async function handleMyShare(request: Request, env: AppEnv, now = new Date()): Promise<Response> {
 	const userId = await getSessionUserId(request, env, now);

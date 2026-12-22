@@ -25,7 +25,7 @@ export interface Progress {
 	streak: number;
 }
 
-/** 나한테 건 베팅 현황. 목표가 바뀌었으면 새 목표에 건 베팅만 센다. */
+/** 나한테 건 베팅 현황. 목표가 바뀌었으면 새 목표에 건 베팅만, 바꾼 베팅은 지금 값으로 센다. */
 export interface BetStatus {
 	success: number;
 	fail: number;
@@ -38,7 +38,7 @@ export interface CopyContext {
 	/** 사용자의 목표 문장 */
 	goal: string;
 	progress: Progress;
-	/** 베팅이 꺼져 있거나 건 사람이 없으면 생략 */
+	/** 건 사람이 없거나, 사전 생성인데 베팅 마감 전이면 생략 */
 	bets?: BetStatus;
 }
 
