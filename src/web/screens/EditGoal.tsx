@@ -6,7 +6,7 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
 import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
-import { editGoal } from "../mock.ts";
+import { fetchMeView } from "../me.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./EditGoal.module.css";
 
@@ -19,9 +19,14 @@ export function EditGoal() {
 	const [notice, setNotice] = useState<string | null>(null);
 	// 서버가 오늘 고칠 수 있다고 답하기 전에는 저장 버튼을 막는다.
 	const [editable, setEditable] = useState(false);
+	const [betCount, setBetCount] = useState(0);
 
 	useEffect(() => {
 		let active = true;
+		// 경고 문구용 베팅 수. 못 받으면 경고만 숨긴다.
+		void fetchMeView().then((r) => {
+			if (active && r.ok) setBetCount(r.me.betCount);
+		});
 		fetchGoal().then((result) => {
 			if (!active) return;
 			if (!result.ok) {
@@ -69,12 +74,14 @@ export function EditGoal() {
 			<TextField id="goal" label="목표" value={draft} onChange={setDraft} maxLength={20} size="lg">
 				{current && <FieldHint>지금 목표: {current}</FieldHint>}
 			</TextField>
-			<Card tone="orangeSoft" shadow={false} padding="14px 16px" gap={6}>
-				<div className={styles.warnTitle}>친구 {editGoal.bettorCount}명이 이미 걸었어요</div>
-				<div className={styles.warnText}>
-					목표를 바꾸면 건 친구들 화면에 "목표 바뀜"이 뜨고, 친구들은 베팅을 한 번 다시 고를 수 있어요.
-				</div>
-			</Card>
+			{betCount > 0 && (
+				<Card tone="orangeSoft" shadow={false} padding="14px 16px" gap={6}>
+					<div className={styles.warnTitle}>친구 {betCount}명이 이미 걸었어요</div>
+					<div className={styles.warnText}>
+						목표를 바꾸면 건 친구들 화면에 "목표 바뀜"이 뜨고, 친구들은 베팅을 한 번 다시 고를 수 있어요.
+					</div>
+				</Card>
+			)}
 			<ScreenFooter>
 				{notice && (
 					<p className={styles.notice} role="alert">

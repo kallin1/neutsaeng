@@ -1,6 +1,6 @@
-import { SEASON_LAST_DAY } from "../../shared/day.ts";
+import { RELEASE_DATE, SEASON_LAST_DAY } from "../../shared/day.ts";
 import { monthDay } from "../format.ts";
-import { RELEASE_DATE, seasonResult } from "../mock.ts";
+import { seasonResult } from "../mock.ts";
 import { useMockState } from "../state.tsx";
 import { CardPreview } from "./CardPreview.tsx";
 import styles from "./ResultCard.module.css";

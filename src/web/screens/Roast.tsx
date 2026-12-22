@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
 import { addDays, daysBetween } from "../../shared/day.ts";
 import { Badge } from "../components/Badge.tsx";
 import { CopyCard } from "../components/CopyCard.tsx";
@@ -54,7 +55,7 @@ export function Roast() {
 			if (!alive) return;
 			setCopy(c);
 			setLoading(false);
-			setDevResult(c ? describeCopy(c) : { label: "돌려까기 요청 실패", detail: "예시 문구를 보여줘요" });
+			setDevResult(c ? describeCopy(c) : { label: "돌려까기 요청 실패", detail: "공용 문구를 보여줘요" });
 		})();
 		return () => {
 			alive = false;
@@ -76,8 +77,9 @@ export function Roast() {
 			</div>
 			<CopyCard
 				kind="roast"
-				meme={copy ? memeOf(copy) : roast.meme}
-				text={loading ? "돌려까기 만드는 중…" : (copy?.text ?? roast.text)}
+				meme={copy ? memeOf(copy) : undefined}
+				// 문구를 못 받으면(네트워크 오류) 공용 문구
+				text={loading ? "돌려까기 만드는 중…" : (copy?.text ?? pickFallback("roast", fallbackSeed(day.judgeDate)))}
 				// 실패한 날은 체크가 없어 한 줄 기록도 없다.
 				footer={`${day.goal || goal} · 기록 없음`}
 			/>

@@ -6,6 +6,8 @@ export interface Me {
 	displayName: string;
 	/** 로컬 개발용 사용자는 null */
 	provider: "kakao" | "google" | null;
+	/** 가입한 판정일 */
+	joinedDate: string;
 }
 
 let refreshing: Promise<boolean> | null = null;

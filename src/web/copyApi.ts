@@ -1,6 +1,6 @@
 /**
  * 문구 API 클라이언트.
- * - fetchCopy: 배포용 POST /api/copy(세션 사용자). 로그인 전이거나 실패하면 null — 화면은 예시 문구를 보여준다.
+ * - fetchCopy: 배포용 POST /api/copy(세션 사용자). 로그인 전이거나 실패하면 null — 화면은 공용 문구를 보여준다.
  * - dev*: 로컬 개발 서버에서만. 아직 없는 체크·판정 단계를 개발용 사용자로 대신 채운다.
  *   TODO: /api/check·판정 cron 이 생기면 devCheck·devFailYesterday 를 지운다.
  */

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { daysBetween, daysLeft, deadlineOf, judgeDateOf } from "../../shared/day.ts";
+import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
+import { boardStartOf, daysBetween, daysLeft, deadlineOf, judgeDateOf } from "../../shared/day.ts";
 import type { MeView } from "../../shared/me.ts";
 import { boardCells } from "../board.ts";
 import { Avatar } from "../components/Avatar.tsx";
@@ -15,7 +16,7 @@ import { hms, monthDay, monthDayWeekday } from "../format.ts";
 import { checkErrorMessage, saveCheck } from "../check.ts";
 import { describeCopy, devCheck, devToolsEnabled, fetchTodayCopy } from "../copyApi.ts";
 import { fetchMeView } from "../me.ts";
-import { homeScenarios, me as mockMe, RELEASE_DATE, todayPraise } from "../mock.ts";
+import { homeScenarios, me as mockMe } from "../mock.ts";
 import { fetchMyShareLink, shareLink } from "../shareApi.ts";
 import { useMockState } from "../state.tsx";
 import { useMockNow } from "../useMockNow.ts";
@@ -101,11 +102,11 @@ export function Home() {
 		}
 		completeToday(result.check.note ?? "");
 		setLoadingCopy(true);
-		// 체크 저장과 별도 요청. 실패하거나 로그인 전이면 예시 문구.
+		// 체크 저장과 별도 요청. 실패하면 공용 문구.
 		const copy = await fetchTodayCopy();
 		setLoadingCopy(false);
 		setTodayCopy(copy);
-		setDevResult(copy ? describeCopy(copy) : { label: "칭찬 요청 실패", detail: "예시 문구를 보여줘요" });
+		setDevResult(copy ? describeCopy(copy) : { label: "칭찬 요청 실패", detail: "공용 문구를 보여줘요" });
 	}
 
 	/** 내 공유 링크를 받아 휴대폰은 공유 시트, PC 는 복사. 둘 다 안 되면 주소를 보여줘 직접 복사하게 한다. */
@@ -138,7 +139,7 @@ export function Home() {
 
 	const dayIndex = daysBetween(startDate, today) + 1;
 	const lateNight = !state.todayDone && msLeft <= LATE_NIGHT_MS;
-	const seasonStart = startDate < RELEASE_DATE ? startDate : RELEASE_DATE;
+	const seasonStart = boardStartOf(startDate);
 	const lateStart = startDate !== seasonStart;
 	const cells = boardCells({
 		seasonStart,
@@ -149,6 +150,10 @@ export function Home() {
 	});
 	const goalText = real?.goal?.text ?? state.goal;
 	const name = real?.user.displayName ?? state.name;
+	// 친구·베팅 수: 로컬 예시 화면(mock)일 때만 시안 값.
+	const friendCount = real ? real.friendCount : mockMe.friendCount;
+	const betCount = real ? real.betCount : mockMe.bettorCount;
+	const showBets = real ? real.betCount > 0 : scenario.showBets;
 	// 실제 데이터: 어제 실패면 링크를 보여주고, 이미 본 돌려까기가 있으면 문구도 미리 보여준다.
 	const roastLink = real
 		? real.yesterdayFail && { text: real.yesterdayFail.roast?.text ?? "새벽 4시 판정이 나왔어요" }
@@ -189,7 +194,7 @@ export function Home() {
 				<div className={styles.praise}>
 					<div className={styles.praiseLabel}>칭찬 도착</div>
 					<div className={styles.praiseText}>
-						{loadingCopy ? "칭찬 만드는 중…" : (state.todayCopy?.text ?? todayPraise)}
+						{loadingCopy ? "칭찬 만드는 중…" : (state.todayCopy?.text ?? pickFallback("praise", fallbackSeed(today)))}
 					</div>
 					<div className={styles.praiseNote}>오늘 한 줄: {state.todayNote || "(말없이 해냄)"}</div>
 				</div>
@@ -241,14 +246,13 @@ export function Home() {
 						{shareNotice}
 					</p>
 				)}
-				{/* TODO: 친구·베팅 API 가 생기면 실제 수로. 지금은 예시 값. */}
 				<Link to="/friends" className={styles.friendsLink}>
 					<span className={styles.friendsLabel}>친구들 보러 가기</span>
-					<span className={styles.friendsCount}>{mockMe.friendCount}명 ›</span>
+					<span className={styles.friendsCount}>{friendCount}명 ›</span>
 				</Link>
-				{scenario.showBets && (
+				{showBets && (
 					<Link to="/bets" className={styles.betsLink}>
-						나한테 건 베팅 {mockMe.bettorCount}명 ›
+						나한테 건 베팅 {betCount}명 ›
 					</Link>
 				)}
 			</ScreenFooter>

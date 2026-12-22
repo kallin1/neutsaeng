@@ -27,7 +27,7 @@ export interface StoredCopyView {
 
 /** GET /api/me 응답. 홈·돌려까기 화면이 쓰는 값을 한 번에 준다(AI 는 부르지 않는다). */
 export interface MeView {
-	user: { displayName: string; provider: string | null };
+	user: { displayName: string; provider: string | null; joinedDate: string };
 	/** 서버 시각 기준 오늘 판정일 */
 	today: string;
 	/** 목표가 없으면 null(아래 값도 모두 비어 있다) */
@@ -40,6 +40,10 @@ export interface MeView {
 	results: Record<string, DayResult>;
 	/** 어제가 참여 기간이고 실패였으면 그 판정일과 이미 보여준 돌려까기(없으면 roast null) */
 	yesterdayFail: { judgeDate: string; roast: StoredCopyView | null } | null;
+	/** 친구 목록(/api/friends)에 나오는 사람 수 */
+	friendCount: number;
+	/** 지금 목표에 건 베팅 수(목표가 없으면 0) */
+	betCount: number;
 }
 
 /**

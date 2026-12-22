@@ -10,7 +10,6 @@ import { TextButton } from "../components/TextButton.tsx";
 import { TextField } from "../components/TextField.tsx";
 import { monthDay } from "../format.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
-import { me } from "../mock.ts";
 import { logout, withdraw, type Me } from "../session.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Account.module.css";
@@ -29,8 +28,8 @@ export function Account() {
 	const [draftName, setDraftName] = useState(name);
 	const [nameNotice, setNameNotice] = useState<string | null>(null);
 	const [savingName, setSavingName] = useState(false);
-	// 로컬 개발용 사용자는 제공자가 없어 예시 값을 쓴다.
-	const provider = session?.provider ?? me.loginProvider;
+	// 로컬 개발용 사용자는 제공자가 없다.
+	const provider = session?.provider ? PROVIDER_LABEL[session.provider] : null;
 
 	const openNameSheet = () => {
 		setDraftName(name);
@@ -75,10 +74,16 @@ export function Account() {
 					<Avatar name={name} size="lg" />
 					<div className={styles.profileText}>
 						<div className={styles.name}>{name}</div>
-						<div className={styles.meta}>
-							<span className={styles.provider}>{PROVIDER_LABEL[provider]}</span>로 로그인 ·{" "}
-							{monthDay(me.joinedDate)} 가입
-						</div>
+						{session && (
+							<div className={styles.meta}>
+								{provider && (
+									<>
+										<span className={styles.provider}>{provider}</span>로 로그인 ·{" "}
+									</>
+								)}
+								{monthDay(session.joinedDate)} 가입
+							</div>
+						)}
 					</div>
 				</div>
 			</Card>
@@ -127,8 +132,8 @@ export function Account() {
 			<BottomSheet open={leaving} onClose={() => setLeaving(false)} label="탈퇴 확인" thick>
 				<SheetTitle size="lg">진짜 탈퇴할까요?</SheetTitle>
 				<SheetText tone="ink">
-					기록, 한 줄 기록, 결과 카드가 모두 지워지고 되돌릴 수 없어요. {PROVIDER_LABEL[provider]} 연결도
-					함께 끊겨요.
+					기록, 한 줄 기록, 결과 카드가 모두 지워지고 되돌릴 수 없어요.
+					{provider && ` ${provider} 연결도 함께 끊겨요.`}
 				</SheetText>
 				<div className={styles.sheetButtons}>
 					<button type="button" className={styles.stay} onClick={() => setLeaving(false)}>
