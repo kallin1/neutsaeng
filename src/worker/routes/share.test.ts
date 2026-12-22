@@ -7,7 +7,7 @@ import { createUser } from "../accounts.ts";
 import { createTestD1, type TestD1 } from "../ai/d1-sqlite.test-helper.ts";
 import type { AppEnv } from "../env.ts";
 import { issueSession } from "../session.ts";
-import { createShareLinkStmt, handleGetShare, handleMyShare, handleShare, shareMetaFor } from "./share.ts";
+import { createShareLinkStmt, handleGetShare, handleMyShare, handleShare, handleShareView, shareMetaFor } from "./share.ts";
 
 const PROD = "https://neutsaeng.conoz.workers.dev";
 const kst = (s: string) => new Date(`${s}+09:00`);
@@ -61,6 +61,15 @@ async function view(shareId: string, now = AT) {
 	const res = await handleGetShare(env(), shareId, now);
 	return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
+
+async function recordView(shareId: string, viewerId: string | undefined, now = AT) {
+	const headers: Record<string, string> = {};
+	if (viewerId) headers.cookie = await cookieOf(viewerId);
+	const res = await handleShareView(new Request(`${PROD}/api/share/${shareId}/view`, { method: "POST", headers }), env(), shareId, now);
+	return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+const viewRows = () => db.sql.prepare("SELECT viewer_id, owner_id, first_viewed_at FROM views").all();
 
 const shareEvents = () => writeDataPoint.mock.calls.map((c) => c[0]).filter((p) => p.indexes[0] === "share").map((p) => p.blobs[0]);
 const linkCount = () => (db.sql.prepare("SELECT COUNT(*) AS n FROM share_links").get() as { n: number }).n;
@@ -178,6 +187,67 @@ describe("GET /api/share/:id", () => {
 	it("없는 ID 와 형식이 다른 ID 는 404", async () => {
 		expect((await view("AbCdEfGhIjKlMnOpQr_-09")).status).toBe(404);
 		expect((await view("short")).status).toBe(404);
+	});
+});
+
+describe("POST /api/share/:id/view", () => {
+	async function ownerLink(name = "민지") {
+		const owner = await userWithGoal(name);
+		const { body } = await myLink(owner);
+		return { owner, shareId: body.shareId as string };
+	}
+
+	it("로그인한 사람이 남의 링크를 열면 처음 연 시각을 남긴다", async () => {
+		const { owner, shareId } = await ownerLink();
+		const viewer = await user("가람");
+		expect(await recordView(shareId, viewer)).toEqual({ status: 200, body: { ok: true } });
+		expect(viewRows()).toEqual([{ viewer_id: viewer, owner_id: owner, first_viewed_at: AT.getTime() }]);
+	});
+
+	it("다시 열어도 처음 시각을 그대로 둔다", async () => {
+		const { shareId } = await ownerLink();
+		const viewer = await user("가람");
+		await recordView(shareId, viewer);
+		await recordView(shareId, viewer, kst("2026-12-26T21:00:00"));
+		expect(viewRows()).toMatchObject([{ first_viewed_at: AT.getTime() }]);
+	});
+
+	it("자기 링크는 남기지 않는다", async () => {
+		const { owner, shareId } = await ownerLink();
+		expect((await recordView(shareId, owner)).status).toBe(200);
+		expect(viewRows()).toEqual([]);
+	});
+
+	it("로그인 안 했으면 401 이고 남기지 않는다", async () => {
+		const { shareId } = await ownerLink();
+		expect((await recordView(shareId, undefined)).status).toBe(401);
+		expect(viewRows()).toEqual([]);
+	});
+
+	it("존재하지 않는 링크와 형식이 다른 ID 는 404", async () => {
+		const viewer = await user("가람");
+		expect((await recordView("AbCdEfGhIjKlMnOpQr_-09", viewer)).status).toBe(404);
+		expect((await recordView("short", viewer)).status).toBe(404);
+	});
+
+	it("탈퇴한 뒤 남은 토큰으로 열면 오류 없이 남기지 않는다", async () => {
+		const { shareId } = await ownerLink();
+		const viewer = await user("가람");
+		const cookie = await cookieOf(viewer);
+		db.sql.prepare("DELETE FROM users WHERE id = ?").run(viewer);
+		const res = await handleShareView(new Request(`${PROD}/api/share/${shareId}/view`, { method: "POST", headers: { cookie } }), env(), shareId, AT);
+		expect(res.status).toBe(200);
+		expect(viewRows()).toEqual([]);
+	});
+
+	it("어느 한쪽이 탈퇴하면 기록이 지워진다", async () => {
+		const a = await ownerLink("가람");
+		const b = await ownerLink("나래");
+		await recordView(a.shareId, b.owner);
+		await recordView(b.shareId, a.owner);
+		expect(viewRows()).toHaveLength(2);
+		db.sql.prepare("DELETE FROM users WHERE id = ?").run(a.owner);
+		expect(viewRows()).toEqual([]);
 	});
 });
 

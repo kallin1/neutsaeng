@@ -7,7 +7,7 @@ import { handleDevCopy } from "./dev-copy.ts";
 import { handleGoal } from "./goal.ts";
 import { handleCronHealth, handleHealth } from "./health.ts";
 import { handleMe, handleUpdateMe } from "./me.ts";
-import { handleGetShare, handleMyShare } from "./share.ts";
+import { handleGetShare, handleMyShare, handleShareView } from "./share.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
@@ -33,10 +33,12 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 문구 받기(세션 사용자)
 	if (url.pathname === "/api/copy" && request.method === "POST") return handleCopy(request, _env);
 
-	// 공유 링크: 내 링크(세션 사용자), 공유 페이지 조회(로그인 없이)
+	// 공유 링크: 내 링크(세션 사용자), 공유 페이지 조회(로그인 없이), 링크를 연 기록(세션 사용자)
 	if (url.pathname === "/api/share" && request.method === "GET") return handleMyShare(request, _env);
 	const share = /^\/api\/share\/([^/]+)$/.exec(url.pathname);
 	if (share && request.method === "GET") return handleGetShare(_env, share[1]!);
+	const shareView = /^\/api\/share\/([^/]+)\/view$/.exec(url.pathname);
+	if (shareView && request.method === "POST") return handleShareView(request, _env, shareView[1]!);
 
 	// 로컬 개발용: 아직 없는 목표 등록·체크·판정을 대신 채운다(운영에서는 404)
 	if (url.pathname.startsWith("/api/dev/")) return handleDevCopy(request, _env, url);

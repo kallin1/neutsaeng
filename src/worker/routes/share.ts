@@ -1,6 +1,15 @@
-// GET /api/share — 내 공유 링크(목표를 등록할 때 만들고, 빠졌으면 여기서 만든다). 목표가 없으면 404. 응답 { ok, shareId }.
-// GET /api/share/:id — 공유 페이지 데이터. 로그인 없이 열린다. 응답 { ok, ...ShareView }. 없는 링크면 404.
-// /s/:id — 친구 목표 공유 페이지(웹앱 index.html + 링크 미리보기 OG 메타).
+// GET /api/share — 내 공유 링크(목표를 등록할 때 만들고, 빠졌으면 여기서 만든다)
+//   - 정상: 200 { ok, shareId }
+//   - 비로그인: 401
+//   - 존재하지 않는 목표: 404
+// GET /api/share/:id — 공유 페이지 데이터, 로그인 없이 열린다
+//   - 정상: 200 { ok, ...ShareView }
+//   - 존재하지 않는 링크: 404
+// POST /api/share/:id/view — 남의 링크를 연 기록 남기기
+//   - 정상: 200 { ok }
+//   - 비로그인: 401
+//   - 존재하지 않는 링크: 404
+// /s/:id — 친구 목표 공유 페이지(웹앱 index.html + 링크 미리보기 OG 메타)
 
 import { daysLeft, judgeDateOf } from "../../shared/day.ts";
 import { dayResultsOf } from "../../shared/me.ts";
@@ -84,6 +93,28 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 		daysLeft: daysLeft(now),
 	};
 	return json({ ok: true, ...view });
+}
+
+// 조회(GET)는 로그인 없이 열려 만료된 토큰을 갱신하지 않으므로, 기록은 인증 요청으로 따로 받는다.
+export async function handleShareView(request: Request, env: AppEnv, shareId: string, now = new Date()): Promise<Response> {
+	if (!isShareId(shareId)) return notFound();
+	const viewerId = await getSessionUserId(request, env, now);
+	if (!viewerId) return json({ ok: false, error: "unauthorized" }, { status: 401 });
+
+	const db = env.DB;
+	// 탈퇴 뒤 남은 토큰이나 개발용 사용자는 users 조인으로 걸러 외래 키 오류를 막는다.
+	const [, link] = await db.batch<{ found: number }>([
+		db
+			.prepare(
+				`INSERT OR IGNORE INTO views (viewer_id, owner_id, first_viewed_at)
+				 SELECT u.id, s.user_id, ? FROM share_links s JOIN users u ON u.id = ?
+				 WHERE s.id = ? AND s.user_id <> u.id`,
+			)
+			.bind(now.getTime(), viewerId, shareId),
+		db.prepare("SELECT 1 AS found FROM share_links WHERE id = ?").bind(shareId),
+	]);
+	if (!link?.results[0]) return notFound();
+	return json({ ok: true });
 }
 
 /**

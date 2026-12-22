@@ -16,6 +16,7 @@ describe("routeLabel", () => {
 	it("공유 링크 ID 는 지운다", () => {
 		expect(routeLabel("/s/AbC123xyz")).toBe("/s/:id");
 		expect(routeLabel("/api/share/AbC123xyz")).toBe("/api/share/:id");
+		expect(routeLabel("/api/share/AbC123xyz/view")).toBe("/api/share/:id/view");
 		expect(routeLabel("/api/share")).toBe("/api/share");
 	});
 

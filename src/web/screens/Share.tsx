@@ -14,7 +14,7 @@ import { TopBar } from "../components/TopBar.tsx";
 import { devToolsEnabled } from "../copyApi.ts";
 import { googleLogin, loginPath } from "../login.ts";
 import { friends, RELEASE_DATE, shareBet, shareScenarios, type Friend } from "../mock.ts";
-import { fetchShare } from "../shareApi.ts";
+import { fetchShare, recordShareView } from "../shareApi.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Share.module.css";
 
@@ -41,7 +41,10 @@ export function Share() {
 		let alive = true;
 		void fetchShare(id).then((r) => {
 			if (!alive) return;
-			if (r.ok) return setSource({ kind: "real", share: r.share });
+			if (r.ok) {
+				void recordShareView(id);
+				return setSource({ kind: "real", share: r.share });
+			}
 			const friend = devToolsEnabled ? friends.find((f) => f.id === id) : undefined;
 			if (friend) return setSource({ kind: "mock", friend });
 			setSource(r.error === "not_found" ? { kind: "missing" } : { kind: "error" });

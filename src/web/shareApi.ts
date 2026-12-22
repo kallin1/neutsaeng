@@ -1,5 +1,8 @@
 /**
- * 공유 링크 API 클라이언트. GET /api/share/:id — 공유 페이지 데이터, GET /api/share — 내 공유 링크.
+ * 공유 링크 API 클라이언트
+ * - GET /api/share — 내 공유 링크
+ * - GET /api/share/:id — 공유 페이지 데이터
+ * - POST /api/share/:id/view — 링크를 연 기록 남기기
  */
 import type { MyShareLink, ShareView } from "../shared/share.ts";
 import { apiFetch } from "./session.ts";
@@ -19,6 +22,11 @@ export async function fetchShare(shareId: string): Promise<ShareResult> {
 	} catch {
 		return { ok: false, error: "network" };
 	}
+}
+
+/** 화면은 결과를 쓰지 않아 실패를 무시한다. */
+export async function recordShareView(shareId: string): Promise<void> {
+	await apiFetch(`/api/share/${encodeURIComponent(shareId)}/view`, { method: "POST" }).catch(() => undefined);
 }
 
 export type MyShareLinkResult = { ok: true; url: string } | { ok: false; error: string };
