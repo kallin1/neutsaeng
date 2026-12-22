@@ -53,7 +53,7 @@ export function httpErrors(req: RequestStats): AlertCheck {
 			`최근 ${WINDOW_MINUTES}분 ${req.errors5xx}/${req.total}건 = ${pct(ratio)} (기준 ${HTTP_5XX.MIN_REQUESTS}건 이상 · ${pct(HTTP_5XX.RATIO)} 초과)`,
 			...(top ? [`경로별: ${top}`] : []),
 		],
-		action: "경로·마지막 배포 확인. 롤백 또는 해당 기능 스위치 끄기. 로그인 경로면 다른 로그인 안내",
+		action: "경로·마지막 배포 확인. 롤백. 로그인 경로면 다른 로그인 안내",
 	};
 }
 
@@ -71,7 +71,7 @@ export function aiFailures(ai: AiStats): AlertCheck {
 			`최근 ${WINDOW_MINUTES}분 타임아웃+오류 ${ai.failures}/${ai.calls}회 = ${pct(ratio)} (기준 ${AI_FAIL.MIN_CALLS}회 이상 · ${pct(AI_FAIL.RATIO)} 초과)`,
 			...(outcomes ? [`결과별: ${outcomes}`] : []),
 		],
-		action: "OpenAI 상태 확인. 30분 이상 이어지면 AI 생성 스위치 끄기",
+		action: "OpenAI 상태 확인. 30분 이상 이어지면 AI_DAILY_CAP 을 0 으로 낮춰 AI 끄기",
 	};
 }
 

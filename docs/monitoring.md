@@ -112,5 +112,4 @@ npx cf d1 query <D1_DATABASE_ID> --sql "SELECT * FROM results"
 ## 아직 남은 것
 
 - **공유 증폭(K)**: 지금은 공유 페이지 열람(`/s/:id`)만 센다. 공유 API 가 생기면 링크 생성은 그 핸들러에서 `recordShare(env, "link_created")`, 공유로 들어온 가입은 `recordShare(env, "signup")` 을 부른다. 열람 수에는 메신저 미리보기 봇 요청도 섞인다.
-- **기능 스위치**: 알림 5의 조치("AI 스위치 끄기")는 기능 스위치가 생겨야 배포 없이 할 수 있다(`api.ts` TODO).
 - **새 API 경로**: `src/worker/metrics.ts` 의 `KNOWN_ROUTES` 에 추가해야 경로별로 보인다(아니면 `/api/other` 로 묶인다).

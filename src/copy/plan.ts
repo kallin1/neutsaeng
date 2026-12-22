@@ -74,7 +74,7 @@ export interface AiBudget {
 	used: number;
 	/** 하루 상한(AI_DAILY_CAP) */
 	cap: number;
-	/** AI 생성 기능 스위치 */
+	/** AI 를 부를 수 있는지(OpenAI 키 있음) */
 	enabled: boolean;
 }
 
@@ -165,7 +165,7 @@ export interface PregenMetrics {
 	succeeded: number;
 	failed: number;
 	blocked: number;
-	/** 상한·스위치로 AI 를 안 부른 인원 */
+	/** 상한·키 없음으로 AI 를 안 부른 인원 */
 	skipped: number;
 	/** 실패 이유별 인원(input_blocked·ai_off 제외) */
 	timeout: number;

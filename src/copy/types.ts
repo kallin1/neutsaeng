@@ -90,7 +90,7 @@ export type CopySource = "ai" | "spare" | "common";
 
 /**
  * AI 문구를 못 쓴 이유(로그용 — 사용자 입력은 넣지 않는다).
- * ai_off: 서비스 상한 초과·기능 스위치 꺼짐·몰림 / input_blocked: 입력 검사 탈락 /
+ * ai_off: 서비스 상한 초과·OpenAI 키 없음·몰림 / input_blocked: 입력 검사 탈락 /
  * timeout: 시간 초과 / ai_error: 호출 오류 / bad_output: 형식·출력 검사 탈락, 검사 결과 없음
  */
 export type FallbackReason = "ai_off" | "input_blocked" | "timeout" | "ai_error" | "bad_output";
@@ -136,9 +136,9 @@ export interface CopyDeps {
 	 * 사용자 ID 를 그대로 넣지 않고 부르는 쪽이 HMAC 으로 가린 값을 준다. 없으면 보내지 않는다.
 	 */
 	safetyIdentifier?: string;
-	/** 서비스 하루 상한 초과·AI 생성 스위치 꺼짐·몰림이면 false — AI 를 부르지 않는다 */
+	/** 서비스 하루 상한 초과·OpenAI 키 없음·몰림이면 false — AI 를 부르지 않는다 */
 	aiAllowed: boolean;
-	/** 고를 수 있는 짤. 짤 스위치가 꺼졌거나 비어 있으면 짤 없이 문구만. */
+	/** 고를 수 있는 짤. 비어 있으면 짤 없이 문구만. */
 	memes?: readonly MemeOption[];
 	/**
 	 * AI 를 실제로 부를 때마다 결과를 알려 준다(감시·비용 측정용). 문구 내용은 넘기지 않는다.
