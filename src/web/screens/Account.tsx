@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useRouteLoaderData } from "react-router";
+import { useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
 import { Avatar } from "../components/Avatar.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { Card } from "../components/Card.tsx";
@@ -10,15 +10,17 @@ import { TextButton } from "../components/TextButton.tsx";
 import { TextField } from "../components/TextField.tsx";
 import { monthDay } from "../format.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
-import { logout, withdraw, type Me } from "../session.ts";
+import type { AccountView } from "../../shared/me.ts";
+import { logout, withdraw } from "../session.ts";
 import styles from "./Account.module.css";
 
 const PROVIDER_LABEL = { kakao: "카카오", google: "Google" } as const;
 
 export function Account() {
 	const navigate = useNavigate();
-	const session = useRouteLoaderData("session") as Me | undefined;
-	const [name, setName] = useState(session?.displayName ?? "");
+	const session = useRouteLoaderData("session") as AccountView | undefined;
+	const revalidator = useRevalidator();
+	const name = session?.displayName ?? "";
 	const [leaving, setLeaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [withdrawing, setWithdrawing] = useState(false);
@@ -39,12 +41,13 @@ export function Account() {
 		if (savingName) return;
 		setSavingName(true);
 		const result = await updateDisplayName(draftName);
-		setSavingName(false);
 		if (!result.ok) {
+			setSavingName(false);
 			if (result.error === "unauthorized") return navigate("/login");
 			return setNameNotice(nameErrorMessage(result.error));
 		}
-		setName(result.displayName);
+		await revalidator.revalidate();
+		setSavingName(false);
 		setEditing(false);
 	};
 

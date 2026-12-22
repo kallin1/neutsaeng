@@ -1,5 +1,5 @@
 import type { BetPick, BetView } from "./bet.ts";
-import type { DayResult } from "./me.ts";
+import type { DayResult } from "./home.ts";
 
 /** 공유 링크 ID: base64url 16바이트(22자). 로그인 후 돌아갈 경로(next) 검사에도 쓴다. */
 export const SHARE_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;

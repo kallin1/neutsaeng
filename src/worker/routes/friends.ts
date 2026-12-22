@@ -5,7 +5,7 @@
 import type { BetPick } from "../../shared/bet.ts";
 import { judgeDateOf } from "../../shared/day.ts";
 import type { FriendGoalView, FriendsView, FriendView } from "../../shared/friends.ts";
-import { dayResultsOf } from "../../shared/me.ts";
+import { dayResultsOf } from "../../shared/home.ts";
 import type { AppEnv } from "../env.ts";
 import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 import { json } from "../http.ts";

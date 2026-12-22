@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useNavigate, useRouteLoaderData } from "react-router";
+import { useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
+import type { AccountView } from "../../shared/me.ts";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
 import { goalErrorMessage, saveGoal } from "../goal.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
-import type { Me } from "../session.ts";
 import styles from "./Goal.module.css";
 
 /** 추천 칩 */
@@ -15,7 +15,8 @@ const GOAL_CHIPS = ["하루 30분 운동", "책 20쪽 읽기", "물 2리터 마�
 export function Goal() {
 	const navigate = useNavigate();
 	// 서버에 저장된 이름으로 시작한다.
-	const savedName = (useRouteLoaderData("session") as Me | undefined)?.displayName ?? "";
+	const savedName = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
+	const revalidator = useRevalidator();
 	const [goal, setGoal] = useState("");
 	const [name, setName] = useState(savedName);
 	const [saving, setSaving] = useState(false);
@@ -33,6 +34,7 @@ export function Goal() {
 				if (named.error === "unauthorized") return navigate("/login");
 				return setNotice(nameErrorMessage(named.error));
 			}
+			await revalidator.revalidate();
 		}
 		const result = await saveGoal("POST", goal);
 		setSaving(false);

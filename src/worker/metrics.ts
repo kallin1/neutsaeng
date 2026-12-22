@@ -100,6 +100,7 @@ const KNOWN_ROUTES = new Set([
 	"/api/health",
 	"/api/health/cron",
 	"/api/me",
+	"/api/home",
 	"/api/goal",
 	"/api/check",
 	"/api/copy",

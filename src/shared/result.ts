@@ -1,5 +1,5 @@
 import type { BetPick } from "./bet.ts";
-import type { DayResult } from "./me.ts";
+import type { DayResult } from "./home.ts";
 
 /** GET /api/result 응답. 1/1 04:00 전이거나 시즌 결과를 아직 집계하지 않았으면 pending */
 export type ResultView = { status: "pending" } | ({ status: "ready" } & SeasonResult);

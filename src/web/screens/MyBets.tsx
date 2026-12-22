@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useRouteLoaderData } from "react-router";
 import type { BetOnMe, BetsOnMe } from "../../shared/bet.ts";
 import type { GoalView } from "../../shared/goal.ts";
-import type { MeView } from "../../shared/me.ts";
+import type { HomeView } from "../../shared/home.ts";
+import type { AccountView } from "../../shared/me.ts";
 import { betDeadlineDayNumber, betDeadlineText, fetchBetsOnMe, isBetOpen } from "../bet.ts";
 import { Avatar } from "../components/Avatar.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { RatioBar } from "../components/RatioBar.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
-import { fetchMeView } from "../me.ts";
+import { fetchHome } from "../home.ts";
 import styles from "./MyBets.module.css";
 
 const BET_LABEL = { success: "성공에 걺", fail: "실패에 걺" } as const;
@@ -17,7 +18,7 @@ const BET_TONE = { success: styles.pink, fail: styles.orange } as const;
 
 type Source =
 	| { kind: "loading" }
-	| { kind: "real"; me: MeView; goal: GoalView; bets: BetsOnMe }
+	| { kind: "real"; home: HomeView; goal: GoalView; bets: BetsOnMe }
 	| { kind: "error" };
 
 interface BetsPage {
@@ -31,15 +32,16 @@ interface BetsPage {
 /** 나한테 건 베팅: 친구들이 내 목표에 건 결과 목록 */
 export function MyBets() {
 	const navigate = useNavigate();
+	const name = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 
 	useEffect(() => {
 		let alive = true;
-		void Promise.all([fetchMeView(), fetchBetsOnMe()]).then(([me, bets]) => {
+		void Promise.all([fetchHome(), fetchBetsOnMe()]).then(([home, bets]) => {
 			if (!alive) return;
-			if (me.ok && me.me.goal && bets.ok) return setSource({ kind: "real", me: me.me, goal: me.me.goal, bets: bets.bets });
-			if (me.ok && !me.me.goal) return navigate("/goal", { replace: true });
-			if ((!me.ok && me.error === "unauthorized") || (!bets.ok && bets.error === "unauthorized")) return navigate("/login");
+			if (home.ok && home.home.goal && bets.ok) return setSource({ kind: "real", home: home.home, goal: home.home.goal, bets: bets.bets });
+			if (home.ok && !home.home.goal) return navigate("/goal", { replace: true });
+			if ((!home.ok && home.error === "unauthorized") || (!bets.ok && bets.error === "unauthorized")) return navigate("/login");
 			setSource({ kind: "error" });
 		});
 		return () => {
@@ -61,7 +63,7 @@ export function MyBets() {
 		);
 	}
 
-	const page = realPage(source.me, source.goal, source.bets);
+	const page = realPage(name, source.home, source.goal, source.bets);
 	const { success, fail } = page.counts;
 
 	return (
@@ -112,13 +114,13 @@ export function MyBets() {
 	);
 }
 
-function realPage(me: MeView, goal: GoalView, bets: BetsOnMe): BetsPage {
+function realPage(name: string, home: HomeView, goal: GoalView, bets: BetsOnMe): BetsPage {
 	return {
-		name: me.user.displayName,
+		name,
 		goal: goal.text,
 		counts: bets.counts,
 		bets: bets.bets,
-		deadline: deadlineNotice(me.today, goal.startDate, goal.betDeadlineDate),
+		deadline: deadlineNotice(home.today, goal.startDate, goal.betDeadlineDate),
 	};
 }
 

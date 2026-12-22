@@ -12,7 +12,7 @@
 // /s/:id — 친구 목표 공유 페이지(웹앱 index.html + 링크 미리보기 OG 메타)
 
 import { daysLeft, judgeDateOf } from "../../shared/day.ts";
-import { dayResultsOf } from "../../shared/me.ts";
+import { dayResultsOf } from "../../shared/home.ts";
 import { isShareId, type MyBetOnShare, type MyShareLink, type ShareView } from "../../shared/share.ts";
 import type { AppEnv } from "../env.ts";
 import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
