@@ -109,7 +109,13 @@ export async function handleFriends(request: Request, env: AppEnv, now = new Dat
  * 표마다 양방향을 한 항으로 묶는다(D1 은 compound SELECT 항 수 한도가 낮아 6항에서 실패했다).
  */
 async function relationsOf(db: D1Database, userId: string): Promise<Relation[]> {
-	const { results } = await db
+	const { results } = await relationsStatement(db, userId).all<{ user_id: string; can_see: number; sees_mine: number }>();
+	return results.map((r) => ({ userId: r.user_id, canSee: r.can_see === 1, canSeeMyGoal: r.sees_mine === 1 }));
+}
+
+/** 친구 목록 쿼리. 홈(/api/me)이 친구 수를 셀 때도 같은 기준을 쓴다. */
+export function relationsStatement(db: D1Database, userId: string): D1PreparedStatement {
+	return db
 		.prepare(
 			`SELECT r.user_id, MAX(r.can_see) AS can_see, MAX(r.bet_on_me) AS bet_on_me, MAX(r.sees_mine) AS sees_mine
 			 FROM (
@@ -128,9 +134,7 @@ async function relationsOf(db: D1Database, userId: string): Promise<Relation[]> 
 			 ORDER BY MAX(r.at) DESC, r.user_id
 			 LIMIT ?2`,
 		)
-		.bind(userId, FRIENDS_LIMIT)
-		.all<{ user_id: string; can_see: number; sees_mine: number }>();
-	return results.map((r) => ({ userId: r.user_id, canSee: r.can_see === 1, canSeeMyGoal: r.sees_mine === 1 }));
+		.bind(userId, FRIENDS_LIMIT);
 }
 
 function picksById(result: unknown): Map<string, BetPick> {

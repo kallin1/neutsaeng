@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { BetPick } from "../../shared/bet.ts";
+import { boardStartOf } from "../../shared/day.ts";
 import type { FriendsView, FriendView } from "../../shared/friends.ts";
 import { boardCells } from "../board.ts";
 import { Avatar } from "../components/Avatar.tsx";
@@ -14,7 +15,7 @@ import { TextButton } from "../components/TextButton.tsx";
 import { devToolsEnabled } from "../copyApi.ts";
 import { fetchFriends, friendStatus, hasRevealCandidates, revealErrorMessage, revealGoal } from "../friends.ts";
 import { fetchGoal } from "../goal.ts";
-import { FRIENDS_TODAY, friends as mockFriends, RELEASE_DATE } from "../mock.ts";
+import { FRIENDS_TODAY, friends as mockFriends } from "../mock.ts";
 import styles from "./Friends.module.css";
 
 const DOT_TEXT: Record<DayState, string> = { success: "성공", fail: "실패", today: "오늘", left: "남음", before: "시작 전" };
@@ -105,7 +106,7 @@ function FriendCard({ friend: f, today }: { friend: FriendView; today: string })
 	const status = goal ? friendStatus(goal, today) : null;
 	const dots = goal
 		? boardCells({
-				seasonStart: goal.goal.startDate < RELEASE_DATE ? goal.goal.startDate : RELEASE_DATE,
+				seasonStart: boardStartOf(goal.goal.startDate),
 				startDate: goal.goal.startDate,
 				today,
 				results: goal.results,

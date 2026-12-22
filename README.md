@@ -88,7 +88,7 @@ src/
     components/            공용 UI
     me.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts session.ts login.ts
                            API 호출 (화면에서 fetch 를 직접 하지 않는다)
-    mock.ts                아직 API 가 없는 화면의 예시 데이터
+    mock.ts                시안 예시 데이터(카드 미리보기·로컬 개발 예시 화면만)
     styles/                tokens.css, global.css
   worker/
     index.ts               Worker 진입점 (fetch + scheduled)

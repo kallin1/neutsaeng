@@ -7,16 +7,18 @@ import { FieldHint, TextField } from "../components/TextField.tsx";
 import { goalErrorMessage, saveGoal } from "../goal.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
 import type { Me } from "../session.ts";
-import { goalChips } from "../mock.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Goal.module.css";
+
+/** 추천 칩 */
+const GOAL_CHIPS = ["하루 30분 운동", "책 20쪽 읽기", "물 2리터 마시기", "포트폴리오 1페이지", "새벽 1시 전에 자기"] as const;
 
 export function Goal() {
 	const navigate = useNavigate();
 	const state = useMockState();
 	// 로그인한 사용자는 서버에 저장된 이름으로 시작한다(로컬 개발용 사용자는 예시 이름).
 	const savedName = (useRouteLoaderData("session") as Me | undefined)?.displayName ?? state.name;
-	const [goal, setGoal] = useState(state.goal);
+	const [goal, setGoal] = useState("");
 	const [name, setName] = useState(savedName);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function Goal() {
 				size="lg"
 			>
 				<div className={styles.chips}>
-					{goalChips.map((label) => (
+					{GOAL_CHIPS.map((label) => (
 						<button key={label} type="button" className={styles.chip} onClick={() => setGoal(label)}>
 							{label}
 						</button>

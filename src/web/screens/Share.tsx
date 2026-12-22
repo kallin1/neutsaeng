@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { daysLeft, judgeDateOf } from "../../shared/day.ts";
+import { boardStartOf, daysLeft, judgeDateOf } from "../../shared/day.ts";
 import type { BetPick } from "../../shared/bet.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { betDeadlineText, betErrorMessage, betPercents, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
@@ -15,7 +15,7 @@ import { SocialButton } from "../components/SocialButton.tsx";
 import { TopBar } from "../components/TopBar.tsx";
 import { devToolsEnabled } from "../copyApi.ts";
 import { googleLogin, loginPath } from "../login.ts";
-import { friends, RELEASE_DATE, shareBet, shareScenarios, type Friend } from "../mock.ts";
+import { friends, shareBet, shareScenarios, type Friend } from "../mock.ts";
 import { fetchShare, recordShareView } from "../shareApi.ts";
 import { useMockState } from "../state.tsx";
 import styles from "./Share.module.css";
@@ -71,7 +71,7 @@ export function Share() {
 
 	const page = source.kind === "real" ? realPage(source.share) : mockPage(source.friend, shareState);
 	const cells = boardCells({
-		seasonStart: page.startDate < RELEASE_DATE ? page.startDate : RELEASE_DATE,
+		seasonStart: boardStartOf(page.startDate),
 		startDate: page.startDate,
 		today: page.today,
 		results: page.results,

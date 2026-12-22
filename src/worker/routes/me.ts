@@ -10,11 +10,14 @@ import { toCopyResult, type CopyDbRow } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
 import { DEV_USER_ID, getSessionUserId, isLocalDev } from "../session.ts";
+import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
+import { relationsStatement } from "./friends.ts";
 import { GOAL_COLUMNS, goalViewOf, type GoalRow } from "./goal.ts";
 
 interface UserRow {
 	display_name: string;
 	provider: string | null;
+	created_at: number;
 }
 
 export async function handleMe(request: Request, env: AppEnv, now = new Date()): Promise<Response> {
@@ -25,9 +28,11 @@ export async function handleMe(request: Request, env: AppEnv, now = new Date()):
 	const today = judgeDateOf(now);
 	const yesterday = addDays(today, -1);
 	// 1번 왕복으로 다 읽는다.
-	const [user, goal, checks, judgments, copies] = await db.batch<unknown>([
+	const [user, goal, checks, judgments, copies, friends, bets] = await db.batch<unknown>([
 		db
-			.prepare("SELECT u.display_name, a.provider FROM users u LEFT JOIN accounts a ON a.user_id = u.id WHERE u.id = ? LIMIT 1")
+			.prepare(
+				"SELECT u.display_name, a.provider, u.created_at FROM users u LEFT JOIN accounts a ON a.user_id = u.id WHERE u.id = ? LIMIT 1",
+			)
 			.bind(userId),
 		db.prepare(`SELECT ${GOAL_COLUMNS} FROM goals WHERE user_id = ?`).bind(userId),
 		db.prepare("SELECT judge_date, checked_at, note FROM checks WHERE user_id = ?").bind(userId),
@@ -38,17 +43,33 @@ export async function handleMe(request: Request, env: AppEnv, now = new Date()):
 				 FROM copies WHERE user_id = ? AND judge_date IN (?, ?)`,
 			)
 			.bind(userId, today, yesterday),
+		relationsStatement(db, userId),
+		db
+			.prepare(
+				`SELECT COUNT(*) AS n FROM bets b JOIN goals g ON g.user_id = b.owner_id
+				 WHERE b.owner_id = ? AND b.goal_round = ${CURRENT_GOAL_ROUND}`,
+			)
+			.bind(userId),
 	]);
 
 	const userRow = rows<UserRow>(user)[0];
 	if (!userRow) {
 		// 개발용 사용자는 DEV 패널이 처음 쓸 때 만들어지므로, 아직 없어도 로그인한 것으로 본다(로컬에서 예시 화면을 둘러보려고).
-		if (userId === DEV_USER_ID && isLocalDev(env)) return json({ ok: true, ...emptyMe({ displayName: "개발", provider: null }, today) });
+		if (userId === DEV_USER_ID && isLocalDev(env)) {
+			return json({ ok: true, ...emptyMe({ displayName: "개발", provider: null, joinedDate: today }, today) });
+		}
 		// 탈퇴한 뒤 남은 액세스 토큰
 		return unauthorized();
 	}
 
-	const me = emptyMe({ displayName: userRow.display_name, provider: userRow.provider }, today);
+	const me: MeView = {
+		...emptyMe(
+			{ displayName: userRow.display_name, provider: userRow.provider, joinedDate: judgeDateOf(new Date(userRow.created_at)) },
+			today,
+		),
+		friendCount: rows(friends).length,
+		betCount: rows<{ n: number }>(bets)[0]?.n ?? 0,
+	};
 	const goalRow = rows<GoalRow>(goal)[0];
 	if (!goalRow) return json({ ok: true, ...me });
 
@@ -117,7 +138,7 @@ async function readDisplayName(request: Request): Promise<string | null> {
 }
 
 function emptyMe(user: MeView["user"], today: string): MeView {
-	return { user, today, goal: null, todayCheck: null, todayCopy: null, results: {}, yesterdayFail: null };
+	return { user, today, goal: null, todayCheck: null, todayCopy: null, results: {}, yesterdayFail: null, friendCount: 0, betCount: 0 };
 }
 
 function rows<T>(result: unknown): T[] {

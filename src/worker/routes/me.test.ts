@@ -114,6 +114,34 @@ describe("GET /api/me 홈 데이터", () => {
 		expect((await me(u)).yesterdayFail).toEqual({ judgeDate: "2026-12-23", roast: null });
 	});
 
+	it("가입일은 가입 시각의 판정일(새벽 4시 전이면 전날)", async () => {
+		const u = await createUser(db.d1, "google", "g-joined", kst("2026-12-24T03:59:59"));
+		expect((await me(u)).user).toEqual({ displayName: "참여자", provider: "google", joinedDate: "2026-12-23" });
+	});
+
+	it("친구 수는 친구 목록 기준, 베팅 수는 지금 목표에 건 것", async () => {
+		const u = await setup();
+		const a = await createUser(db.d1, "kakao", "k-friend-a", NOW);
+		const b = await createUser(db.d1, "kakao", "k-friend-b", NOW);
+		const c = await createUser(db.d1, "kakao", "k-friend-c", NOW);
+		const view = db.sql.prepare("INSERT INTO views (viewer_id, owner_id, first_viewed_at) VALUES (?, ?, 1)");
+		// a 는 내 링크를 열기만 했다(친구 목록에 안 나온다), b 는 내게 걸었다, 나는 c 의 링크를 열었다.
+		view.run(a, u);
+		view.run(b, u);
+		view.run(u, c);
+		db.sql
+			.prepare("INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at) VALUES (?, ?, 0, 'success', 1, 1)")
+			.run(u, b);
+		expect(await me(u)).toMatchObject({ friendCount: 2, betCount: 1 });
+	});
+
+	it("목표가 없어도 친구 수는 센다", async () => {
+		const u = await createUser(db.d1, "kakao", "k-nogoal", NOW);
+		const c = await createUser(db.d1, "kakao", "k-owner", NOW);
+		db.sql.prepare("INSERT INTO views (viewer_id, owner_id, first_viewed_at) VALUES (?, ?, 1)").run(u, c);
+		expect(await me(u)).toMatchObject({ goal: null, friendCount: 1, betCount: 0 });
+	});
+
 	it("판정일 경계: 12/25 03:59:59 는 아직 12/24, 04:00:00 부터 12/25", async () => {
 		const u = await setup();
 		expect((await me(u, kst("2026-12-25T03:59:59"))).today).toBe("2026-12-24");
