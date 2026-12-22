@@ -24,6 +24,7 @@ describe("routeLabel", () => {
 		expect(routeLabel("/api/check")).toBe("/api/check");
 		expect(routeLabel("/api/bets/mine")).toBe("/api/bets/mine");
 		expect(routeLabel("/api/friends")).toBe("/api/friends");
+		expect(routeLabel("/api/reveals")).toBe("/api/reveals");
 		expect(routeLabel("/api/health/cron")).toBe("/api/health/cron");
 		expect(routeLabel("/auth/kakao/callback")).toBe("/auth/kakao/callback");
 		expect(routeLabel("/auth/google")).toBe("/auth/google");

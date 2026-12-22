@@ -54,6 +54,10 @@ function bet(bettorId: string | null, ownerId: string, pick: "success" | "fail",
 		.run(ownerId, bettorId, goalRound, pick, at, at);
 }
 
+function revealed(ownerId: string, viewerId: string, at = 0) {
+	db.sql.prepare("INSERT INTO reveals (owner_id, viewer_id, revealed_at) VALUES (?, ?, ?)").run(ownerId, viewerId, at);
+}
+
 const editGoal = (userId: string) => db.sql.prepare("UPDATE goals SET edited_at = 1 WHERE user_id = ?").run(userId);
 
 async function friends(userId: string | undefined) {
@@ -99,15 +103,15 @@ describe("GET /api/friends", () => {
 		});
 	});
 
-	it("나에게 베팅만 한 사람은 목표가 있어도 보이지 않고 상대 베팅만 있다", async () => {
+	it("나에게 베팅만 한 사람은 목표가 있어도 보이지 않고, 링크를 연 기록이 없어도 내 목표를 볼 수 있는 사람이다", async () => {
 		const me = await userWithGoal("나");
 		const withGoal = await userWithGoal("가람");
 		const noGoal = await user("나래");
 		bet(withGoal, me, "success", 2);
 		bet(noGoal, me, "fail", 1);
 		expect(await list(me)).toEqual([
-			{ userId: withGoal, displayName: "가람", visible: null, theirBet: "success", canSeeMyGoal: false },
-			{ userId: noGoal, displayName: "나래", visible: null, theirBet: "fail", canSeeMyGoal: false },
+			{ userId: withGoal, displayName: "가람", visible: null, theirBet: "success", canSeeMyGoal: true },
+			{ userId: noGoal, displayName: "나래", visible: null, theirBet: "fail", canSeeMyGoal: true },
 		]);
 	});
 
@@ -116,6 +120,19 @@ describe("GET /api/friends", () => {
 		const minji = await userWithGoal("민지");
 		bet(me, minji, "success");
 		expect(await list(me)).toMatchObject([{ displayName: "민지", visible: { shareId: shareIdOf(minji), myBet: "success" } }]);
+	});
+
+	it("나에게 공개한 사람은 링크 없이도 목표가 보이고, 내가 공개한 사람은 내 목표를 볼 수 있다", async () => {
+		const me = await userWithGoal("나");
+		const a = await userWithGoal("가람");
+		const b = await userWithGoal("나래");
+		revealed(a, me, 2);
+		opened(me, b, 1);
+		revealed(me, b, 1);
+		expect(await list(me)).toMatchObject([
+			{ userId: a, visible: { shareId: shareIdOf(a) }, canSeeMyGoal: false },
+			{ userId: b, visible: { shareId: shareIdOf(b) }, canSeeMyGoal: true },
+		]);
 	});
 
 	it("양쪽으로 이어진 사람은 한 번만, 관계 표시는 모두", async () => {

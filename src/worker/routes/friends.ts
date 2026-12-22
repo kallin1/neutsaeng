@@ -39,7 +39,7 @@ export async function handleFriends(request: Request, env: AppEnv, now = new Dat
 
 	// IN (?, …) 는 D1 바인딩 100개 한도에 걸려 ID 묶음을 JSON 하나로 넘긴다.
 	const allIds = JSON.stringify(relations.map((r) => r.userId));
-	// 공유 링크가 공개 범위라, 목표 현황은 내가 링크를 열었거나 베팅한 사람 것만 읽는다.
+	// 공유 링크가 공개 범위라, 목표 현황은 링크를 열었거나 베팅했거나 공개받은 사람 것만 읽는다.
 	const seenIds = JSON.stringify(relations.filter((r) => r.canSee).map((r) => r.userId));
 	const inIds = "IN (SELECT value FROM json_each(?))";
 	const [namesRes, goalsRes, checksRes, judgmentsRes, myBetsRes, theirBetsRes] = await db.batch<unknown>([
@@ -105,28 +105,30 @@ export async function handleFriends(request: Request, env: AppEnv, now = new Dat
 }
 
 /**
- * 내가 목표를 볼 수 있는 사람(링크를 열었거나 베팅함) ∪ 나에게 베팅한 사람. 베팅은 회차를 가리지 않는다.
- * 내 링크를 보기만 한 사람은 넣지 않는다. 링크 열기·베팅을 양방향으로 본 가장 최근 시각 순으로 상한까지.
+ * 나에게 베팅한 사람은 링크를 열어야 걸 수 있으므로, views 행이 없어도 내 목표를 볼 수 있는 사람으로 센다.
+ * 표마다 양방향을 한 항으로 묶는다(D1 은 compound SELECT 항 수 한도가 낮아 6항에서 실패했다).
  */
 async function relationsOf(db: D1Database, userId: string): Promise<Relation[]> {
 	const { results } = await db
 		.prepare(
 			`SELECT r.user_id, MAX(r.can_see) AS can_see, MAX(r.bet_on_me) AS bet_on_me, MAX(r.sees_mine) AS sees_mine
 			 FROM (
-			   SELECT owner_id AS user_id, first_viewed_at AS at, 1 AS can_see, 0 AS bet_on_me, 0 AS sees_mine FROM views WHERE viewer_id = ?
+			   SELECT CASE WHEN viewer_id = ?1 THEN owner_id ELSE viewer_id END AS user_id, first_viewed_at AS at,
+			     viewer_id = ?1 AS can_see, 0 AS bet_on_me, owner_id = ?1 AS sees_mine
+			   FROM views WHERE viewer_id = ?1 OR owner_id = ?1
 			   UNION ALL
-			   SELECT owner_id, updated_at, 1, 0, 0 FROM bets WHERE bettor_id = ?
+			   SELECT CASE WHEN bettor_id = ?1 THEN owner_id ELSE bettor_id END, updated_at, bettor_id = ?1, owner_id = ?1, owner_id = ?1
+			   FROM bets WHERE bettor_id = ?1 OR (owner_id = ?1 AND bettor_id IS NOT NULL)
 			   UNION ALL
-			   SELECT bettor_id, updated_at, 0, 1, 0 FROM bets WHERE owner_id = ? AND bettor_id IS NOT NULL
-			   UNION ALL
-			   SELECT viewer_id, first_viewed_at, 0, 0, 1 FROM views WHERE owner_id = ?
+			   SELECT CASE WHEN viewer_id = ?1 THEN owner_id ELSE viewer_id END, revealed_at, viewer_id = ?1, 0, owner_id = ?1
+			   FROM reveals WHERE viewer_id = ?1 OR owner_id = ?1
 			 ) r
 			 GROUP BY r.user_id
 			 HAVING MAX(r.can_see) = 1 OR MAX(r.bet_on_me) = 1
 			 ORDER BY MAX(r.at) DESC, r.user_id
-			 LIMIT ?`,
+			 LIMIT ?2`,
 		)
-		.bind(userId, userId, userId, userId, FRIENDS_LIMIT)
+		.bind(userId, FRIENDS_LIMIT)
 		.all<{ user_id: string; can_see: number; sees_mine: number }>();
 	return results.map((r) => ({ userId: r.user_id, canSee: r.can_see === 1, canSeeMyGoal: r.sees_mine === 1 }));
 }

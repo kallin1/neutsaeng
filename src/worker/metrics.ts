@@ -108,6 +108,7 @@ const KNOWN_ROUTES = new Set([
 	"/api/bets",
 	"/api/bets/mine",
 	"/api/friends",
+	"/api/reveals",
 	"/api/client-error",
 	"/auth/refresh",
 	"/auth/logout",

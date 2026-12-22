@@ -11,11 +11,11 @@ export interface FriendsView {
 export interface FriendView {
 	userId: string;
 	displayName: string;
-	/** 내가 상대 목표를 볼 수 있을 때만(링크를 열었거나 베팅함), 아니면 null */
+	/** 내가 상대 목표를 볼 수 있을 때만(링크를 엶, 베팅함, 나에게 공개함), 아니면 null */
 	visible: FriendGoalView | null;
 	/** 상대가 나의 지금 목표에 건 쪽 */
 	theirBet: BetPick | null;
-	/** 상대가 내 목표를 볼 수 있는지(내 링크를 열었음) */
+	/** 상대가 내 목표를 볼 수 있는지(내 링크를 엶, 나에게 베팅함, 내가 공개함). 공개할 사람을 고를 때 뺀다 */
 	canSeeMyGoal: boolean;
 }
 
