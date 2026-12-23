@@ -119,13 +119,6 @@
 }
 
 /* 기준선 정렬이면 아이콘 아래로 빈 줄 높이가 생겨 버튼이 높아진다 */
-.withIcon {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	vertical-align: top;
-}
-
 /* 나란히 두면 폰 폭에서 문구가 두 줄로 넘어가 늘 위아래로 쌓는다 */
 .goalActions {
 	display: flex;

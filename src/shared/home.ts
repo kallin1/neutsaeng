@@ -39,6 +39,8 @@ export interface HomeView {
 	yesterday: YesterdayView | null;
 	/** 지금 목표에 건 베팅 수(목표가 없으면 둘 다 0) */
 	betCounts: Record<BetPick, number>;
+	/** 내 공유 링크 ID(목표가 없으면 null) */
+	shareId: string | null;
 }
 
 /**

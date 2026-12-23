@@ -131,3 +131,11 @@
 	line-height: var(--lh-body);
 	color: var(--orange);
 }
+
+.shareNotice {
+	text-align: center;
+	font-size: var(--fs-caption);
+	line-height: var(--lh-body);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}

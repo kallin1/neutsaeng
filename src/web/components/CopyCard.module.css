@@ -9,12 +9,26 @@
 	gap: var(--gap);
 }
 
-/* 성공/실패 배지와 도장을 한 줄에 둔다. 본문과는 다른 줄 간격보다 넓게 띄운다(홈 카드 제목 줄과 같게) */
+/* 목표 줄과 도장을 한 줄에 둔다. 본문과는 다른 줄 간격보다 넓게 띄운다(홈 카드 제목 줄과 같게) */
 .head {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	gap: var(--gap);
 	margin-bottom: calc(var(--gap-md) - var(--gap));
+}
+
+/* 점선 아래 줄과 같은 글자. 목표가 길면 도장 옆에서 줄을 바꾼다 */
+.title {
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-on-cream);
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+.head .stamp {
+	flex: none;
 }
 
 .praise {
@@ -37,6 +51,12 @@
 	flex: 1;
 }
 
+/* 머리 줄과 점선 사이에서 문구가 위아래 가운데 오게 한다(머리 줄 아래 여백만큼 점선 쪽을 더 띄운다) */
+.share .text {
+	padding-top: 36px;
+	padding-bottom: calc(36px + var(--gap-md) - var(--gap));
+}
+
 /* 한글 단어 중간에서 줄을 바꾸지 않는다 */
 .text {
 	font-family: var(--font-display);
@@ -46,7 +66,6 @@
 	overflow-wrap: anywhere;
 }
 
-/* 공유 카드는 목표와 한 줄 기록 두 줄이다 */
 .footer {
 	margin-top: auto;
 	border-top: 2px dashed var(--divider-cream);

@@ -33,10 +33,10 @@ export function ResultCard() {
 		};
 	}, [navigate]);
 
-	if (source.kind === "loading") return <CardPreview label="결과 카드">{null}</CardPreview>;
+	if (source.kind === "loading") return <CardPreview label="결과 카드" back>{null}</CardPreview>;
 	if (source.kind === "pending") {
 		return (
-			<CardPreview label="결과 카드">
+			<CardPreview label="결과 카드" back>
 				<div className={styles.status} role="status">
 					<p className={styles.statusTitle}>집계 중</p>
 					<p className={styles.statusText}>1/1 새벽 4시 판정이 끝나면 결과가 나와요.</p>
@@ -46,7 +46,7 @@ export function ResultCard() {
 	}
 	if (source.kind !== "ready") {
 		return (
-			<CardPreview label="결과 카드">
+			<CardPreview label="결과 카드" back>
 				<p className={styles.statusText} role="alert">
 					{source.kind === "noGoal"
 						? "이번 시즌에 등록한 목표가 없어요."
@@ -60,7 +60,7 @@ export function ResultCard() {
 	const correctBets = correctBetsText(source.result);
 
 	return (
-		<CardPreview label="결과 카드">
+		<CardPreview label="결과 카드" back>
 			<div className={styles.card}>
 				<div className={styles.head}>
 					<div className={styles.logo}>늦생</div>

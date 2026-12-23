@@ -5,7 +5,9 @@ import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../sh
 import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
 import type { AccountView } from "../../shared/me.ts";
+import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
+import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
 import { Avatar } from "../components/Avatar.tsx";
 import { Card } from "../components/Card.tsx";
 import { CopyCard } from "../components/CopyCard.tsx";
@@ -23,7 +25,6 @@ import { fetchHome } from "../home.ts";
 import { homeCardOf, type HomeCard } from "../homeCard.ts";
 import { fetchResult } from "../result.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
-import { fetchMyShareLink, shareLink } from "../shareApi.ts";
 import styles from "./Home.module.css";
 
 /** 마감 4시간 전(= 한국 시간 밤 12시)부터는 재촉 문구를 보여준다. */
@@ -52,8 +53,7 @@ export function Home() {
 	const [loadingYesterday, setLoadingYesterday] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
-	const [sharing, setSharing] = useState(false);
-	const [shareNotice, setShareNotice] = useState<string | null>(null);
+	const askFriends = useAskFriends(source.kind === "ready" ? source.goal.text : "", source.kind === "ready" ? source.home.shareId : null);
 	const [resultStatus, setResultStatus] = useState<ResultStatus>("loading");
 
 	// 들어올 때 홈 데이터를 받는다. 홈 카드 문구가 아직 없으면 이어서 받는다(오늘 칭찬은 지난번 요청 실패, 어제 돌려까기는 다음 접속 때 공개).
@@ -128,23 +128,6 @@ export function Home() {
 		const copy = await fetchTodayCopy();
 		setLoadingToday(false);
 		setTodayCopy(copy);
-	}
-
-	/** 내 공유 링크를 받아 휴대폰은 공유 시트, PC 는 복사. 둘 다 안 되면 주소를 보여줘 직접 복사하게 한다. */
-	async function shareMyGoal(goalText: string) {
-		if (sharing) return;
-		setSharing(true);
-		setShareNotice(null);
-		const link = await fetchMyShareLink(window.location.origin);
-		if (!link.ok) {
-			setSharing(false);
-			if (link.error === "unauthorized") return navigate("/login");
-			return setShareNotice("링크를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.");
-		}
-		const outcome = await shareLink({ text: `내 목표: ${goalText}. 끝까지 해낼지 걸어 봐!`, url: link.url });
-		setSharing(false);
-		if (outcome === "copied") setShareNotice("링크를 복사했어요. 친구에게 붙여 넣어 보내 주세요.");
-		if (outcome === "failed") setShareNotice(`이 주소를 복사해 보내 주세요: ${link.url}`);
 	}
 
 	if (source.kind === "loading") return <Screen label="홈">{null}</Screen>;
@@ -232,16 +215,11 @@ export function Home() {
 				<div className={styles.goalActions}>
 					{/* 0명이어도 들어가 볼 수 있게 늘 둔다 */}
 					{goal.betDeadlineDate !== null && <OutlineButton to="/bets">친구들의 예측 보기</OutlineButton>}
-					<OutlineButton onClick={() => void shareMyGoal(goalText)}>
-						<span className={styles.withIcon}>
-							<ShareIcon />
-							{sharing ? "링크 만드는 중…" : "내가 성공할지 물어보기"}
-						</span>
-					</OutlineButton>
+					{askFriends.ask && <AskFriendsButton onClick={askFriends.ask} />}
 				</div>
-				{shareNotice && (
+				{askFriends.notice && (
 					<p className={styles.shareNotice} role="status">
-						{shareNotice}
+						{askFriends.notice}
 					</p>
 				)}
 			</div>
@@ -310,7 +288,7 @@ export function Home() {
 						// 어제 카드에서 오늘 칭찬으로 바뀌면 새 카드로 그려 그 카드의 연 상태를 따른다
 						key={`${card.kind}:${card.judgeDate}`}
 						card={card}
-						today={todayDate}
+						goal={goal.text}
 						loading={card.kind === "praise" ? loadingToday : loadingYesterday}
 					/>
 				</div>
@@ -333,19 +311,8 @@ export function Home() {
 	);
 }
 
-/** 공유 기호(네모에서 위로 나가는 화살표) */
-function ShareIcon() {
-	return (
-		<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-			<path d="M12 3v12" />
-			<path d="M7 8l5-5 5 5" />
-			<path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
-		</svg>
-	);
-}
-
 /** 홈 카드. 이 기기에서 연 적이 없으면 닫힌 채 흔들리다가 눌러 연다 */
-function HomeRevealCard({ card, today, loading }: { card: HomeCard; today: string; loading: boolean }) {
+function HomeRevealCard({ card, goal, loading }: { card: HomeCard; goal: string; loading: boolean }) {
 	const [revealed, setRevealed] = useState(() => isRevealed(card.kind, card.judgeDate));
 	const making = card.kind === "praise" ? "칭찬 만드는 중…" : "돌려까기 만드는 중…";
 	return (
@@ -361,13 +328,14 @@ function HomeRevealCard({ card, today, loading }: { card: HomeCard; today: strin
 			>
 				<CopyCard
 					kind={card.kind}
+					goal={goal}
 					tinted
 					text={loading ? making : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate)))}
-					footer={card.kind === "praise" && card.note ? `${card.judgeDate === today ? "오늘" : "어제"} 한 줄: ${card.note}` : undefined}
+					note={card.kind === "praise" ? card.note : null}
 				/>
 			</RevealCard>
-			{/* 열기 전에는 내용을 모르니 공유도 연 뒤에. 실제 공유는 아직 없어 이전 기록 보기처럼 카드 미리보기로만 이동 */}
-			{revealed && <OutlineButton to="/card/day">이 카드 공유하기</OutlineButton>}
+			{/* 열기 전에는 내용을 모르니 공유도 연 뒤에 */}
+			{revealed && <OutlineButton to={`/card/day?date=${card.judgeDate}`}>이 카드 공유하기</OutlineButton>}
 		</>
 	);
 }

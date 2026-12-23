@@ -138,6 +138,24 @@ describe("GET /api/home 홈 데이터", () => {
 		expect(await home(u)).toMatchObject({ goal: null, betCounts: { success: 0, fail: 0 } });
 	});
 
+	describe("공유 링크 ID", () => {
+		const link = (u: string, id: string) => db.sql.prepare("INSERT INTO share_links (id, user_id, created_at) VALUES (?, ?, 0)").run(id, u);
+
+		it("내 링크 ID를 준다(다른 사람 링크는 읽지 않는다)", async () => {
+			const u = await setup();
+			const other = await setup();
+			link(other, "OtherOtherOtherOther00");
+			link(u, "MineMineMineMineMine00");
+			expect((await home(u)).shareId).toBe("MineMineMineMineMine00");
+		});
+
+		it("목표가 없으면 링크가 남아 있어도 null", async () => {
+			const u = await createUser(db.d1, "kakao", "k-nogoal-link", NOW);
+			link(u, "MineMineMineMineMine00");
+			expect((await home(u)).shareId).toBeNull();
+		});
+	});
+
 	it("판정일 경계: 12/25 03:59:59 는 아직 12/24, 04:00:00 부터 12/25", async () => {
 		const u = await setup();
 		expect((await home(u, kst("2026-12-25T03:59:59"))).today).toBe("2026-12-24");

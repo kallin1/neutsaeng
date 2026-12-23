@@ -10,6 +10,10 @@
 	gap: 16px;
 }
 
+.fit {
+	height: auto;
+}
+
 .head {
 	display: flex;
 	justify-content: space-between;

@@ -4,7 +4,7 @@ import { historyCardsOf } from "./cards.ts";
 
 const praise = (text: string) => ({ kind: "praise", text, source: "ai" }) as const;
 const roast = (text: string) => ({ kind: "roast", text, source: "spare" }) as const;
-const view = (v: Partial<CardsView>): CardsView => ({ today: "2026-12-26", startDate: "2026-12-22", cards: [], pendingRoast: null, ...v });
+const view = (v: Partial<CardsView>): CardsView => ({ today: "2026-12-26", startDate: "2026-12-22", goalText: "매일 기타", cards: [], pendingRoast: null, ...v });
 
 describe("historyCardsOf", () => {
 	it("받은 카드를 시간순으로 늘어놓는다(가장 최근이 끝)", () => {

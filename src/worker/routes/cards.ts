@@ -18,7 +18,7 @@ export async function handleCards(request: Request, env: AppEnv, now = new Date(
 	const yesterday = addDays(today, -1);
 	const [user, goal, checks, judgments, copies] = await db.batch<unknown>([
 		db.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId),
-		db.prepare("SELECT start_date, end_date FROM goals WHERE user_id = ?").bind(userId),
+		db.prepare("SELECT text, start_date, end_date FROM goals WHERE user_id = ?").bind(userId),
 		db.prepare("SELECT judge_date, note FROM checks WHERE user_id = ?").bind(userId),
 		db.prepare("SELECT judge_date, success FROM judgments WHERE user_id = ?").bind(userId),
 		db
@@ -32,8 +32,8 @@ export async function handleCards(request: Request, env: AppEnv, now = new Date(
 	// 탈퇴한 뒤 남은 액세스 토큰
 	if (rows(user).length === 0) return unauthorized();
 
-	const goalRow = rows<{ start_date: string; end_date: string }>(goal)[0];
-	if (!goalRow) return json({ ok: true, today, startDate: null, cards: [], pendingRoast: null } satisfies CardsView & { ok: true });
+	const goalRow = rows<{ text: string; start_date: string; end_date: string }>(goal)[0];
+	if (!goalRow) return json({ ok: true, today, startDate: null, goalText: null, cards: [], pendingRoast: null } satisfies CardsView & { ok: true });
 
 	const notes = new Map(rows<{ judge_date: string; note: string | null }>(checks).map((c) => [c.judge_date, c.note]));
 	const copyRows = rows<CopyDbRow & { judge_date: string }>(copies).filter(
@@ -50,6 +50,7 @@ export async function handleCards(request: Request, env: AppEnv, now = new Date(
 	const view: CardsView = {
 		today,
 		startDate: goalRow.start_date,
+		goalText: goalRow.text,
 		cards: copyRows.map((c) => ({
 			judgeDate: c.judge_date,
 			copy: toCopyResult(c),

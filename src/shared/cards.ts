@@ -13,6 +13,8 @@ export interface CardsView {
 	today: string;
 	/** 참여 시작일(목표가 없으면 null) */
 	startDate: string | null;
+	/** 지금 목표 문구(목표가 없으면 null). 카드 머리 줄에 쓴다 */
+	goalText: string | null;
 	/** 최근 판정일부터 */
 	cards: CardView[];
 	/** 어제 실패했는데 돌려까기가 아직 없으면 그 판정일(화면이 POST /api/copy 로 받는다) */

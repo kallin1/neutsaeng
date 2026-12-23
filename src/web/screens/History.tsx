@@ -14,7 +14,7 @@ import { monthDayWeekday } from "../format.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
 import styles from "./History.module.css";
 
-type Source = { kind: "loading" } | { kind: "ready"; startDate: string; cards: HistoryCard[] } | { kind: "error" };
+type Source = { kind: "loading" } | { kind: "ready"; startDate: string; goalText: string; cards: HistoryCard[] } | { kind: "error" };
 
 const keyOf = (c: HistoryCard) => `${c.kind}:${c.judgeDate}`;
 const resultOf = (c: HistoryCard) => (c.kind === "praise" ? "성공" : "실패");
@@ -47,10 +47,10 @@ export function History() {
 				if (r.error === "unauthorized") return navigate("/login");
 				return setSource({ kind: "error" });
 			}
-			if (!r.view.startDate) return navigate("/goal", { replace: true });
+			const { startDate, goalText } = r.view;
+			if (!startDate || goalText === null) return navigate("/goal", { replace: true });
 			const cards = historyCardsOf(r.view);
-			const startDate = r.view.startDate;
-			setSource({ kind: "ready", startDate, cards });
+			setSource({ kind: "ready", startDate, goalText, cards });
 			setIndex(Math.max(0, cards.length - 1));
 			setRevealed(new Set(cards.filter((c) => isRevealed(c.kind, c.judgeDate)).map(keyOf)));
 			const pending = r.view.pendingRoast;
@@ -63,6 +63,7 @@ export function History() {
 			setSource({
 				kind: "ready",
 				startDate,
+				goalText,
 				cards: cards.map((c) => (c.kind === "roast" && c.judgeDate === pending ? { ...c, copy } : c)),
 			});
 		})();
@@ -150,7 +151,7 @@ export function History() {
 		);
 	}
 
-	const { startDate, cards } = source;
+	const { startDate, goalText, cards } = source;
 	const currentIndex = Math.min(index, cards.length - 1);
 	const current = cards[currentIndex];
 
@@ -214,11 +215,12 @@ export function History() {
 										>
 											<CopyCard
 												kind={c.kind}
+												goal={goalText}
 												meme={c.copy ? memeOf(c.copy) : undefined}
 												// 문구를 못 받으면(네트워크 오류) 공용 문구
 												text={loading ? "돌려까기 만드는 중…" : (c.copy?.text ?? pickFallback(c.kind, fallbackSeed(c.judgeDate)))}
 												// 실패한 날은 체크가 없어 한 줄 기록도 없다
-												footer={c.kind === "praise" && c.note ? `한 줄: ${c.note}` : undefined}
+												note={c.kind === "praise" ? c.note : null}
 												fill
 											/>
 										</RevealCard>
@@ -274,8 +276,7 @@ export function History() {
 			)}
 			{current && (
 				<ScreenFooter>
-					{/* 실제 공유는 아직 없다. 카드 미리보기로만 이동. */}
-					<OutlineButton to="/card/day">이 카드 공유하기</OutlineButton>
+					<OutlineButton to={`/card/day?date=${current.judgeDate}`}>이 카드 공유하기</OutlineButton>
 				</ScreenFooter>
 			)}
 		</Screen>

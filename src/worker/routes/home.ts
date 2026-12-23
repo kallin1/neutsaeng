@@ -20,7 +20,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 	const today = judgeDateOf(now);
 	const yesterday = addDays(today, -1);
 	// 1번 왕복으로 다 읽는다.
-	const [user, goal, checks, judgments, copies, bets] = await db.batch<unknown>([
+	const [user, goal, checks, judgments, copies, bets, share] = await db.batch<unknown>([
 		db.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId),
 		db.prepare(`SELECT ${GOAL_COLUMNS} FROM goals WHERE user_id = ?`).bind(userId),
 		db.prepare("SELECT judge_date, checked_at, note FROM checks WHERE user_id = ?").bind(userId),
@@ -37,6 +37,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 				 WHERE b.owner_id = ? AND b.goal_round = ${CURRENT_GOAL_ROUND} GROUP BY b.pick`,
 			)
 			.bind(userId),
+		db.prepare("SELECT id FROM share_links WHERE user_id = ?").bind(userId),
 	]);
 
 	// 탈퇴한 뒤 남은 액세스 토큰
@@ -75,6 +76,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 	const view: HomeView = {
 		...home,
 		goal: goalViewOf(goalRow, today),
+		shareId: rows<{ id: string }>(share)[0]?.id ?? null,
 		todayCheck,
 		// 오늘 체크를 안 했으면 칭찬이 있을 수 없다.
 		todayCopy: todayCheck && todayCopy?.kind === "praise" ? todayCopy : null,
@@ -92,7 +94,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 }
 
 function emptyHome(today: string): HomeView {
-	return { today, goal: null, todayCheck: null, todayCopy: null, results: {}, yesterday: null, betCounts: { success: 0, fail: 0 } };
+	return { today, goal: null, todayCheck: null, todayCopy: null, results: {}, yesterday: null, betCounts: { success: 0, fail: 0 }, shareId: null };
 }
 
 function betCountsOf(counts: { pick: BetPick; n: number }[]): Record<BetPick, number> {

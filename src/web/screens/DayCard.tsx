@@ -1,40 +1,63 @@
-import { daysBetween, daysLeft, deadlineOf } from "../../shared/day.ts";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { fetchCards } from "../cards.ts";
 import { CopyCard } from "../components/CopyCard.tsx";
 import { ShareCardFrame } from "../components/ShareCardFrame.tsx";
+import { dayShareCardOf, type DayShareCard } from "../dayCard.ts";
 import { monthDay } from "../format.ts";
-import { cardGoal, dayCard } from "../mock.ts";
+import { fetchHome } from "../home.ts";
 import { CardPreview } from "./CardPreview.tsx";
 import styles from "./DayCard.module.css";
 
-/** Day 공유 카드(9:16) — 완료한 날의 칭찬 */
+type Source = { kind: "loading" } | { kind: "ready"; card: DayShareCard } | { kind: "missing" } | { kind: "error" };
+
+const LABEL = "Day 카드";
+
+/** Day 공유 카드(9:16): ?date= 판정일의 칭찬이나 실패 카드. 라우터의 로그인 확인 밖이라 직접 세션을 확인한다. */
 export function DayCard() {
-	const { text: goal, startDate, results } = cardGoal;
-	const dayIndex = daysBetween(startDate, dayCard.judgeDate) + 1;
-	// 지난 날 성공 수 + 오늘(완료)
-	const successDays = Object.values(results).filter((r) => r === "success").length + 1;
-	// 그 판정일 안의 한 시각(마감 1ms 전)으로 남은 날을 센다
-	const left = daysLeft(new Date(deadlineOf(dayCard.judgeDate).getTime() - 1));
+	const navigate = useNavigate();
+	const date = useSearchParams()[0].get("date") ?? "";
+	const [source, setSource] = useState<Source>({ kind: "loading" });
+
+	useEffect(() => {
+		let alive = true;
+		void Promise.all([fetchHome(), fetchCards()]).then(([home, cards]) => {
+			if (!alive) return;
+			if ((!home.ok && home.error === "unauthorized") || (!cards.ok && cards.error === "unauthorized")) return navigate("/login");
+			if (!home.ok || !cards.ok) return setSource({ kind: "error" });
+			const card = dayShareCardOf(date, home.home, cards.view);
+			setSource(card ? { kind: "ready", card } : { kind: "missing" });
+		});
+		return () => {
+			alive = false;
+		};
+	}, [navigate, date]);
+
+	if (source.kind === "loading") return <CardPreview label={LABEL} back>{null}</CardPreview>;
+	if (source.kind !== "ready") {
+		return (
+			<CardPreview label={LABEL} back>
+				<p className={styles.message} role="alert">
+					{source.kind === "missing" ? "이 날 받은 카드가 없어요." : "카드를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요."}
+				</p>
+			</CardPreview>
+		);
+	}
+
+	const { card } = source;
+	const label = `${monthDay(card.judgeDate)} | DAY ${card.dayNumber}, ${card.successDays}일 성공`;
+	const result = card.kind === "praise" ? "성공" : "실패";
 
 	return (
-		<CardPreview label="Day 카드 미리보기">
-			<ShareCardFrame label={`DAY ${dayIndex} · ${monthDay(dayCard.judgeDate)}`}>
+		<CardPreview label={LABEL} back>
+			<ShareCardFrame label={label} fit>
 				<CopyCard
-					kind="praise"
-					fill
-					text={dayCard.text}
-					footer={
-						<>
-							<div>{goal}</div>
-							<div>오늘 한 줄: {dayCard.note}</div>
-						</>
-					}
+					kind={card.kind}
+					goal={card.goal}
+					share
+					text={card.text}
+					note={card.note}
 				/>
-				<div className={styles.stats}>
-					<span>
-						{dayIndex}일 중 {successDays}일 성공
-					</span>
-					<span>2026년 남은 {left}일</span>
-				</div>
 			</ShareCardFrame>
 		</CardPreview>
 	);

@@ -8,3 +8,8 @@
 	justify-content: center;
 	gap: 24px;
 }
+
+.top {
+	width: 360px;
+	display: flex;
+}

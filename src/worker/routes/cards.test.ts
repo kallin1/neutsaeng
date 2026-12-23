@@ -61,7 +61,7 @@ describe("GET /api/cards", () => {
 
 	it("목표가 없으면 빈 목록", async () => {
 		const u = await createUser(db.d1, "kakao", "k-nogoal", NOW);
-		expect(await cards(u)).toEqual({ ok: true, today: "2026-12-25", startDate: null, cards: [], pendingRoast: null });
+		expect(await cards(u)).toEqual({ ok: true, today: "2026-12-25", startDate: null, goalText: null, cards: [], pendingRoast: null });
 	});
 
 	it("받은 카드만 최근 판정일부터, 칭찬이면 그날 한 줄 기록", async () => {
@@ -78,6 +78,7 @@ describe("GET /api/cards", () => {
 			ok: true,
 			today: "2026-12-25",
 			startDate: "2026-12-22",
+			goalText: "매일 기타",
 			cards: [
 				{ judgeDate: "2026-12-25", copy: { kind: "praise", text: "오늘 칭찬", source: "ai" }, note: null },
 				{ judgeDate: "2026-12-24", copy: { kind: "roast", text: "어제는 쉬었대요", source: "ai" }, note: null },

@@ -1,10 +1,9 @@
 /**
  * 공유 링크 API 클라이언트
- * - GET /api/share — 내 공유 링크
  * - GET /api/share/:id — 공유 페이지 데이터
  * - POST /api/share/:id/view — 링크를 연 기록 남기기
  */
-import type { MyBetOnShare, MyShareLink, ShareView } from "../shared/share.ts";
+import type { MyBetOnShare, ShareView } from "../shared/share.ts";
 import { apiFetch } from "./session.ts";
 
 export type ShareResult = { ok: true; share: ShareView } | { ok: false; error: string };
@@ -33,20 +32,6 @@ export async function recordShareView(shareId: string): Promise<MyBetOnShare | n
 		return { myBet: body.myBet ?? null, goalChanged: body.goalChanged === true };
 	} catch {
 		return null;
-	}
-}
-
-export type MyShareLinkResult = { ok: true; url: string } | { ok: false; error: string };
-
-/** 내 공유 링크 주소(목표를 등록할 때 만들어진다). 목표가 없으면 no_goal. */
-export async function fetchMyShareLink(origin: string): Promise<MyShareLinkResult> {
-	try {
-		const res = await apiFetch("/api/share");
-		const body = (await res.json()) as Partial<MyShareLink> & { error?: string };
-		if (res.ok && body.shareId) return { ok: true, url: shareUrl(origin, body.shareId) };
-		return { ok: false, error: body.error ?? "server" };
-	} catch {
-		return { ok: false, error: "network" };
 	}
 }
 
