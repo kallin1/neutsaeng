@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { boardStartOf } from "../../shared/day.ts";
 import type { BetPick } from "../../shared/bet.ts";
 import type { ShareView } from "../../shared/share.ts";
@@ -17,7 +17,7 @@ import { googleLogin, loginPath } from "../login.ts";
 import { fetchShare, recordShareView } from "../shareApi.ts";
 import styles from "./Share.module.css";
 
-/** 없는 링크면 랜딩으로 보낸다. */
+/** 없는 링크면 안내와 랜딩으로 가는 버튼을 보여준다. */
 type Source =
 	| { kind: "loading" }
 	/** myBet: 내 베팅. 열람 기록 응답이 오기 전이면 undefined, 로그인 안 했으면 null */
@@ -48,7 +48,21 @@ export function Share() {
 	}, [id]);
 
 	if (source.kind === "loading") return <Screen label="친구 목표" variant="share">{null}</Screen>;
-	if (source.kind === "missing") return <Navigate to="/" replace />;
+	if (source.kind === "missing") {
+		return (
+			<Screen label="없는 링크" variant="share">
+				<TopBar size="sm" />
+				<p className={styles.notice} role="alert">
+					없거나 지워진 링크예요.
+				</p>
+				<ScreenFooter>
+					<PrimaryButton size="md" to="/">
+						늦생 둘러보기
+					</PrimaryButton>
+				</ScreenFooter>
+			</Screen>
+		);
+	}
 	if (source.kind === "error") {
 		return (
 			<Screen label="친구 목표" variant="share">
