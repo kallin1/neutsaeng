@@ -140,6 +140,27 @@ describe("runMonitor", () => {
 			expect(failed?.detail.join("\n")).toMatch(/D1: .*401[\s\S]*OpenAI: .*401/);
 			expect(sentBodies()[0].embeds.map((e: { title: string }) => e.title)).toContain("🚨 울림 · 사용량 조회 실패");
 		});
+
+		it("OpenAI 가 다시 불러도 429 면 조회 실패로 알리지 않는다(D1 은 판단)", async () => {
+			vi.useFakeTimers({ toFake: ["setTimeout"] });
+			try {
+				fetchMock = vi.fn<typeof fetch>(async (input) => {
+					const url = String(input);
+					if (url.includes("/d1/insights/")) return new Response(JSON.stringify({ success: true, result: [] }));
+					if (url.includes("api.openai.com")) return new Response(JSON.stringify({ error: {} }), { status: 429 });
+					return new Response(null, { status: 204 });
+				});
+				const run = runMonitor(env({ ANALYTICS: analytics(() => []), ...KEYS }), NOW, fetchMock);
+				await vi.runAllTimersAsync();
+				const checks = await run;
+				expect(apiCalls().filter((u) => u.includes("api.openai.com"))).toHaveLength(3);
+				expect(checks.find((c) => c.key === "usage_query")?.firing).toBe(false);
+				expect(checks.find((c) => c.key === "openai_budget")).toBeUndefined();
+				expect(checks.find((c) => c.key === "d1_quota")?.firing).toBe(false);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
 	});
 
 	it("바인딩이 없어도(로컬) 던지지 않는다", async () => {
