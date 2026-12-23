@@ -122,6 +122,7 @@ const SCREEN_ROUTES = new Set([
 	"/",
 	"/login",
 	"/join",
+	"/privacy",
 	"/goal",
 	"/start",
 	"/goal/edit",
