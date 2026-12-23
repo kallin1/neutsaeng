@@ -281,15 +281,12 @@ function BetOpen({ name, counts, saved, place, next, goalChanged, deadlineNote }
 						{saved ? "이걸로 바꾼다" : "이걸로 건다"}
 					</PrimaryButton>
 				)}
-				{saved && pick === saved && (
-					<>
-						<div className={styles.lockedText}>걸었어요. 결과는 1/1에.</div>
-						<Link to="/goal" className={styles.tryLink}>
-							나도 해보기 ›
-						</Link>
-					</>
-				)}
+				{saved && pick === saved && <div className={styles.lockedText}>걸었어요. 결과는 1/1에.</div>}
 				<div className={styles.note}>{deadlineNote}</div>
+				{/* 걸기 전에도 내 목표를 시작할 수 있게 항상 둔다 */}
+				<Link to="/goal" className={styles.tryLink}>
+					나도 해보기 ›
+				</Link>
 			</ScreenFooter>
 
 			<BottomSheet open={sheet} onClose={() => setSheet(false)} label="로그인">

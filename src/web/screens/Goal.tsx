@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
 import type { AccountView } from "../../shared/me.ts";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
-import { goalErrorMessage, saveGoal } from "../goal.ts";
+import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
 import styles from "./Goal.module.css";
 
@@ -21,6 +21,22 @@ export function Goal() {
 	const [name, setName] = useState(savedName);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
+	// 이미 목표가 있는지 확인하기 전에는 입력 화면을 그리지 않는다(있으면 홈으로 보낸다).
+	const [checking, setChecking] = useState(true);
+
+	useEffect(() => {
+		let active = true;
+		void fetchGoal().then((result) => {
+			if (!active) return;
+			if (result.ok) return navigate("/home", { replace: true });
+			if (result.error === "unauthorized") return navigate("/login");
+			// 목표가 없거나 확인하지 못했으면 등록 화면을 보여준다(저장할 때 서버가 다시 막는다).
+			setChecking(false);
+		});
+		return () => {
+			active = false;
+		};
+	}, [navigate]);
 
 	const confirm = async () => {
 		if (saving) return;
@@ -45,6 +61,8 @@ export function Goal() {
 		}
 		navigate("/start");
 	};
+
+	if (checking) return <Screen label="목표 등록">{null}</Screen>;
 
 	return (
 		<Screen label="목표 등록">
