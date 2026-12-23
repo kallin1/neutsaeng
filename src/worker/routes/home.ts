@@ -1,4 +1,4 @@
-// GET /api/home — 홈·돌려까기 화면에 필요한 값(HomeView). 로그인 안 했으면 401.
+// GET /api/home — 홈 화면에 필요한 값(HomeView). 로그인 안 했으면 401.
 // 저장된 값만 읽는다. 문구를 새로 만들지 않는다(문구는 POST /api/copy).
 
 import type { CheckView } from "../../shared/check.ts";
@@ -70,7 +70,9 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 		? { judgeDate: today, checkedAt: todayCheckRow.checked_at, note: todayCheckRow.note }
 		: null;
 	const todayCopy = copyOf(today);
-	const yesterdayRoast = copyOf(yesterday);
+	const yesterdayResult = results[yesterday];
+	const yesterdayCopy = copyOf(yesterday);
+	const yesterdayKind = yesterdayResult === "success" ? "praise" : "roast";
 
 	const view: HomeView = {
 		...home,
@@ -79,16 +81,20 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 		// 오늘 체크를 안 했으면 칭찬이 있을 수 없다.
 		todayCopy: todayCheck && todayCopy?.kind === "praise" ? todayCopy : null,
 		results,
-		yesterdayFail:
-			results[yesterday] === "fail"
-				? { judgeDate: yesterday, roast: yesterdayRoast?.kind === "roast" ? yesterdayRoast : null }
-				: null,
+		yesterday: yesterdayResult
+			? {
+					judgeDate: yesterday,
+					result: yesterdayResult,
+					copy: yesterdayCopy?.kind === yesterdayKind ? yesterdayCopy : null,
+					note: yesterdayResult === "success" ? (checkRows.find((c) => c.judge_date === yesterday)?.note ?? null) : null,
+				}
+			: null,
 	};
 	return json({ ok: true, ...view });
 }
 
 function emptyHome(today: string): HomeView {
-	return { today, goal: null, todayCheck: null, todayCopy: null, results: {}, yesterdayFail: null, friendCount: 0, betCount: 0 };
+	return { today, goal: null, todayCheck: null, todayCopy: null, results: {}, yesterday: null, friendCount: 0, betCount: 0 };
 }
 
 function rows<T>(result: unknown): T[] {

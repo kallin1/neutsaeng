@@ -8,6 +8,7 @@ import type { AccountView } from "../../shared/me.ts";
 import { boardCells } from "../board.ts";
 import { Avatar } from "../components/Avatar.tsx";
 import { Card, CardLabel } from "../components/Card.tsx";
+import { CopyCard } from "../components/CopyCard.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { RecordBoard } from "../components/RecordBoard.tsx";
@@ -17,8 +18,9 @@ import { TextField } from "../components/TextField.tsx";
 import { TopBar } from "../components/TopBar.tsx";
 import { hms, monthDay, monthDayWeekday } from "../format.ts";
 import { checkErrorMessage, saveCheck } from "../check.ts";
-import { fetchTodayCopy, type CopyView } from "../copyApi.ts";
+import { fetchTodayCopy, fetchYesterdayCopy, type CopyView } from "../copyApi.ts";
 import { fetchHome } from "../home.ts";
+import { homeCardOf, type HomeCard } from "../homeCard.ts";
 import { fetchResult } from "../result.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
 import { fetchMyShareLink, shareLink } from "../shareApi.ts";
@@ -44,17 +46,17 @@ export function Home() {
 	const now = useNow(!seasonOver);
 	const [today, setToday] = useState<Today>({ done: false });
 	const [todayCopy, setTodayCopy] = useState<CopyView | null>(null);
+	const [yesterdayCopy, setYesterdayCopy] = useState<CopyView | null>(null);
 	const [note, setNote] = useState("");
-	const [loadingCopy, setLoadingCopy] = useState(false);
-	const [praiseRevealed, setPraiseRevealed] = useState(false);
-	const [roastRevealed, setRoastRevealed] = useState(false);
+	const [loadingToday, setLoadingToday] = useState(false);
+	const [loadingYesterday, setLoadingYesterday] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [sharing, setSharing] = useState(false);
 	const [shareNotice, setShareNotice] = useState<string | null>(null);
 	const [resultStatus, setResultStatus] = useState<ResultStatus>("loading");
 
-	// 들어올 때 홈 데이터를 받는다. 오늘 체크는 했는데 문구를 아직 못 받았으면(지난번 요청 실패) 이어서 받는다.
+	// 들어올 때 홈 데이터를 받는다. 홈 카드 문구가 아직 없으면 이어서 받는다(오늘 칭찬은 지난번 요청 실패, 어제 돌려까기는 다음 접속 때 공개).
 	useEffect(() => {
 		let alive = true;
 		void fetchHome().then(async (r) => {
@@ -63,26 +65,40 @@ export function Home() {
 				if (r.error === "unauthorized") return navigate("/login");
 				return setSource({ kind: "error" });
 			}
-			if (!r.home.goal) return navigate("/goal", { replace: true });
-			setSource({ kind: "ready", home: r.home, goal: r.home.goal });
-			setPraiseRevealed(isRevealed("praise", r.home.today));
-			setRoastRevealed(!!r.home.yesterdayFail && isRevealed("roast", r.home.yesterdayFail.judgeDate));
-			if (r.home.today > SEASON_LAST_DAY) {
-				const result = await fetchResult();
-				if (!alive) return;
-				if (!result.ok && result.error === "unauthorized") return navigate("/login");
-				return setResultStatus(result.ok && result.view.status === "pending" ? "pending" : "ready");
+			const { home } = r;
+			if (!home.goal) return navigate("/goal", { replace: true });
+			setSource({ kind: "ready", home, goal: home.goal });
+			setYesterdayCopy(home.yesterday?.copy ?? null);
+			if (home.todayCheck) {
+				setToday({ done: true, note: home.todayCheck.note ?? "" });
+				setTodayCopy(home.todayCopy);
 			}
-			if (!r.home.todayCheck) return;
-			setToday({ done: true, note: r.home.todayCheck.note ?? "" });
-			setTodayCopy(r.home.todayCopy);
-			if (r.home.todayCopy) return;
-			setLoadingCopy(true);
-			const copy = await fetchTodayCopy();
-			if (!alive) return;
-			setLoadingCopy(false);
-			setTodayCopy(copy);
+			const card = homeCardOf({
+				today: home.today,
+				todayDone: !!home.todayCheck,
+				todayNote: home.todayCheck?.note ?? "",
+				todayCopy: home.todayCopy,
+				yesterday: home.yesterday,
+			});
+			await Promise.all([card && !card.copy && loadCardCopy(card), home.today > SEASON_LAST_DAY && loadResult()]);
 		});
+
+		async function loadCardCopy(card: HomeCard) {
+			const praise = card.kind === "praise";
+			const setLoading = praise ? setLoadingToday : setLoadingYesterday;
+			setLoading(true);
+			const copy = praise ? await fetchTodayCopy() : await fetchYesterdayCopy(card.judgeDate);
+			if (!alive) return;
+			setLoading(false);
+			(praise ? setTodayCopy : setYesterdayCopy)(copy);
+		}
+
+		async function loadResult() {
+			const result = await fetchResult();
+			if (!alive) return;
+			if (!result.ok && result.error === "unauthorized") return navigate("/login");
+			setResultStatus(result.ok && result.view.status === "pending" ? "pending" : "ready");
+		}
 		return () => {
 			alive = false;
 		};
@@ -107,10 +123,10 @@ export function Home() {
 			return setNotice(checkErrorMessage(result.error));
 		}
 		setToday({ done: true, note: result.check.note ?? "" });
-		setLoadingCopy(true);
+		setLoadingToday(true);
 		// 체크 저장과 별도 요청. 실패하면 공용 문구.
 		const copy = await fetchTodayCopy();
-		setLoadingCopy(false);
+		setLoadingToday(false);
 		setTodayCopy(copy);
 	}
 
@@ -152,10 +168,13 @@ export function Home() {
 	const lateStart = startDate !== seasonStart;
 	const cells = boardCells({ seasonStart, startDate, today: todayDate, results: home.results, todayDone: today.done });
 	const goalText = goal.text;
-	// 어제 실패면 링크를 보여주고, 이 기기에서 연 돌려까기면 문구도 미리 보여준다(열기 전에 내용이 보이지 않게).
-	const roastLink = home.yesterdayFail && {
-		text: (roastRevealed && home.yesterdayFail.roast?.text) || "새벽 4시 판정이 나왔어요",
-	};
+	const card = homeCardOf({
+		today: todayDate,
+		todayDone: today.done,
+		todayNote: today.done ? today.note : "",
+		todayCopy,
+		yesterday: home.yesterday && { ...home.yesterday, copy: yesterdayCopy },
+	});
 
 	return (
 		<Screen label="홈">
@@ -212,25 +231,7 @@ export function Home() {
 						</PrimaryButton>
 					)}
 				</div>
-			) : today.done ? (
-				<RevealCard
-					kind="praise"
-					ready={!loadingCopy}
-					revealed={praiseRevealed}
-					onReveal={() => {
-						markRevealed("praise", todayDate);
-						setPraiseRevealed(true);
-					}}
-				>
-					<div className={styles.praise}>
-						<div className={styles.praiseLabel}>칭찬 도착</div>
-						<div className={styles.praiseText}>
-							{loadingCopy ? "칭찬 만드는 중…" : (todayCopy?.text ?? pickFallback("praise", fallbackSeed(todayDate)))}
-						</div>
-						<div className={styles.praiseNote}>오늘 한 줄: {(today.done && today.note) || "(말없이 해냄)"}</div>
-					</div>
-				</RevealCard>
-			) : (
+			) : today.done ? null : (
 				<div className={styles.check}>
 					<TextField
 						id="today-note"
@@ -256,20 +257,28 @@ export function Home() {
 				</div>
 			)}
 
-			<div className={styles.record}>
-				<div className={styles.recordTitle}>
+			{card && (
+				<div className={styles.section}>
+					<div className={styles.sectionTitle}>{card.title}</div>
+					<HomeRevealCard
+						// 어제 카드에서 오늘 칭찬으로 바뀌면 새 카드로 그려 그 카드의 연 상태를 따른다
+						key={`${card.kind}:${card.judgeDate}`}
+						card={card}
+						today={todayDate}
+						loading={card.kind === "praise" ? loadingToday : loadingYesterday}
+					/>
+				</div>
+			)}
+
+			<div className={styles.section}>
+				<div className={styles.sectionTitle}>
 					기록{lateStart && <span className={styles.recordSince}> ({monthDay(startDate)}부터)</span>}
 				</div>
 				<RecordBoard days={cells} />
 			</div>
 
 			<ScreenFooter gap="sm">
-				{roastLink && (
-					<Link to="/roast" className={styles.roastLink}>
-						<span className={styles.roastLabel}>어제 받은 한마디 ›</span>
-						<span className={styles.roastText}>{roastLink.text}</span>
-					</Link>
-				)}
+				<OutlineButton to="/history">이전 기록 보기</OutlineButton>
 				<OutlineButton onClick={() => void shareMyGoal(goalText)}>
 					{sharing ? "링크 만드는 중…" : "친구에게 내 목표 보내기"}
 				</OutlineButton>
@@ -289,6 +298,30 @@ export function Home() {
 				)}
 			</ScreenFooter>
 		</Screen>
+	);
+}
+
+/** 홈 카드. 이 기기에서 연 적이 없으면 닫힌 채 흔들리다가 눌러 연다 */
+function HomeRevealCard({ card, today, loading }: { card: HomeCard; today: string; loading: boolean }) {
+	const [revealed, setRevealed] = useState(() => isRevealed(card.kind, card.judgeDate));
+	const making = card.kind === "praise" ? "칭찬 만드는 중…" : "돌려까기 만드는 중…";
+	return (
+		<RevealCard
+			kind={card.kind}
+			ready={!loading}
+			revealed={revealed}
+			onReveal={() => {
+				markRevealed(card.kind, card.judgeDate);
+				setRevealed(true);
+			}}
+		>
+			<CopyCard
+				kind={card.kind}
+				tinted
+				text={loading ? making : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate)))}
+				footer={card.kind === "praise" && card.note ? `${card.judgeDate === today ? "오늘" : "어제"} 한 줄: ${card.note}` : undefined}
+			/>
+		</RevealCard>
 	);
 }
 

@@ -9,31 +9,30 @@ type Props = {
 	text: string;
 	/** 짤 칸(위·아래 글자). 없으면 짤 칸을 그리지 않는다. */
 	meme?: { top: string; bottom: string };
-	/** 점선 아래 줄 */
-	footer: ReactNode;
-	/** big: 짤 없는 Day 카드(문구를 크게) */
-	variant?: "normal" | "big";
+	/** 점선 아래 줄. 없으면 점선도 그리지 않는다 */
+	footer?: ReactNode;
 	/** 공유 카드 틀 안에서 남은 높이를 채운다 */
 	fill?: boolean;
+	/** 홈 카드: 크림 대신 연한 성공/실패 바탕 */
+	tinted?: boolean;
 };
 
-const BADGE: Record<CopyKind, string> = { praise: "칭찬", roast: "돌려까기" };
+const BADGE: Record<CopyKind, string> = { praise: "성공", roast: "실패" };
 const STAMP: Record<CopyKind, string> = { praise: "PASS", roast: "아쉽게도" };
 
 /** 칭찬·돌려까기 카드. 돌려까기 화면, Day 카드, 짤 카드가 같은 틀을 쓴다. */
-export function CopyCard({ kind, text, meme, footer, variant = "normal", fill = false }: Props) {
-	const big = variant === "big";
+export function CopyCard({ kind, text, meme, footer, fill = false, tinted = false }: Props) {
 	return (
-		<div className={[styles.card, styles[kind], big ? styles.big : "", fill ? styles.fill : ""].join(" ")}>
-			<Badge tone={kind === "praise" ? "pink" : "orange"} size={big ? "lg" : "md"}>
-				{BADGE[kind]}
-			</Badge>
-			{meme && <MemeSlot top={meme.top} bottom={meme.bottom} />}
-			<p className={big ? styles.textBig : styles.text}>{text}</p>
-			<div className={big ? styles.footerBig : styles.footer}>{footer}</div>
-			<div className={`${styles.stamp} ${kind === "praise" ? styles.stampPraise : styles.stampRoast}`} aria-hidden="true" data-stamp>
-				{STAMP[kind]}
+		<div className={[styles.card, styles[kind], tinted ? styles.tinted : "", fill ? styles.fill : ""].join(" ")}>
+			<div className={styles.head}>
+				<Badge tone={kind === "praise" ? "pink" : "orange"}>{BADGE[kind]}</Badge>
+				<div className={`${styles.stamp} ${kind === "praise" ? styles.stampPraise : styles.stampRoast}`} aria-hidden="true" data-stamp>
+					{STAMP[kind]}
+				</div>
 			</div>
+			{meme && <MemeSlot top={meme.top} bottom={meme.bottom} />}
+			<p className={styles.text}>{text}</p>
+			{footer && <div className={styles.footer}>{footer}</div>}
 		</div>
 	);
 }

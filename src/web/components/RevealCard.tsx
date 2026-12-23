@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { fireConfetti, preloadConfetti } from "../confetti.ts";
 import { isSoundOn, playRevealSound, preloadRevealSound, setSoundOn } from "../sound.ts";
@@ -15,7 +15,15 @@ type Props = {
 	onReveal: () => void;
 	/** 열린 면 */
 	children: ReactNode;
+	/** false 면 다시 보기와 소리 줄을 그리지 않는다. 넘기는 패널처럼 줄을 카드 밖에 하나만 둘 때 RevealControls 와 ref 로 쓴다 */
+	controls?: boolean;
+	/** 부모 높이를 채운다(넘기는 패널에서 카드 높이를 맞춘다) */
+	fill?: boolean;
+	ref?: Ref<RevealCardHandle>;
+	onOpenChange?: (open: boolean) => void;
 };
+
+export type RevealCardHandle = { closeAgain: () => void };
 
 /** 카드 가장자리에 반짝이는 별 */
 type Sparkle = { x: number; y: number; size: number; color: string; delay: number };
@@ -41,7 +49,7 @@ const REVEAL_EFFECT_DELAY_MS = 200;
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 닫힌 채 흔들리다가 누르면 뒤집혀 열리는 칭찬·돌려까기 카드. 다시 보기를 누르면 닫힌 카드로 돌아간다 */
-export function RevealCard({ kind, ready, revealed, onReveal, children }: Props) {
+export function RevealCard({ kind, ready, revealed, onReveal, children, controls = true, fill = false, ref, onOpenChange }: Props) {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const backRef = useRef<HTMLDivElement>(null);
 	const frontRef = useRef<HTMLButtonElement>(null);
@@ -50,8 +58,13 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 	// 다시 보기로 닫은 것. 기기에 저장한 열린 상태는 그대로 둬서 새로고침하면 열린 채로 나온다
 	const [closedAgain, setClosedAgain] = useState(false);
 	const [burst, setBurst] = useState<Burst | null>(null);
-	const [soundOn, setSoundOnState] = useState(() => isSoundOn());
 	const open = revealed && !closedAgain;
+
+	useImperativeHandle(ref, () => ({ closeAgain }), []);
+
+	useEffect(() => {
+		onOpenChange?.(open);
+	}, [open, onOpenChange]);
 
 	function playEffect() {
 		const root = rootRef.current;
@@ -108,13 +121,9 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 		setClosedAgain(true);
 	}
 
-	function toggleSound() {
-		setSoundOn(!soundOn);
-		setSoundOnState(!soundOn);
-	}
-
 	const className = [
 		styles.root,
+		fill ? styles.fillRoot : "",
 		styles[kind],
 		open ? styles.open : "",
 		ready && !open ? styles.shaking : "",
@@ -122,7 +131,7 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 		burst && kind === "roast" ? (burst.id % 2 ? styles.stampFlashA : styles.stampFlashB) : "",
 	].join(" ");
 	return (
-		<div className={styles.wrap}>
+		<div className={`${styles.wrap} ${fill ? styles.fill : ""}`}>
 			<div ref={rootRef} className={className}>
 				<div className={styles.flipper}>
 					<div ref={backRef} className={`${styles.face} ${styles.back}`} tabIndex={-1} inert={!open} aria-hidden={!open}>
@@ -153,15 +162,7 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 					</div>
 				)}
 			</div>
-			{/* 열기 전에도 자리를 잡아 두어 열 때 아래 내용이 밀리지 않게 한다 */}
-			<div className={styles.controls}>
-				<button type="button" className={styles.replay} onClick={closeAgain} hidden={!open}>
-					{REPLAY[kind]}
-				</button>
-				<button type="button" className={styles.sound} onClick={toggleSound} aria-label="소리 끄기" aria-pressed={!soundOn}>
-					<SpeakerIcon on={soundOn} />
-				</button>
-			</div>
+			{controls && <RevealControls kind={kind} canReplay={open} onReplay={closeAgain} />}
 			{burst &&
 				burst.effect.length > 0 &&
 				createPortal(
@@ -188,6 +189,33 @@ export function RevealCard({ kind, ready, revealed, onReveal, children }: Props)
 					document.body,
 				)}
 			{burst?.claps && createPortal(<ClapRain key={burst.id} delay={REVEAL_EFFECT_DELAY_MS} />, document.body)}
+		</div>
+	);
+}
+
+/**
+ * 카드 아래 줄: 왼쪽 다시 보기(열렸을 때만), 오른쪽 소리 끄기, 가운데는 넘기는 패널의 위치 점 자리.
+ * 열기 전에도 자리를 잡아 두어 열 때 아래 내용이 밀리지 않게 한다
+ */
+export function RevealControls({ kind, canReplay, onReplay, center }: { kind: CopyKind; canReplay: boolean; onReplay: () => void; center?: ReactNode }) {
+	const [soundOn, setSoundOnState] = useState(() => isSoundOn());
+
+	function toggleSound() {
+		setSoundOn(!soundOn);
+		setSoundOnState(!soundOn);
+	}
+
+	return (
+		<div className={styles.controls}>
+			<div>
+				<button type="button" className={styles.replay} onClick={onReplay} hidden={!canReplay}>
+					{REPLAY[kind]}
+				</button>
+			</div>
+			{center ?? <div />}
+			<button type="button" className={styles.sound} onClick={toggleSound} aria-label="소리 끄기" aria-pressed={!soundOn}>
+				<SpeakerIcon on={soundOn} />
+			</button>
 		</div>
 	);
 }

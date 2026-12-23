@@ -1,5 +1,4 @@
 .card {
-	position: relative;
 	background: var(--cream);
 	color: var(--ink);
 	border: var(--border-thick);
@@ -10,6 +9,14 @@
 	gap: var(--gap);
 }
 
+/* 성공/실패 배지와 도장을 한 줄에 둔다. 본문과는 다른 줄 간격보다 넓게 띄운다(홈 카드 제목 줄과 같게) */
+.head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: calc(var(--gap-md) - var(--gap));
+}
+
 .praise {
 	box-shadow: 6px 6px 0 var(--pink);
 }
@@ -18,58 +25,46 @@
 	box-shadow: 6px 6px 0 var(--orange);
 }
 
-.big {
-	padding: 26px 22px;
-	gap: var(--gap-md);
+.tinted.praise {
+	background: var(--pink-soft);
+}
+
+.tinted.roast {
+	background: var(--orange-soft);
 }
 
 .fill {
 	flex: 1;
 }
 
+/* 한글 단어 중간에서 줄을 바꾸지 않는다 */
 .text {
-	font-size: 18px;
-	line-height: 1.5;
-	font-weight: 700;
-}
-
-.textBig {
 	font-family: var(--font-display);
-	font-size: var(--fs-h2);
+	font-size: 24px;
 	line-height: 1.35;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
 }
 
+/* 공유 카드는 목표와 한 줄 기록 두 줄이다 */
 .footer {
 	margin-top: auto;
 	border-top: 2px dashed var(--divider-cream);
 	padding-top: 10px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
 	font-size: var(--fs-caption);
 	font-weight: 700;
 	color: var(--text-on-cream);
 }
 
-.footerBig {
-	margin-top: auto;
-	border-top: 2px dashed var(--divider-cream);
-	padding-top: 14px;
-	display: flex;
-	flex-direction: column;
-	gap: var(--gap-xs);
-}
-
 .stamp {
-	position: absolute;
-	right: 16px;
-	top: 16px;
 	transform: rotate(10deg);
 	border-radius: var(--radius-cell);
 	padding: 2px 8px;
 	font-family: var(--font-display);
 	font-size: var(--fs-body);
-}
-
-.big .stamp {
-	top: 18px;
 }
 
 .stampPraise {

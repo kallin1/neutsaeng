@@ -14,7 +14,15 @@ export interface StoredCopyView {
 	style?: "note" | "meme";
 }
 
-/** GET /api/home 응답. 홈·돌려까기 화면이 쓰는 값을 한 번에 준다(AI 는 부르지 않는다). */
+/** 어제가 참여 기간이면 어제 결과와 이미 보여준 그날 카드(없으면 copy null), 성공이면 한 줄 기록 */
+export interface YesterdayView {
+	judgeDate: string;
+	result: DayResult;
+	copy: StoredCopyView | null;
+	note: string | null;
+}
+
+/** GET /api/home 응답. 홈 화면이 쓰는 값을 한 번에 준다(AI 는 부르지 않는다). */
 export interface HomeView {
 	/** 서버 시각 기준 오늘 판정일 */
 	today: string;
@@ -26,8 +34,8 @@ export interface HomeView {
 	todayCopy: StoredCopyView | null;
 	/** 참여 시작일부터 어제까지 날짜별 결과 */
 	results: Record<string, DayResult>;
-	/** 어제가 참여 기간이고 실패였으면 그 판정일과 이미 보여준 돌려까기(없으면 roast null) */
-	yesterdayFail: { judgeDate: string; roast: StoredCopyView | null } | null;
+	/** 어제가 참여 기간이 아니면 null */
+	yesterday: YesterdayView | null;
 	/** 친구 목록(/api/friends)에 나오는 사람 수 */
 	friendCount: number;
 	/** 지금 목표에 건 베팅 수(목표가 없으면 0) */

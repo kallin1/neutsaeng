@@ -81,13 +81,18 @@ describe("GET /api/home 홈 데이터", () => {
 			todayCheck: null,
 			todayCopy: null,
 			results: { "2026-12-22": "success", "2026-12-23": "fail" },
-			yesterdayFail: { judgeDate: "2026-12-23", roast: { kind: "roast", text: "어제는 쉬었대요", source: "ai" } },
+			yesterday: {
+				judgeDate: "2026-12-23",
+				result: "fail",
+				copy: { kind: "roast", text: "어제는 쉬었대요", source: "ai" },
+				note: null,
+			},
 		});
 	});
 
-	it("오늘 체크와 이미 보여준 칭찬. 어제 성공이면 yesterdayFail 은 null", async () => {
+	it("오늘 체크와 이미 보여준 칭찬. 어제 성공이면 어제 한 줄 기록, 칭찬을 못 받았으면 copy null", async () => {
 		const u = await setup();
-		check(u, "2026-12-23");
+		check(u, "2026-12-23", "10분");
 		check(u, "2026-12-24", "20분 쳤다");
 		copy(u, "2026-12-24", "praise", "기타 장인");
 		expect(await home(u)).toMatchObject({
@@ -95,14 +100,26 @@ describe("GET /api/home 홈 데이터", () => {
 			todayCopy: { kind: "praise", text: "기타 장인" },
 			// 12/23 은 아직 판정 전이지만 체크했으니 성공
 			results: { "2026-12-22": "fail", "2026-12-23": "success" },
-			yesterdayFail: null,
+			yesterday: { judgeDate: "2026-12-23", result: "success", copy: null, note: "10분" },
 		});
 	});
 
 	it("어제 실패인데 돌려까기를 아직 안 봤으면 roast 는 null", async () => {
 		const u = await setup();
 		judge(u, "2026-12-23", false);
-		expect((await home(u)).yesterdayFail).toEqual({ judgeDate: "2026-12-23", roast: null });
+		expect((await home(u)).yesterday).toEqual({ judgeDate: "2026-12-23", result: "fail", copy: null, note: null });
+	});
+
+	it("어제 성공이고 칭찬을 받았으면 어제의 칭찬", async () => {
+		const u = await setup();
+		check(u, "2026-12-23");
+		copy(u, "2026-12-23", "praise", "어제 기타 장인");
+		expect((await home(u)).yesterday).toMatchObject({ result: "success", copy: { kind: "praise", text: "어제 기타 장인" }, note: null });
+	});
+
+	it("참여 첫날이면 어제가 없다", async () => {
+		const u = await setup();
+		expect((await home(u, kst("2026-12-22T21:00:00"))).yesterday).toBeNull();
 	});
 
 	it("친구 수는 친구 목록 기준, 베팅 수는 지금 목표에 건 것", async () => {

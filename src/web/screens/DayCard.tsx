@@ -20,13 +20,12 @@ export function DayCard() {
 			<ShareCardFrame label={`DAY ${dayIndex} · ${monthDay(dayCard.judgeDate)}`}>
 				<CopyCard
 					kind="praise"
-					variant="big"
 					fill
 					text={dayCard.text}
 					footer={
 						<>
-							<div className={styles.goal}>{goal}</div>
-							<div className={styles.note}>오늘 한 줄: {dayCard.note}</div>
+							<div>{goal}</div>
+							<div>오늘 한 줄: {dayCard.note}</div>
 						</>
 					}
 				/>

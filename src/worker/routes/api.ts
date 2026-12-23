@@ -1,6 +1,7 @@
 import type { AppEnv } from "../env.ts";
 import { forbidden, isReadOnlyMethod, isSameOrigin, notFound } from "../http.ts";
 import { handleBetsOnMe, handlePlaceBet } from "./bets.ts";
+import { handleCards } from "./cards.ts";
 import { handleCheck } from "./check.ts";
 import { handleClientError } from "./client-error.ts";
 import { handleCopy } from "./copy.ts";
@@ -33,6 +34,9 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 
 	// 홈 데이터(세션 사용자)
 	if (url.pathname === "/api/home" && request.method === "GET") return handleHome(request, _env);
+
+	// 받은 카드 목록(세션 사용자)
+	if (url.pathname === "/api/cards" && request.method === "GET") return handleCards(request, _env);
 
 	// 목표 조회·등록·수정(세션 사용자)
 	if (url.pathname === "/api/goal" && ["GET", "POST", "PUT"].includes(request.method)) return handleGoal(request, _env);
