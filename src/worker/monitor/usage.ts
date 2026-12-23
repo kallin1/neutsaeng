@@ -6,14 +6,6 @@ import type { AppEnv } from "../env.ts";
 
 const TIMEOUT_MS = 10_000;
 const BODY_PREVIEW_CHARS = 200;
-/** 429 면 이만큼 기다렸다가 한 번만 다시 부른다. */
-export const THROTTLE_RETRY_MS = 2_000;
-
-/**
- * 상대가 요청 수 제한(429)으로 거절했고 다시 불러도 같았다. 키·권한 문제가 아니라 잠깐 막힌 것이라
- * 매시 감시는 알리지 않고 건너뛴다(하루 요약에는 실패로 드러난다).
- */
-export class ThrottledError extends Error {}
 
 export interface UsageConfig {
 	/** Cloudflare API 토큰(Account → D1 → Read). 없으면 D1 조회 꺼짐 */
@@ -116,23 +108,37 @@ interface CostsPage {
 }
 
 async function getJson(url: string, token: string, what: string, fetchFn: typeof fetch): Promise<unknown> {
-	const call = () =>
-		fetchFn(url, {
-			headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-			signal: AbortSignal.timeout(TIMEOUT_MS),
-		});
-	let res = await call();
-	if (res.status === 429) {
-		await res.body?.cancel();
-		await new Promise((r) => setTimeout(r, THROTTLE_RETRY_MS));
-		res = await call();
-		if (res.status === 429) throw new ThrottledError(`${what} 429`);
-	}
+	const res = await fetchFn(url, {
+		headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+		signal: AbortSignal.timeout(TIMEOUT_MS),
+	});
 	if (!res.ok) {
+		logHttpError(what, res);
 		const text = (await res.text().catch(() => "")).slice(0, BODY_PREVIEW_CHARS);
 		throw new Error(`${what} ${res.status}${text ? `: ${text}` : ""}`);
 	}
 	return res.json();
+}
+
+/**
+ * 실패 응답의 헤더 중 어디서 막혔는지 가르는 것만 남긴다(값에 키·토큰 없음).
+ * 예: OpenAI API 서버가 답했으면 x-request-id·openai-processing-ms 가 있고, 그 앞단에서 막혔으면 없다.
+ */
+const DIAG_HEADERS = ["x-request-id", "openai-processing-ms", "openai-organization", "retry-after", "server", "cf-ray", "content-type", "cf-mitigated"];
+
+export function diagHeaders(headers: Headers): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const name of DIAG_HEADERS) {
+		const v = headers.get(name);
+		// 조직 ID 는 있는지만 본다
+		if (v !== null) out[name] = name === "openai-organization" ? "(있음)" : v.slice(0, 80);
+	}
+	for (const [name, v] of headers) if (/ratelimit/i.test(name)) out[name] = v.slice(0, 80);
+	return out;
+}
+
+function logHttpError(what: string, res: Response): void {
+	console.error(JSON.stringify({ event: "monitor.usage_http_error", what, status: res.status, headers: diagHeaders(res.headers) }));
 }
 
 function num(v: unknown): number {

@@ -23,7 +23,7 @@ import {
 import { deployInfoOf, syncAlerts } from "./notify.ts";
 import { aiStats, frontendErrorCount, queryEventGroups, requestStats } from "./queries.ts";
 import { isSummaryRun, sendDailySummary } from "./summary.ts";
-import { d1Enabled, fetchD1Usage, fetchOpenAiCost, openaiEnabled, ThrottledError, type UsageConfig, usageConfigOf } from "./usage.ts";
+import { d1Enabled, fetchD1Usage, fetchOpenAiCost, openaiEnabled, type UsageConfig, usageConfigOf } from "./usage.ts";
 
 const HOUR_MS = 3_600_000;
 
@@ -84,10 +84,7 @@ async function eventChecks(analytics: AnalyticsSQLBinding | undefined, now: Date
 	];
 }
 
-/**
- * 알림 8·9. 키가 없는 쪽은 판단하지 않는다(알림도 보내지 않음). 실패는 모아서 usage_query 로 알린다.
- * 상대의 요청 수 제한(429, 다시 불러도 같음)은 그 시간만 건너뛰고 알리지 않는다. 키·권한 문제가 아니고, 계속되면 하루 요약에 실패로 나온다.
- */
+/** 알림 8·9. 키가 없는 쪽은 판단하지 않는다(알림도 보내지 않음). 실패는 모아서 usage_query 로 알린다. */
 async function usageChecks(c: UsageConfig, now: Date, fetchFn: typeof fetch): Promise<AlertCheck[]> {
 	if (!d1Enabled(c) && !openaiEnabled(c)) return [];
 	const checks: AlertCheck[] = [];
@@ -102,8 +99,7 @@ async function usageChecks(c: UsageConfig, now: Date, fetchFn: typeof fetch): Pr
 			]);
 			checks.push(d1Quota({ usedNow, usedBy18 }));
 		} catch (e) {
-			if (e instanceof ThrottledError) logThrottled("d1");
-			else errors.push(`D1: ${describeError(e)}`);
+			errors.push(`D1: ${describeError(e)}`);
 		}
 	}
 
@@ -112,18 +108,13 @@ async function usageChecks(c: UsageConfig, now: Date, fetchFn: typeof fetch): Pr
 			const spent = await fetchOpenAiCost(c, monthStart(now), now, fetchFn);
 			checks.push(openAiBudget(spent, Boolean(c.openaiProjectId)));
 		} catch (e) {
-			if (e instanceof ThrottledError) logThrottled("openai");
-			else errors.push(`OpenAI: ${describeError(e)}`);
+			errors.push(`OpenAI: ${describeError(e)}`);
 		}
 	}
 
 	for (const error of errors) console.error(JSON.stringify({ event: "monitor.usage_query_failed", error }));
 	checks.push(usageQuery(errors));
 	return checks;
-}
-
-function logThrottled(source: "d1" | "openai"): void {
-	console.log(JSON.stringify({ event: "monitor.usage_query_throttled", source }));
 }
 
 /** OpenAI 프로젝트 예산은 달 단위(UTC)다. */
