@@ -10,7 +10,7 @@ import {
 	tokenContext,
 } from "../accounts.ts";
 import type { AppEnv } from "../env.ts";
-import { json, notFound, redirect } from "../http.ts";
+import { forbidden, isSameOrigin, json, notFound, redirect } from "../http.ts";
 import { clearJoinCookie, joinCookie, readJoinCookie } from "../join-cookie.ts";
 import { recordShare } from "../metrics.ts";
 import {
@@ -42,7 +42,7 @@ export async function handleAuth(request: Request, env: AppEnv, url: URL, deps: 
 
 	const post = request.method === "POST" ? url.pathname : null;
 	if (post === "/auth/refresh" || post === "/auth/logout" || post === "/auth/withdraw" || post === "/auth/join") {
-		if (!isSameOrigin(request, env)) return json({ ok: false, error: "forbidden" }, { status: 403 });
+		if (!isSameOrigin(request, env.APP_ORIGIN)) return forbidden();
 		if (post === "/auth/refresh") return refresh(request, env, deps);
 		if (post === "/auth/logout") return logout(request, env);
 		if (post === "/auth/join") return join(request, env, deps);
@@ -51,15 +51,6 @@ export async function handleAuth(request: Request, env: AppEnv, url: URL, deps: 
 
 	// TODO: 가입 확인 — 약관·개인정보 동의(AI 문구용 데이터가 OpenAI(국외)로 전송됨 고지)
 	return notFound();
-}
-
-/**
- * 다른 사이트에서 보낸 요청을 막는다. SameSite=Lax 쿠키가 이미 다른 사이트의 POST 에는 실리지 않지만 한 번 더 확인한다.
- * Origin 이 없는 요청(브라우저 밖)은 쿠키도 없으므로 통과시킨다.
- */
-function isSameOrigin(request: Request, env: AppEnv): boolean {
-	const origin = request.headers.get("origin");
-	return origin === null || origin === env.APP_ORIGIN;
 }
 
 /** 액세스 토큰이 만료돼 API 가 401 을 주면 웹이 부른다. */

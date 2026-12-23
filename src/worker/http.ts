@@ -35,6 +35,26 @@ export function withSecurityHeaders(res: Response): Response {
 	return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
+/**
+ * 상태를 바꾸는 요청이 우리 화면에서 왔는지 본다(CSRF 방어). /auth 와 /api 가 같이 쓴다.
+ * SameSite=Lax 쿠키가 이미 다른 사이트의 POST 에는 실리지 않지만 한 번 더 확인한다.
+ * Origin 이 없는 요청(브라우저 밖)은 쿠키도 없으므로 통과시킨다.
+ */
+export function isSameOrigin(request: Request, appOrigin: string): boolean {
+	const origin = request.headers.get("origin");
+	return origin === null || origin === appOrigin;
+}
+
+/** 조회만 하는 요청 방식. 이 밖의 방식은 Origin 을 확인한다. */
+export function isReadOnlyMethod(method: string): boolean {
+	return method === "GET" || method === "HEAD" || method === "OPTIONS";
+}
+
+/** JSON 403 */
+export function forbidden(): Response {
+	return json({ ok: false, error: "forbidden" }, { status: 403 });
+}
+
 /** JSON 404 */
 export function notFound(): Response {
 	return json({ ok: false, error: "not_found" }, { status: 404 });

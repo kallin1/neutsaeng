@@ -28,6 +28,7 @@
 - **화면**: 시안 기준 전 화면. 오늘 카드·짤 카드 미리보기(`/card/day`, `/card/meme`)만 빼고 실제 API로 그린다. 기록판은 시즌 첫날(`shared/day.ts` `RELEASE_DATE`, 지금은 베타 시작일 12/23)부터 그린다. 문구를 못 받으면 공용 문구. 예시 데이터(`src/web/mock.ts`)는 카드 미리보기에만 남아 있다. 개발용 코드(로그인 없이 쓰는 개발용 사용자, `/api/dev/*`, DEV 패널)는 없고 로컬에서도 실제 로그인으로 확인한다. 내 계정 화면에 문의하기 메뉴 대신 문의 이메일을 둔다.
 - **요청 수 제한**: `src/worker/rate-limit.ts`, 핸들러보다 먼저(`index.ts`). 60초·데이터센터별로 IP 300회(`/api`·`/auth`·`/s`, `/api/health` 제외), 로그인한 계정 120회(`/api`), 체크·베팅 계정당 10회. 넘으면 429 `rate_limited`(Retry-After 60), 로그 `rate_limit.hit`(IP·사용자 ID 없음). 제한 기능에 오류가 나면 막지 않고 `rate_limit.error` 로그를 남긴다.
 - **보안 헤더**: iframe 금지(`X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`(다른 사이트로 공유 링크 경로를 넘기지 않음), `Strict-Transport-Security: max-age=31536000`. 정적 화면은 `public/_headers`, Worker 응답(`/api`·`/auth`·`/s`)은 `index.ts` 가 `http.ts` 의 `SECURITY_HEADERS` 로 붙인다.
+- **다른 사이트 요청 차단(CSRF)**: `/api` 의 쓰기 요청(GET·HEAD·OPTIONS 밖)과 `/auth` 의 POST 는 `Origin` 이 `APP_ORIGIN` 이 아니면 403 `forbidden`. `Origin` 이 없으면 통과(`http.ts` `isSameOrigin`).
 - **운영(12/23)**: develop `ad84e93`(PR #51까지) 배포. 마이그레이션 0001~0013 원격 적용(`d1_migrations` 조회). 비밀값 11개 등록(감시용 `CF_ANALYTICS_TOKEN`·`OPENAI_ADMIN_KEY` 포함), 쓰지 않는 `DEV_MODE` 삭제. 카카오·구글 운영 Redirect URI 등록, 구글 앱 프로덕션 게시(로그인 시작 시 제공자 오류 화면 없음 확인). `/api/health`·`/api/health/cron` 200.
 - **개인정보처리방침**: `/privacy`(로그인 없이 열림). `docs/privacy-policy.md` 를 그대로 그린다. 로그인·가입·내 계정 화면에서 연결. 이용약관은 없다.
 
