@@ -43,4 +43,6 @@ export interface ShareView {
 export interface MyBetOnShare {
 	/** 지금 목표에 건 내 베팅. 안 걸었거나 자기 링크면 null */
 	myBet: BetView | null;
+	/** 고치기 전 목표에 걸었는데 지금 목표에는 아직 안 걸었으면 true('목표 바뀜', 다시 고를 수 있다) */
+	goalChanged: boolean;
 }

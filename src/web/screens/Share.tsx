@@ -20,8 +20,8 @@ import styles from "./Share.module.css";
 /** 없는 링크면 안내와 랜딩으로 가는 버튼을 보여준다. */
 type Source =
 	| { kind: "loading" }
-	/** myBet: 내 베팅. 열람 기록 응답이 오기 전이면 undefined, 로그인 안 했으면 null */
-	| { kind: "real"; share: ShareView; myBet: BetPick | null | undefined }
+	/** myBet: 내 베팅. 열람 기록 응답이 오기 전이면 undefined, 로그인 안 했으면 null. goalChanged: 고치기 전 목표에만 걸었음 */
+	| { kind: "real"; share: ShareView; myBet: BetPick | null | undefined; goalChanged: boolean }
 	| { kind: "missing" }
 	| { kind: "error" };
 
@@ -36,9 +36,13 @@ export function Share() {
 			if (!alive) return;
 			if (r.ok) {
 				void recordShareView(id).then((view) => {
-					if (alive) setSource((s) => (s.kind === "real" ? { ...s, myBet: view?.myBet?.pick ?? null } : s));
+					if (alive) {
+						setSource((s) =>
+							s.kind === "real" ? { ...s, myBet: view?.myBet?.pick ?? null, goalChanged: view?.goalChanged ?? false } : s,
+						);
+					}
 				});
-				return setSource({ kind: "real", share: r.share, myBet: undefined });
+				return setSource({ kind: "real", share: r.share, myBet: undefined, goalChanged: false });
 			}
 			setSource(r.error === "not_found" ? { kind: "missing" } : { kind: "error" });
 		});
@@ -107,7 +111,7 @@ export function Share() {
 				</div>
 			</Card>
 
-			<RealBet shareId={id} share={source.share} viewedBet={source.myBet} />
+			<RealBet shareId={id} share={source.share} viewedBet={source.myBet} goalChanged={source.goalChanged} />
 		</Screen>
 	);
 }
@@ -135,8 +139,18 @@ function realPage(share: ShareView): SharePage {
 	};
 }
 
-/** viewedBet: 열람 기록 응답의 내 베팅. 응답 전이면 undefined */
-function RealBet({ shareId, share, viewedBet }: { shareId: string; share: ShareView; viewedBet: BetPick | null | undefined }) {
+/** viewedBet: 열람 기록 응답의 내 베팅. 응답 전이면 undefined. goalChanged: 고치기 전 목표에만 걸었음 */
+function RealBet({
+	shareId,
+	share,
+	viewedBet,
+	goalChanged,
+}: {
+	shareId: string;
+	share: ShareView;
+	viewedBet: BetPick | null | undefined;
+	goalChanged: boolean;
+}) {
 	const [counts, setCounts] = useState(share.betCounts);
 	const [saved, setSaved] = useState(viewedBet ?? null);
 	const [closed, setClosed] = useState(!isBetOpen(share.today, share.betDeadlineDate));
@@ -147,7 +161,9 @@ function RealBet({ shareId, share, viewedBet }: { shareId: string; share: ShareV
 		if (viewedBet !== undefined && !placedHere.current) setSaved(viewedBet);
 	}, [viewedBet]);
 
-	if (closed || share.betDeadlineDate === null) return <BetClosed counts={counts} left={share.daysLeft} />;
+	// 고친 목표에 다시 걸면 '목표 바뀜' 안내를 거둔다.
+	const changed = goalChanged && !saved;
+	if (closed || share.betDeadlineDate === null) return <BetClosed counts={counts} left={share.daysLeft} goalChanged={changed} />;
 
 	const place = async (pick: BetPick): Promise<PlaceOutcome> => {
 		const r = await placeBet(shareId, pick);
@@ -172,6 +188,7 @@ function RealBet({ shareId, share, viewedBet }: { shareId: string; share: ShareV
 			saved={saved}
 			place={place}
 			next={`/s/${shareId}`}
+			goalChanged={changed}
 			deadlineNote={`마감 전까지 바꿀 수 있어요 · ${betDeadlineText(share.betDeadlineDate)} 마감`}
 		/>
 	);
@@ -188,11 +205,13 @@ interface BetOpenProps {
 	place: (pick: BetPick) => Promise<PlaceOutcome>;
 	/** 로그인 뒤 돌아올 공유 페이지 */
 	next: string;
+	/** 고치기 전 목표에만 걸었음 */
+	goalChanged: boolean;
 	deadlineNote: string;
 }
 
 /** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 비율을 보여 주고 다른 쪽을 고르면 "이걸로 바꾼다". */
-function BetOpen({ name, counts, saved, place, next, deadlineNote }: BetOpenProps) {
+function BetOpen({ name, counts, saved, place, next, goalChanged, deadlineNote }: BetOpenProps) {
 	const [pick, setPick] = useState<BetPick | null>(saved);
 	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
@@ -228,6 +247,7 @@ function BetOpen({ name, counts, saved, place, next, deadlineNote }: BetOpenProp
 					<h2 className={styles.betTitle}>{name}, 끝까지 해낼까?</h2>
 					<div className={styles.betSub}>하루만 빼고 다 하면 성공</div>
 				</div>
+				{goalChanged && <GoalChangedNote>전에 건 베팅은 기록으로만 남아요. 바뀐 목표로 다시 골라 주세요.</GoalChangedNote>}
 				<div className={styles.choices}>
 					{(["success", "fail"] as const).map((side) => (
 						<button
@@ -294,7 +314,16 @@ function BetOpen({ name, counts, saved, place, next, deadlineNote }: BetOpenProp
 	);
 }
 
-function BetClosed({ counts, left }: { counts: BetCounts; left: number }) {
+/** 내가 건 뒤 목표가 바뀌었다는 안내 */
+function GoalChangedNote({ children }: { children: string }) {
+	return (
+		<p className={styles.goalChanged} role="status">
+			<b>목표 바뀜</b> {children}
+		</p>
+	);
+}
+
+function BetClosed({ counts, left, goalChanged }: { counts: BetCounts; left: number; goalChanged: boolean }) {
 	const navigate = useNavigate();
 	const { success, fail } = counts;
 	return (
@@ -304,6 +333,7 @@ function BetClosed({ counts, left }: { counts: BetCounts; left: number }) {
 					<h2 className={styles.betTitle}>{success + fail > 0 ? `친구 ${success + fail}명이 걸었어요` : "아무도 안 걸었어요"}</h2>
 					<div className={styles.betSub}>베팅은 마감됐어요. 결과는 1/1에.</div>
 				</div>
+				{goalChanged && <GoalChangedNote>전에 건 베팅은 기록으로만 남아요.</GoalChangedNote>}
 				<div className={styles.counts}>
 					<span className={styles.countSuccess}>성공 {success}</span>
 					<span className={styles.countFail}>실패 {fail}</span>
