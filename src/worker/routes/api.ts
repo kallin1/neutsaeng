@@ -70,7 +70,8 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	//
 	// 나
 	// 완료: GET /api/me — 표시 이름·제공자·가입일(routes/me.ts)
-	// 완료: GET /api/home — 목표·오늘 체크·저장된 오늘 칭찬·기록판·어제 실패와 돌려까기·친구 수·베팅 수(routes/home.ts). AI 는 부르지 않는다.
+	// 완료: GET /api/home — 목표, 오늘 체크, 저장된 오늘 칭찬, 기록판, 어제 결과와 카드, 베팅 수, 내 공유 링크 ID(routes/home.ts). AI 는 부르지 않는다.
+	// 완료: GET /api/cards — 지금 목표 문구, 받은 카드 목록, 어제 돌려까기가 아직 없으면 그 판정일(routes/cards.ts). AI 는 부르지 않는다.
 	// 완료: PATCH  /api/me             이름 변경(routes/me.ts) — 1~10자, 욕 금지
 	// 목표
 	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.
