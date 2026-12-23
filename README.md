@@ -97,6 +97,7 @@ src/
     index.ts               Worker 진입점 (fetch + scheduled)
     routes/                api.ts(/api/* 분기), auth, me, home, goal, check, copy, result, share, bets, friends, reveals, health, client-error
     session.ts cookie.ts oauth.ts accounts.ts token-crypto.ts join-cookie.ts
+    rate-limit.ts          요청 수 제한(IP·계정·체크·베팅, 기준 수치는 cloudflare.config.ts 의 RL_*)
                            카카오·구글 로그인, 세션, 가입(이름·나이 확인 전까지 가입 쿠키), 탈퇴 시 연결 해제
     goal-round.ts          지금 목표 회차 SQL 식(베팅·공유·친구·문구가 같이 쓴다)
     og.ts                  /s/:id 공유 링크 OG 메타

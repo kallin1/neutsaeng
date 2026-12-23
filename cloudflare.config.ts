@@ -55,6 +55,11 @@ export default defineConfig((ctx) => ({
 			ANALYTICS: bindings.analyticsSql(),
 			// 지금 배포된 버전 ID·배포 시각. 이벤트와 알림에 붙여 "배포 직후인지"를 바로 본다.
 			CF_VERSION_METADATA: bindings.versionMetadata(),
+			// 요청 수 제한(src/worker/rate-limit.ts). 60초 동안 데이터센터별로 센다. namespace 는 Cloudflare 계정 안에서 겹치지 않는 정수.
+			// IP: 통신사 NAT 로 여러 사람이 한 IP 를 쓰므로 넉넉하게. 계정: 로그인한 사람의 /api. 엄격: 체크·베팅(계정당).
+			RL_IP: bindings.rateLimit({ namespace: "2612301", simple: { limit: 300, period: 60 } }),
+			RL_USER: bindings.rateLimit({ namespace: "2612302", simple: { limit: 120, period: 60 } }),
+			RL_STRICT: bindings.rateLimit({ namespace: "2612303", simple: { limit: 10, period: 60 } }),
 
 			// 일반 변수
 			APP_ORIGIN: bindings.text(
