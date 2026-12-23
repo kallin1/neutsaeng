@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { d1Quota, openAiBudget, usageQuery } from "./evaluate.ts";
-import { d1Enabled, diagHeaders, fetchD1Usage, fetchOpenAiCost, openaiEnabled, setValue, type UsageConfig } from "./usage.ts";
+import {
+	d1Enabled,
+	diagHeaders,
+	fetchD1Usage,
+	fetchOpenAiCost,
+	openaiEnabled,
+	RateLimitedError,
+	setValue,
+	type UsageConfig,
+} from "./usage.ts";
 
 const CF: UsageConfig = { cfToken: "cf-token", cfAccountId: "acc", d1Name: "neutsaeng-db" };
 const OAI: UsageConfig = { openaiAdminKey: "sk-admin-secret", openaiProjectId: "proj_a" };
@@ -83,6 +92,54 @@ describe("fetchOpenAiCost", () => {
 		const err = await fetchOpenAiCost(OAI, new Date(0), new Date(1), fetchFn).catch((e: Error) => e);
 		expect(String(err)).toContain("OpenAI 401");
 		expect(String(err)).not.toContain("sk-admin-secret");
+	});
+
+	describe("429(공용 IP 제한)", () => {
+		const limited = (headers: Record<string, string> = {}) =>
+			new Response(JSON.stringify({ error: { code: "rate_limit_exceeded" } }), { status: 429, headers });
+		const ok = () => json({ data: [{ results: [cost(1.5, "proj_a")] }], has_more: false });
+
+		it("잠깐 쉬고 다시 불러 통과하면 값을 돌려준다", async () => {
+			const fetchFn = vi.fn<typeof fetch>().mockResolvedValueOnce(limited()).mockResolvedValueOnce(limited()).mockResolvedValueOnce(ok());
+			const sleep = vi.fn(async () => {});
+			expect(await fetchOpenAiCost(OAI, new Date(0), new Date(1), fetchFn, sleep)).toBe(1.5);
+			expect(sleep.mock.calls).toEqual([[3_000], [10_000]]);
+		});
+
+		it("Retry-After 가 있으면 그 값만큼(최대 20초) 쉰다", async () => {
+			const fetchFn = vi
+				.fn<typeof fetch>()
+				.mockResolvedValueOnce(limited({ "retry-after": "5" }))
+				.mockResolvedValueOnce(limited({ "retry-after": "120" }))
+				.mockResolvedValueOnce(ok());
+			const sleep = vi.fn(async () => {});
+			await fetchOpenAiCost(OAI, new Date(0), new Date(1), fetchFn, sleep);
+			expect(sleep.mock.calls).toEqual([[5_000], [20_000]]);
+		});
+
+		it("끝까지 429 면 RateLimitedError(3번 시도)", async () => {
+			const fetchFn = vi.fn<typeof fetch>(async () => limited());
+			const err = await fetchOpenAiCost(OAI, new Date(0), new Date(1), fetchFn, async () => {}).catch((e: Error) => e);
+			expect(err).toBeInstanceOf(RateLimitedError);
+			expect(String(err)).toContain("OpenAI 429");
+			expect(fetchFn).toHaveBeenCalledTimes(3);
+		});
+
+		it("401 은 다시 부르지 않는다", async () => {
+			const fetchFn = vi.fn<typeof fetch>(async () => json({ error: {} }, 401));
+			const sleep = vi.fn(async () => {});
+			const err = await fetchOpenAiCost(OAI, new Date(0), new Date(1), fetchFn, sleep).catch((e: Error) => e);
+			expect(err).not.toBeInstanceOf(RateLimitedError);
+			expect(fetchFn).toHaveBeenCalledTimes(1);
+			expect(sleep).not.toHaveBeenCalled();
+		});
+
+		it("D1 429 는 다시 부르지 않고 일반 오류로 던진다", async () => {
+			const fetchFn = vi.fn<typeof fetch>(async () => limited());
+			const err = await fetchD1Usage(CF, new Date(0), new Date(1), fetchFn).catch((e: Error) => e);
+			expect(err).not.toBeInstanceOf(RateLimitedError);
+			expect(fetchFn).toHaveBeenCalledTimes(1);
+		});
 	});
 });
 

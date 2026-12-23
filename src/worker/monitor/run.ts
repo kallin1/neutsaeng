@@ -23,7 +23,15 @@ import {
 import { deployInfoOf, syncAlerts } from "./notify.ts";
 import { aiStats, frontendErrorCount, queryEventGroups, requestStats } from "./queries.ts";
 import { isSummaryRun, sendDailySummary } from "./summary.ts";
-import { d1Enabled, fetchD1Usage, fetchOpenAiCost, openaiEnabled, type UsageConfig, usageConfigOf } from "./usage.ts";
+import {
+	d1Enabled,
+	fetchD1Usage,
+	fetchOpenAiCost,
+	openaiEnabled,
+	RateLimitedError,
+	type UsageConfig,
+	usageConfigOf,
+} from "./usage.ts";
 
 const HOUR_MS = 3_600_000;
 
@@ -108,7 +116,10 @@ async function usageChecks(c: UsageConfig, now: Date, fetchFn: typeof fetch): Pr
 			const spent = await fetchOpenAiCost(c, monthStart(now), now, fetchFn);
 			checks.push(openAiBudget(spent, Boolean(c.openaiProjectId)));
 		} catch (e) {
-			errors.push(`OpenAI: ${describeError(e)}`);
+			// 공용 IP 탓 429 는 키 문제가 아니라 알리지 않는다. 다음 시간에 다시 보고, 계속 막히면 하루 요약에 실패로 찍힌다.
+			if (e instanceof RateLimitedError) {
+				console.warn(JSON.stringify({ event: "monitor.usage_rate_limited", what: "OpenAI", error: describeError(e) }));
+			} else errors.push(`OpenAI: ${describeError(e)}`);
 		}
 	}
 

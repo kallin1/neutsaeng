@@ -39,7 +39,7 @@
 ### 1. 베타 전 ★
 - [ ] 요청 수 제한이 운영에서 막지 못함(12/23 배포 `ad84e93`, 1분 1,800회에도 429 없음. 로컬 런타임에서는 막힘). 로그 추가 배포 뒤 `rate_limit.error` 가 찍히는지로 원인(호출 오류 / Cloudflare 집계) 확인
 - [ ] 감시용 Cloudflare 토큰에 D1 → Read 권한 추가(지금 401로 "사용량 조회 실패" 알림)
-- [ ] OpenAI 비용 API 가 운영에서만 429. 헤더 로그(`monitor.usage_http_error`) 배포 뒤 정시 실행에서 원인 확인([monitoring.md](monitoring.md) 6)
+- [ ] OpenAI 비용 API 운영 429: 원인은 Worker 공용 나가는 IP 로 판단(12/23 실험). 429 재시도·알림 제외 수정(`fix/openai-cost-429`) 배포 뒤 운영 `OPENAI_ADMIN_KEY`(지금 `0`)를 다시 넣을지 정한다([monitoring.md](monitoring.md) 6)
 - [ ] 실제 폰(카카오톡 인앱 포함)으로 가입 → 목표 → 체크 → 공유 → 베팅 한 번 돌려 보기(웹 화면 자동 테스트 없음)
 
 ### 2. 베타 중(12/23~25)

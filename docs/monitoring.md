@@ -29,7 +29,7 @@ OpenAI → 예산 알림 메일(보조)
 | 9 OpenAI 예산 | 이번 달 실제 비용 ≥ 예산($50)의 80% | 감시 cron (매시, `OPENAI_ADMIN_KEY` 있을 때) + OpenAI 메일 | 〃 |
 | 10 프론트 오류 | 30분 50건 이상 | 감시 cron | 〃 |
 | — 감시 조회 실패 | Analytics 조회가 실패하면 3·4·5·7·10 을 판단할 수 없음을 알림 | 감시 cron | 〃 |
-| — 사용량 조회 실패 | 키가 있는데 D1·OpenAI 조회가 실패하면 8·9 를 판단할 수 없음을 알림(토큰 만료·권한 변경). 실패 응답의 헤더는 로그 `monitor.usage_http_error` 에 남는다 | 감시 cron (매시) | 〃 |
+| — 사용량 조회 실패 | 키가 있는데 D1·OpenAI 조회가 실패하면 8·9 를 판단할 수 없음을 알림(토큰 만료·권한 변경). 실패 응답의 헤더는 로그 `monitor.usage_http_error` 에 남는다. OpenAI 429 는 3·10초 뒤 다시 부르고(Retry-After 가 있으면 그 값, 최대 20초), 끝까지 429 면 알리지 않고 로그 `monitor.usage_rate_limited` 만 남긴다(아래 6). 계속 막히면 하루 요약에 "OpenAI 실제 비용 조회 실패"로 찍힌다 | 감시 cron (매시) | 〃 |
 | — 판정 수 불일치 | 판정 수 < 참여자 수면 판정 cron 을 실패로 처리 → 기존 cron 실패 알림 + 알림 2 | 판정 cron | `scheduled.ts` |
 
 - 같은 알림은 울리는 동안 30분에 한 번 다시 보내고(Worker·D1 한도와 OpenAI 예산은 6시간, AI 상한은 3시간), 회복되면 한 번 보낸다. 알림에는 할 일(설계 문서 10절)과 마지막 배포 시각이 붙는다.
@@ -100,7 +100,7 @@ npx cf workers secrets update OPENAI_ADMIN_KEY --worker neutsaeng   # 안 쓰면
 - 계정 ID(`CF_ACCOUNT_ID`)·DB 이름(`D1_DATABASE_NAME`)은 `cloudflare.config.ts` 에 일반 변수로 있다.
 - `OPENAI_PROJECT_ID`(`proj_...`)를 `cloudflare.config.ts` 에 넣으면 그 프로젝트 비용만 센다. 비우면 조직 전체 비용이라 다른 프로젝트 비용도 섞인다.
 - 등록 뒤 다음 정시 감시 실행(분 0~9)에서 "사용량 조회 실패" 알림이 오지 않으면 된다. 오면 알림 본문의 상태 코드(401/403 = 키·권한)를 본다.
-- OpenAI 비용 API 가 운영 Worker 에서만 429("You've exceeded the 10 request(s) every 1 minute(s)")다(12/23 13·14시, 정시에 1번 부른 첫 호출부터). 같은 키로 로컬에서는 1분에 13번 불러도 200 이라 키·호출 횟수 문제는 아니다. 원인 확인 중: `monitor.usage_http_error` 로그에 `x-request-id`·`openai-processing-ms` 가 없으면 OpenAI API 앞단(Cloudflare Worker 에서 온 요청을 묶어 막는 쪽)에서 막힌 것, 있으면 OpenAI API 자체 제한(요청 ID 로 문의).
+- OpenAI 비용 API 는 운영 Worker 에서 429("You've exceeded the 10 request(s) every 1 minute(s)")가 자주 난다. 12/23 임시 Worker 실험에서 로컬에서는 200 인 같은 키가 몇 초 사이·데이터센터(NRT·HKG)마다 429·200 을 오갔다. 응답에 `x-request-id` 가 있어 OpenAI API 가 직접 막은 것이고, 우리 호출은 시간당 1번이라 Worker 가 나눠 쓰는 나가는 IP 단위로 세는 것으로 본다(무료 플랜은 고정 IP 없음). 그래서 429 는 다시 부르고, 끝까지 막히면 알리지 않는다. 12/23 부터 운영 `OPENAI_ADMIN_KEY` 는 `0`(꺼짐) — 다시 켜려면 이 수정이 배포된 뒤 키를 넣는다.
 - OpenAI 비용 데이터가 얼마나 늦게 반영되는지는 문서에 없다. OpenAI 메일 알림도 계속 켜 둔다.
 
 ## 수동 확인 (키가 없을 때만, 매일 18시, 알림 8)
