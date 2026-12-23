@@ -192,6 +192,12 @@ export function Home() {
 			<Card>
 				<CardLabel>내 목표</CardLabel>
 				<div className={styles.goal}>{goalText}</div>
+				{/* 고칠 수 있는 날(베팅 마감일까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
+				{goal.editableToday && !seasonOver && (
+					<Link to="/goal/edit" className={styles.editGoal}>
+						목표 고치기 ›
+					</Link>
+				)}
 			</Card>
 
 			{seasonOver ? (
