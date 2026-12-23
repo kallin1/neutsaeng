@@ -1,5 +1,5 @@
 import type { AppEnv } from "./env.ts";
-import { notFound, withFrameHeaders } from "./http.ts";
+import { notFound, withSecurityHeaders } from "./http.ts";
 import { recordRequest } from "./metrics.ts";
 import { checkRateLimit, logRateLimited, tooManyRequests } from "./rate-limit.ts";
 import { handleApi } from "./routes/api.ts";
@@ -17,7 +17,7 @@ export default {
 		const done = (status: number) =>
 			recordRequest(env, { pathname: url.pathname, method: request.method, status, ms: Date.now() - startedAt });
 		try {
-			const res = withFrameHeaders(await route(request, env, url));
+			const res = withSecurityHeaders(await route(request, env, url));
 			done(res.status);
 			return res;
 		} catch (error) {

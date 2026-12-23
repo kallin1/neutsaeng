@@ -1,5 +1,8 @@
-# 정적 파일(화면) 응답 헤더. Worker 가 먼저 받는 /api·/auth·/s 는 src/worker/index.ts 가 같은 헤더를 붙인다.
-# 다른 사이트가 화면을 iframe 에 넣지 못하게 한다(클릭재킹).
+# 정적 파일(화면) 응답 헤더. Worker 가 먼저 받는 /api·/auth·/s 는 src/worker/http.ts 의 SECURITY_HEADERS 를 붙인다(값을 같이 고친다).
+# iframe 금지(클릭재킹), 내용 형식 추측 금지, 다른 사이트로 경로 안 넘김, https 로만 접속.
 /*
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000

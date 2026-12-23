@@ -94,7 +94,7 @@ src/
     mock.ts                시안 예시 데이터(카드 미리보기만)
     styles/                tokens.css, global.css
   worker/
-    index.ts               Worker 진입점 (fetch + scheduled), 모든 응답에 iframe 금지 헤더
+    index.ts               Worker 진입점 (fetch + scheduled), 모든 응답에 보안 헤더(http.ts SECURITY_HEADERS)
     routes/                api.ts(/api/* 분기), auth, me, home, goal, check, copy, result, share, bets, friends, reveals, health, client-error
     session.ts cookie.ts oauth.ts accounts.ts token-crypto.ts join-cookie.ts
     rate-limit.ts          요청 수 제한(IP·계정·체크·베팅, 기준 수치는 cloudflare.config.ts 의 RL_*)
@@ -108,7 +108,7 @@ src/
                            감시 지표·알림 (docs/monitoring.md)
   copy/                    문구 생성 모듈 (플랫폼 코드 import 금지)
   shared/                  웹·Worker 공용 순수 함수와 타입 (day.ts 판정일, season, goal, me, home, share, bet, friends, result)
-public/_headers            정적 파일(화면) 응답 헤더: iframe 금지(X-Frame-Options, CSP frame-ancestors)
+public/_headers            정적 파일(화면) 응답 보안 헤더: iframe 금지, nosniff, Referrer-Policy, HSTS
 migrations/                D1 스키마 (0001~)
 scripts/d1-migrate.mjs     D1 마이그레이션 래퍼
 design/                    화면 시안(.dc.html)과 tokens.css
