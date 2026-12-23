@@ -1,6 +1,7 @@
 // AI 문구용 D1 읽기·쓰기. SQL 은 모두 prepare().bind() 로만.
 // 테이블: migrations/0001_init.sql(goals, checks, judgments, copies, ai_usage), 0002_ai_copy.sql(나머지),
-//         0003_pregen_claim.sql(pregen_copies.claimed_at), 0007_copy_style.sql(copies.style), 0011_bets.sql(bets)
+//         0003_pregen_claim.sql(pregen_copies.claimed_at), 0007_copy_style.sql(copies.style), 0011_bets.sql(bets),
+//         0014_copy_claims.sql(copy_claims)
 
 import {
 	type BetStatus,
@@ -254,6 +255,29 @@ export function savePregenStmt(
 			userId,
 			goal,
 		);
+}
+
+// ── 문구 생성 잡기(/api/copy 동시 요청) ─────────────────
+
+/**
+ * 그 사람의 그날 문구를 만들 차례를 잡는다. 이미 다른 요청이 잡았고 오래되지 않았으면 false.
+ * D1 은 쓰기를 하나씩 처리하므로 동시에 두 요청이 와도 한쪽만 잡힌다.
+ */
+export async function claimCopy(db: D1Database, userId: string, judgeDate: string, now: number, staleBefore: number): Promise<boolean> {
+	const row = await db
+		.prepare(
+			`INSERT INTO copy_claims (user_id, judge_date, claimed_at) VALUES (?1, ?2, ?3)
+			 ON CONFLICT(user_id, judge_date) DO UPDATE SET claimed_at = excluded.claimed_at
+			 WHERE copy_claims.claimed_at <= ?4
+			 RETURNING user_id`,
+		)
+		.bind(userId, judgeDate, now, staleBefore)
+		.first<{ user_id: string }>();
+	return row !== null;
+}
+
+export function releaseCopyClaimStmt(db: D1Database, userId: string, judgeDate: string): D1PreparedStatement {
+	return db.prepare("DELETE FROM copy_claims WHERE user_id = ? AND judge_date = ?").bind(userId, judgeDate);
 }
 
 export function getPregenCopyStmt(db: D1Database, userId: string, judgeDate: string): D1PreparedStatement {

@@ -15,6 +15,8 @@ export interface AiServiceDeps {
 	/** OpenAI 키가 있어 AI 를 부를 수 있는지 */
 	aiEnabled: boolean;
 	now: Date;
+	/** 기다리기(다른 요청이 문구를 만드는 중일 때). 없으면 setTimeout. 테스트에서 바꾼다. */
+	sleep?: (ms: number) => Promise<void>;
 	/** AI 를 실제로 부를 때마다(감시·비용 측정). 없으면 재지 않는다. */
 	onAiCall?: (purpose: AiPurpose, call: AiCallObservation) => void;
 }
