@@ -17,9 +17,45 @@
 }
 
 .check input {
+	flex: none;
 	width: 22px;
 	height: 22px;
 	accent-color: var(--lime);
+}
+
+.consent {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
+	border: none;
+	padding: 0;
+	margin: 0;
+}
+
+.legend {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+.divider {
+	border: none;
+	border-top: 1px solid var(--line-dark);
+	margin: 0;
+}
+
+.detail {
+	padding-left: 30px;
+	font-size: var(--fs-note);
+	line-height: var(--lh-body);
+	color: var(--text-muted);
+	word-break: keep-all;
+}
+
+.detail a {
+	text-decoration: underline;
 }
 
 .notice {

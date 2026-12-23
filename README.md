@@ -83,7 +83,7 @@ vite.config.ts             React + Cloudflare 플러그인
 index.html                 웹앱 진입 HTML
 src/
   web/                     React 웹앱
-    screens/               화면 (시안 design/*.dc.html 과 1:1, 가입 화면 Join 은 시안 없음)
+    screens/               화면 (시안 design/*.dc.html 과 1:1, 가입 화면 Join·개인정보처리방침 Privacy 는 시안 없음)
     components/            공용 UI (카드 공개 RevealCard, 돌려까기 박수 ClapRain 포함)
     me.ts home.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts result.ts session.ts login.ts
                            API 호출 (화면에서 fetch 를 직접 하지 않는다)

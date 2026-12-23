@@ -11,6 +11,7 @@ import { Landing } from "./screens/Landing.tsx";
 import { Login } from "./screens/Login.tsx";
 import { MemeCards } from "./screens/MemeCards.tsx";
 import { MyBets } from "./screens/MyBets.tsx";
+import { Privacy } from "./screens/Privacy.tsx";
 import { ResultCard } from "./screens/ResultCard.tsx";
 import { Roast } from "./screens/Roast.tsx";
 import { Share } from "./screens/Share.tsx";
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
 			{ path: "/", element: <Landing /> },
 			{ path: "/login", element: <Login /> },
 			{ path: "/join", element: <Join /> },
+			{ path: "/privacy", element: <Privacy /> },
 			{
 				id: "session",
 				loader: requireLogin,

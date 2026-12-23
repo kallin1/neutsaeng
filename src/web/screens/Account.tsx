@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
+import { Link, useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
 import { Avatar } from "../components/Avatar.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { Card } from "../components/Card.tsx";
@@ -108,8 +108,7 @@ export function Account() {
 				<div className={styles.terms}>
 					문의: <a href="mailto:conoz3hang@gmail.com">conoz3hang@gmail.com</a>
 					<br />
-					{/* TODO: 약관·개인정보처리방침 문서가 생기면 연결 */}
-					<a href="#">이용약관</a> · <a href="#">개인정보처리방침</a>
+					<Link to="/privacy">개인정보처리방침</Link>
 				</div>
 			</ScreenFooter>
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { SocialButton } from "../components/SocialButton.tsx";
 import { TextButton } from "../components/TextButton.tsx";
@@ -44,8 +44,7 @@ export function Login() {
 					Google로 로그인
 				</SocialButton>
 				<p className={styles.terms}>
-					{/* TODO: 약관·개인정보처리방침 문서가 생기면 연결 */}
-					시작하면 <a href="#">이용약관</a>과 <a href="#">개인정보처리방침</a>에 동의하는 것으로 봐요.
+					<Link to="/privacy">개인정보처리방침</Link>
 				</p>
 			</ScreenFooter>
 		</Screen>

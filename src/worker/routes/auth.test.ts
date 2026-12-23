@@ -95,7 +95,8 @@ async function callback(provider: "kakao" | "google" = "kakao", route: Route = k
 	return call(`/auth/google/callback?code=c2&state=${again}`, deps(route), cookieHeader(setCookies(res)));
 }
 
-const joinBody = { displayName: "민지", over14: true };
+const AGREED = { agreePrivacy: true, agreeTransfer: true };
+const joinBody = { displayName: "민지", over14: true, ...AGREED };
 
 /** 콜백 → 가입 */
 async function signUp(provider: "kakao" | "google" = "kakao", route: Route = kakaoOk, query = "") {
@@ -384,7 +385,7 @@ describe("POST /auth/join", () => {
 		post("/auth/join", cookie, origin, d, body);
 
 	it("이름으로 사용자를 만들고 세션을 주고 가입 쿠키를 지운다", async () => {
-		const res = await join(await joinCookieOf(), { displayName: "  민지  짱 ", over14: true });
+		const res = await join(await joinCookieOf(), { displayName: "  민지  짱 ", over14: true, ...AGREED });
 
 		expect(res.status).toBe(200);
 		expect(await res.json()).toEqual({ ok: true, next: "/goal" });
@@ -401,12 +402,16 @@ describe("POST /auth/join", () => {
 	});
 
 	it.each([
-		["빈 이름", { displayName: "  ", over14: true }, "bad_name"],
-		["11자", { displayName: "가".repeat(11), over14: true }, "bad_name"],
-		["이름 없음", { over14: true }, "bad_name"],
-		["욕", { displayName: "지랄하네", over14: true }, "blocked_name"],
-		["14세 확인 없음", { displayName: "민지" }, "age_not_confirmed"],
-		["14세 확인이 true 가 아님", { displayName: "민지", over14: "true" }, "age_not_confirmed"],
+		["빈 이름", { displayName: "  ", over14: true, ...AGREED }, "bad_name"],
+		["11자", { displayName: "가".repeat(11), over14: true, ...AGREED }, "bad_name"],
+		["이름 없음", { over14: true, ...AGREED }, "bad_name"],
+		["욕", { displayName: "지랄하네", over14: true, ...AGREED }, "blocked_name"],
+		["14세 확인 없음", { displayName: "민지", ...AGREED }, "age_not_confirmed"],
+		["14세 확인이 true 가 아님", { displayName: "민지", over14: "true", ...AGREED }, "age_not_confirmed"],
+		["동의 없음", { displayName: "민지", over14: true }, "consent_required"],
+		["수집·이용 동의 없음", { displayName: "민지", over14: true, agreeTransfer: true }, "consent_required"],
+		["국외 이전 동의 없음", { displayName: "민지", over14: true, agreePrivacy: true }, "consent_required"],
+		["동의가 true 가 아님", { displayName: "민지", over14: true, agreePrivacy: "true", agreeTransfer: 1 }, "consent_required"],
 	])("%s 이면 400 이고 만들지 않는다", async (_, body, error) => {
 		const res = await join(await joinCookieOf(), body);
 		expect(res.status).toBe(400);
@@ -441,7 +446,7 @@ describe("POST /auth/join", () => {
 
 	it("같은 가입 쿠키로 동시에 보내도 사용자는 하나이고 둘 다 그 사용자로 로그인한다", async () => {
 		const cookie = await joinCookieOf();
-		const [a, b] = await Promise.all([join(cookie), join(cookie, { displayName: "다른이름", over14: true })]);
+		const [a, b] = await Promise.all([join(cookie), join(cookie, { displayName: "다른이름", over14: true, ...AGREED })]);
 		expect([a.status, b.status]).toEqual([200, 200]);
 		expect(userCount()).toBe(1);
 		const userId = (db.sql.prepare("SELECT id FROM users").get() as { id: string }).id;
@@ -454,7 +459,7 @@ describe("POST /auth/join", () => {
 	it("그 사이 다른 탭에서 가입했으면 새로 만들지 않고 이름도 바꾸지 않는다", async () => {
 		const cookie = await joinCookieOf();
 		await join(await joinCookieOf());
-		const res = await join(cookie, { displayName: "다른이름", over14: true });
+		const res = await join(cookie, { displayName: "다른이름", over14: true, ...AGREED });
 		expect(res.status).toBe(200);
 		expect(db.sql.prepare("SELECT display_name FROM users").all()).toEqual([{ display_name: "민지" }]);
 	});
