@@ -31,7 +31,7 @@ export function CopyCard({ kind, text, meme, footer, variant = "normal", fill = 
 			{meme && <MemeSlot top={meme.top} bottom={meme.bottom} />}
 			<p className={big ? styles.textBig : styles.text}>{text}</p>
 			<div className={big ? styles.footerBig : styles.footer}>{footer}</div>
-			<div className={`${styles.stamp} ${kind === "praise" ? styles.stampPraise : styles.stampRoast}`} aria-hidden="true">
+			<div className={`${styles.stamp} ${kind === "praise" ? styles.stampPraise : styles.stampRoast}`} aria-hidden="true" data-stamp>
 				{STAMP[kind]}
 			</div>
 		</div>

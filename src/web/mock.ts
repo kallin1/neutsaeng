@@ -1,6 +1,6 @@
 /**
- * 시안 예시 데이터(design/*.dc.html 값 그대로). 아직 서버와 연결하지 않은 카드 미리보기(/card/*)만 쓴다.
- * TODO: 결과 카드·오늘 카드를 실제 데이터로 연결하면 지운다.
+ * 시안 예시 데이터(design/*.dc.html 값 그대로). 아직 서버와 연결하지 않은 카드 미리보기(/card/day, /card/meme)만 쓴다.
+ * TODO: 오늘 카드를 실제 데이터로 연결하면 지운다.
  */
 import type { DayResult } from "./board.ts";
 
@@ -38,22 +38,3 @@ export const memeCards = [
 		note: null,
 	},
 ] as const;
-
-/** 결과 카드(1/1) — 시즌 10일 기록 */
-export const seasonResult = {
-	days: [
-		{ date: "2026-12-22", result: "success", note: "동네 한 바퀴 30분 걷기" },
-		{ date: "2026-12-23", result: "fail", note: null },
-		{ date: "2026-12-24", result: "success", note: "공원 3바퀴 뛰고 옴" },
-		{ date: "2026-12-25", result: "success", note: "홈트 영상 따라 하다 2번 쉼" },
-		{ date: "2026-12-26", result: "success", note: "퇴근길에 한 정거장 걸어옴" },
-		{ date: "2026-12-27", result: "fail", note: null },
-		{ date: "2026-12-28", result: "success", note: "크리스마스인데 나감" },
-		{ date: "2026-12-29", result: "success", note: "눈 와서 실내 자전거" },
-		{ date: "2026-12-30", result: "success", note: "계단으로만 다님" },
-		{ date: "2026-12-31", result: "success", note: "마지막 날이라 40분 채움" },
-	] satisfies { date: string; result: DayResult; note: string | null }[],
-	closing: "두 번 빠진 건 못 본 척할게요. 이번만.",
-	/** 성공에 걸어서 맞힌 친구 수 */
-	correctBettors: 5,
-};

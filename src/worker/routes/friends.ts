@@ -5,7 +5,7 @@
 import type { BetPick } from "../../shared/bet.ts";
 import { judgeDateOf } from "../../shared/day.ts";
 import type { FriendGoalView, FriendsView, FriendView } from "../../shared/friends.ts";
-import { dayResultsOf } from "../../shared/me.ts";
+import { dayResultsOf } from "../../shared/home.ts";
 import type { AppEnv } from "../env.ts";
 import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 import { json } from "../http.ts";
@@ -113,7 +113,7 @@ async function relationsOf(db: D1Database, userId: string): Promise<Relation[]> 
 	return results.map((r) => ({ userId: r.user_id, canSee: r.can_see === 1, canSeeMyGoal: r.sees_mine === 1 }));
 }
 
-/** 친구 목록 쿼리. 홈(/api/me)이 친구 수를 셀 때도 같은 기준을 쓴다. */
+/** 친구 목록 쿼리. 홈(/api/home)이 친구 수를 셀 때도 같은 기준을 쓴다. */
 export function relationsStatement(db: D1Database, userId: string): D1PreparedStatement {
 	return db
 		.prepare(

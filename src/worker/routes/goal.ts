@@ -105,7 +105,7 @@ async function editRejection(db: D1Database, userId: string, text: string, today
 	return fail(409, "edit_conflict");
 }
 
-/** 목표 행 → 응답 모양(/api/me 도 쓴다) */
+/** 목표 행 → 응답 모양(/api/home 도 쓴다) */
 export function goalViewOf(row: GoalRow, today: string): GoalView {
 	return {
 		text: row.text,
