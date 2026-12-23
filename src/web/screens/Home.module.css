@@ -58,6 +58,17 @@
 	font-size: 28px;
 }
 
+.editGoal {
+	align-self: flex-start;
+	min-height: 44px;
+	display: inline-flex;
+	align-items: center;
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-muted);
+	text-decoration: underline;
+}
+
 .check {
 	display: flex;
 	flex-direction: column;

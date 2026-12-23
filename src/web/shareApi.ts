@@ -30,7 +30,7 @@ export async function recordShareView(shareId: string): Promise<MyBetOnShare | n
 		const res = await apiFetch(`/api/share/${encodeURIComponent(shareId)}/view`, { method: "POST" });
 		if (!res.ok) return null;
 		const body = (await res.json()) as Partial<MyBetOnShare>;
-		return { myBet: body.myBet ?? null };
+		return { myBet: body.myBet ?? null, goalChanged: body.goalChanged === true };
 	} catch {
 		return null;
 	}

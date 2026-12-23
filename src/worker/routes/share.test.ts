@@ -224,7 +224,7 @@ describe("POST /api/share/:id/view", () => {
 	it("로그인한 사람이 남의 링크를 열면 처음 연 시각을 남긴다", async () => {
 		const { owner, shareId } = await ownerLink();
 		const viewer = await user("가람");
-		expect(await recordView(shareId, viewer)).toEqual({ status: 200, body: { ok: true, myBet: null } });
+		expect(await recordView(shareId, viewer)).toEqual({ status: 200, body: { ok: true, myBet: null, goalChanged: false } });
 		expect(viewRows()).toEqual([{ viewer_id: viewer, owner_id: owner, first_viewed_at: AT.getTime() }]);
 	});
 
@@ -233,7 +233,7 @@ describe("POST /api/share/:id/view", () => {
 		const viewer = await user("가람");
 		bet(owner, viewer, "fail");
 		bet(owner, await user("나래"), "success");
-		expect((await recordView(shareId, viewer)).body).toEqual({ ok: true, myBet: { pick: "fail", updatedAt: AT.getTime() } });
+		expect((await recordView(shareId, viewer)).body).toEqual({ ok: true, myBet: { pick: "fail", updatedAt: AT.getTime() }, goalChanged: false });
 	});
 
 	it("목표가 바뀌면 고치기 전 목표에 건 베팅은 내 베팅이 아니다", async () => {
@@ -241,9 +241,9 @@ describe("POST /api/share/:id/view", () => {
 		const viewer = await user("가람");
 		bet(owner, viewer, "fail");
 		editGoal(owner);
-		expect((await recordView(shareId, viewer)).body).toEqual({ ok: true, myBet: null });
+		expect((await recordView(shareId, viewer)).body).toEqual({ ok: true, myBet: null, goalChanged: true });
 		bet(owner, viewer, "success", 1);
-		expect((await recordView(shareId, viewer)).body).toMatchObject({ myBet: { pick: "success" } });
+		expect((await recordView(shareId, viewer)).body).toMatchObject({ myBet: { pick: "success" }, goalChanged: false });
 	});
 
 	it("다시 열어도 처음 시각을 그대로 둔다", async () => {

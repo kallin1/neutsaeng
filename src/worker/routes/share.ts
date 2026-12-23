@@ -118,18 +118,23 @@ export async function handleShareView(request: Request, env: AppEnv, shareId: st
 			)
 			.bind(now.getTime(), viewerId, shareId),
 		db.prepare("SELECT 1 AS found FROM share_links WHERE id = ?").bind(shareId),
+		// 지금 목표와 고치기 전 목표에 건 베팅을 함께 읽어 '목표 바뀜'을 가린다.
 		db
 			.prepare(
-				`SELECT b.pick, b.updated_at
+				`SELECT b.pick, b.updated_at, b.goal_round = ${CURRENT_GOAL_ROUND} AS current
 				 FROM share_links s JOIN goals g ON g.user_id = s.user_id
-				 JOIN bets b ON b.owner_id = s.user_id AND b.bettor_id = ? AND b.goal_round = ${CURRENT_GOAL_ROUND}
+				 JOIN bets b ON b.owner_id = s.user_id AND b.bettor_id = ? AND b.goal_round <= ${CURRENT_GOAL_ROUND}
 				 WHERE s.id = ?`,
 			)
 			.bind(viewerId, shareId),
 	]);
 	if (!link?.results[0]) return notFound();
-	const myBet = rows<BetRow>(bet)[0];
-	const body: MyBetOnShare = { myBet: myBet ? betViewOf(myBet) : null };
+	const bets = rows<BetRow & { current: number }>(bet);
+	const myBet = bets.find((b) => b.current === 1);
+	const body: MyBetOnShare = {
+		myBet: myBet ? betViewOf(myBet) : null,
+		goalChanged: !myBet && bets.length > 0,
+	};
 	return json({ ok: true, ...body });
 }
 
