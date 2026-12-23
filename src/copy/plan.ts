@@ -78,11 +78,6 @@ export interface AiBudget {
 	enabled: boolean;
 }
 
-/** 지금 AI 를 불러도 되는지. false 면 CopyDeps.aiAllowed 에 false 를 넘긴다. */
-export function isAiAllowed(b: AiBudget): boolean {
-	return b.enabled && b.used < b.cap;
-}
-
 /** 이번 cron 실행에서 사전 생성할 수 있는 인원(1인 1호출) */
 export function pregenBatchLimit(b: AiBudget): number {
 	if (!b.enabled) return 0;

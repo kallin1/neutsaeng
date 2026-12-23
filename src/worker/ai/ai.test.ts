@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getCopy } from "./copy.ts";
+import { COPY_CLAIM_TTL_MS, COPY_WAIT_TRIES, getCopy } from "./copy.ts";
 import { createTestD1, type TestD1 } from "./d1-sqlite.test-helper.ts";
 import type { AiServiceDeps } from "./deps.ts";
 import { PREGEN_CLAIM_TTL_MS, runPregen } from "./pregen.ts";
@@ -295,6 +295,91 @@ describe("getCopy", () => {
 		expect(await getCopy(d, "u", "2026-12-25")).toBeNull();
 		expect(await getCopy(d, "nobody", TODAY)).toBeNull();
 		expect(d.fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe("getCopy 동시 요청과 하루 상한", () => {
+	const later = <T>(ms: number, value: () => T) => new Promise<T>((resolve) => setTimeout(() => resolve(value()), ms));
+	const claimRow = (id: string) => db.sql.prepare("SELECT * FROM copy_claims WHERE user_id = ?").get(id);
+
+	it("같은 사람이 동시에 두 번 요청해도 AI 는 한 번만 부르고 둘 다 같은 문구", async () => {
+		addUser("u");
+		addCheck("u", TODAY, "손가락 아픔");
+		const d = deps(() => later(30, () => aiBody({ text: "한 번만 만든 칭찬", meme: null })), { sleep: (ms) => later(ms / 50, () => undefined) });
+		const [a, b] = await Promise.all([getCopy(d, "u", TODAY), getCopy(d, "u", TODAY)]);
+		expect(d.fetch).toHaveBeenCalledTimes(1);
+		expect(a).toEqual(b);
+		expect(a?.text).toBe("한 번만 만든 칭찬");
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+		expect(claimRow("u")).toBeUndefined();
+	});
+
+	it("기다려도 저장되지 않으면 AI 없이 대체 문구를 보여 주고 저장하지 않는다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		db.sql.prepare("INSERT INTO copy_claims (user_id, judge_date, claimed_at) VALUES (?, ?, ?)").run("u", TODAY, NOW.getTime() - 1000);
+		const sleep = vi.fn(async () => undefined);
+		const d = deps(async () => aiBody({ text: "x", meme: null }), { sleep });
+		const copy = await getCopy(d, "u", TODAY);
+		expect(copy).toMatchObject({ kind: "praise", source: "common", reason: "ai_off" });
+		expect(sleep).toHaveBeenCalledTimes(COPY_WAIT_TRIES);
+		expect(d.fetch).not.toHaveBeenCalled();
+		expect(db.sql.prepare("SELECT * FROM copies WHERE user_id = ?").get("u")).toBeUndefined();
+	});
+
+	it("잡은 지 오래됐으면(앞 요청이 죽음) 다시 잡아 만든다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		db.sql.prepare("INSERT INTO copy_claims (user_id, judge_date, claimed_at) VALUES (?, ?, ?)").run("u", TODAY, NOW.getTime() - COPY_CLAIM_TTL_MS);
+		const d = deps(async () => aiBody({ text: "다시 만든 칭찬", meme: null }));
+		expect(await getCopy(d, "u", TODAY)).toMatchObject({ text: "다시 만든 칭찬", source: "ai" });
+		expect(claimRow("u")).toBeUndefined();
+	});
+
+	it("상한이 1이면 여러 사람이 동시에 요청해도 AI 는 한 번만 부른다", async () => {
+		for (const id of ["a", "b", "c"]) {
+			addUser(id);
+			addCheck(id, TODAY);
+		}
+		const d = deps(() => later(10, () => aiBody({ text: "칭찬", meme: null })), { aiCap: 1 });
+		const copies = await Promise.all(["a", "b", "c"].map((id) => getCopy(d, id, TODAY)));
+		expect(d.fetch).toHaveBeenCalledTimes(1);
+		expect(copies.filter((c) => c?.source === "ai")).toHaveLength(1);
+		expect(copies.filter((c) => c?.reason === "ai_off")).toHaveLength(2);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+
+	it("AI 를 부르지 못한 요청(상한 0)은 호출 수를 늘리지 않는다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		const d = deps(async () => aiBody({ text: "x", meme: null }), { aiCap: 0 });
+		expect(await getCopy(d, "u", TODAY)).toMatchObject({ source: "common", reason: "ai_off" });
+		expect(await getAiUsed(db.d1, TODAY)).toBe(0);
+	});
+
+	it("AI 가 실패해도 부른 1회는 센다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		await getCopy(deps(async () => new Response("err", { status: 500 })), "u", TODAY);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+
+	it("사전 생성과 조회 시점 생성이 겹쳐도 상한을 넘지 않는다", async () => {
+		addUser("p");
+		addUser("v");
+		addCheck("v", TODAY);
+		const d = deps(() => later(10, () => pregenOk()), { aiCap: 1 });
+		await Promise.all([runPregen(d), getCopy(d, "v", TODAY)]);
+		expect(d.fetch).toHaveBeenCalledTimes(1);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+
+	it("사전 생성은 미리 뺀 몫 중 잡지 못한 사람만큼 돌려놓는다", async () => {
+		addUser("u");
+		const d = deps(async () => pregenOk());
+		const [a, b] = await Promise.all([runPregen(d), runPregen(d)]);
+		expect(a.processed + b.processed).toBe(1);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
 	});
 });
 

@@ -1,6 +1,7 @@
 // AI 문구용 D1 읽기·쓰기. SQL 은 모두 prepare().bind() 로만.
 // 테이블: migrations/0001_init.sql(goals, checks, judgments, copies, ai_usage), 0002_ai_copy.sql(나머지),
-//         0003_pregen_claim.sql(pregen_copies.claimed_at), 0007_copy_style.sql(copies.style), 0011_bets.sql(bets)
+//         0003_pregen_claim.sql(pregen_copies.claimed_at), 0007_copy_style.sql(copies.style), 0011_bets.sql(bets),
+//         0014_copy_claims.sql(copy_claims)
 
 import {
 	type BetStatus,
@@ -27,6 +28,26 @@ export async function getAiUsed(db: D1Database, judgeDate: string): Promise<numb
 	return row?.calls ?? 0;
 }
 
+/**
+ * AI 를 부르기 전에 하루 호출 수를 calls 만큼 미리 올린다. 올려도 상한(cap) 이하일 때만 올리고 true.
+ * 읽고 나중에 더하면 동시에 들어온 요청들이 같이 상한 아래로 보고 넘길 수 있어, 확인과 증가를 한 문장으로 한다.
+ * 실제로 부른 수가 적으면 addAiCallsStmt 에 음수를 넣어 돌려놓는다.
+ */
+export async function reserveAiCalls(db: D1Database, judgeDate: string, calls: number, cap: number): Promise<boolean> {
+	if (calls <= 0) return true;
+	const row = await db
+		.prepare(
+			`INSERT INTO ai_usage (judge_date, calls) SELECT ?1, ?2 WHERE ?2 <= ?3
+			 ON CONFLICT(judge_date) DO UPDATE SET calls = ai_usage.calls + excluded.calls
+			 WHERE ai_usage.calls + excluded.calls <= ?3
+			 RETURNING calls`,
+		)
+		.bind(judgeDate, calls, cap)
+		.first<{ calls: number }>();
+	return row !== null;
+}
+
+/** 하루 호출 수에 calls 를 더한다(음수면 미리 올린 몫을 돌려놓는다). */
 export function addAiCallsStmt(db: D1Database, judgeDate: string, calls: number): D1PreparedStatement {
 	return db
 		.prepare(
@@ -234,6 +255,29 @@ export function savePregenStmt(
 			userId,
 			goal,
 		);
+}
+
+// ── 문구 생성 잡기(/api/copy 동시 요청) ─────────────────
+
+/**
+ * 그 사람의 그날 문구를 만들 차례를 잡는다. 이미 다른 요청이 잡았고 오래되지 않았으면 false.
+ * D1 은 쓰기를 하나씩 처리하므로 동시에 두 요청이 와도 한쪽만 잡힌다.
+ */
+export async function claimCopy(db: D1Database, userId: string, judgeDate: string, now: number, staleBefore: number): Promise<boolean> {
+	const row = await db
+		.prepare(
+			`INSERT INTO copy_claims (user_id, judge_date, claimed_at) VALUES (?1, ?2, ?3)
+			 ON CONFLICT(user_id, judge_date) DO UPDATE SET claimed_at = excluded.claimed_at
+			 WHERE copy_claims.claimed_at <= ?4
+			 RETURNING user_id`,
+		)
+		.bind(userId, judgeDate, now, staleBefore)
+		.first<{ user_id: string }>();
+	return row !== null;
+}
+
+export function releaseCopyClaimStmt(db: D1Database, userId: string, judgeDate: string): D1PreparedStatement {
+	return db.prepare("DELETE FROM copy_claims WHERE user_id = ? AND judge_date = ?").bind(userId, judgeDate);
 }
 
 export function getPregenCopyStmt(db: D1Database, userId: string, judgeDate: string): D1PreparedStatement {
