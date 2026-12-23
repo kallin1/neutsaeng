@@ -27,6 +27,26 @@ export async function getAiUsed(db: D1Database, judgeDate: string): Promise<numb
 	return row?.calls ?? 0;
 }
 
+/**
+ * AI 를 부르기 전에 하루 호출 수를 calls 만큼 미리 올린다. 올려도 상한(cap) 이하일 때만 올리고 true.
+ * 읽고 나중에 더하면 동시에 들어온 요청들이 같이 상한 아래로 보고 넘길 수 있어, 확인과 증가를 한 문장으로 한다.
+ * 실제로 부른 수가 적으면 addAiCallsStmt 에 음수를 넣어 돌려놓는다.
+ */
+export async function reserveAiCalls(db: D1Database, judgeDate: string, calls: number, cap: number): Promise<boolean> {
+	if (calls <= 0) return true;
+	const row = await db
+		.prepare(
+			`INSERT INTO ai_usage (judge_date, calls) SELECT ?1, ?2 WHERE ?2 <= ?3
+			 ON CONFLICT(judge_date) DO UPDATE SET calls = ai_usage.calls + excluded.calls
+			 WHERE ai_usage.calls + excluded.calls <= ?3
+			 RETURNING calls`,
+		)
+		.bind(judgeDate, calls, cap)
+		.first<{ calls: number }>();
+	return row !== null;
+}
+
+/** 하루 호출 수에 calls 를 더한다(음수면 미리 올린 몫을 돌려놓는다). */
 export function addAiCallsStmt(db: D1Database, judgeDate: string, calls: number): D1PreparedStatement {
 	return db
 		.prepare(

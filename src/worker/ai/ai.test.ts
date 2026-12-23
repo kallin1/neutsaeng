@@ -298,6 +298,56 @@ describe("getCopy", () => {
 	});
 });
 
+describe("하루 상한 집계", () => {
+	const later = <T>(ms: number, value: () => T) => new Promise<T>((resolve) => setTimeout(() => resolve(value()), ms));
+
+	it("상한이 1이면 여러 사람이 동시에 요청해도 AI 는 한 번만 부른다", async () => {
+		for (const id of ["a", "b", "c"]) {
+			addUser(id);
+			addCheck(id, TODAY);
+		}
+		const d = deps(() => later(10, () => aiBody({ text: "칭찬", meme: null })), { aiCap: 1 });
+		const copies = await Promise.all(["a", "b", "c"].map((id) => getCopy(d, id, TODAY)));
+		expect(d.fetch).toHaveBeenCalledTimes(1);
+		expect(copies.filter((c) => c?.source === "ai")).toHaveLength(1);
+		expect(copies.filter((c) => c?.reason === "ai_off")).toHaveLength(2);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+
+	it("AI 를 부르지 못한 요청(상한 0)은 호출 수를 늘리지 않는다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		const d = deps(async () => aiBody({ text: "x", meme: null }), { aiCap: 0 });
+		expect(await getCopy(d, "u", TODAY)).toMatchObject({ source: "common", reason: "ai_off" });
+		expect(await getAiUsed(db.d1, TODAY)).toBe(0);
+	});
+
+	it("AI 가 실패해도 부른 1회는 센다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		await getCopy(deps(async () => new Response("err", { status: 500 })), "u", TODAY);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+
+	it("사전 생성과 조회 시점 생성이 겹쳐도 상한을 넘지 않는다", async () => {
+		addUser("p");
+		addUser("v");
+		addCheck("v", TODAY);
+		const d = deps(() => later(10, () => pregenOk()), { aiCap: 1 });
+		await Promise.all([runPregen(d), getCopy(d, "v", TODAY)]);
+		expect(d.fetch).toHaveBeenCalledTimes(1);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+
+	it("사전 생성은 미리 뺀 몫 중 잡지 못한 사람만큼 돌려놓는다", async () => {
+		addUser("u");
+		const d = deps(async () => pregenOk());
+		const [a, b] = await Promise.all([runPregen(d), runPregen(d)]);
+		expect(a.processed + b.processed).toBe(1);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+});
+
 describe("베팅 현황", () => {
 	function addBettor(id: string, name: string) {
 		db.sql.prepare("INSERT INTO users (id, display_name, created_at) VALUES (?, ?, 0)").run(id, name);
