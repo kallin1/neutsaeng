@@ -60,7 +60,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 
 	// TODO: health·공유 페이지 조회 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
 	//       D1 에는 행 단위 권한이 없어 이 검사가 유일한 경계다.
-	// TODO: IP·계정별 요청 수 제한. 체크·베팅은 더 엄격하게.
+	// 완료: IP·계정별 요청 수 제한, 체크·베팅은 더 엄격하게(rate-limit.ts, index.ts 에서 핸들러보다 먼저).
 	//
 	// 나
 	// 완료: GET /api/me — 표시 이름·제공자·가입일(routes/me.ts)
