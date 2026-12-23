@@ -140,6 +140,21 @@ describe("runMonitor", () => {
 			expect(failed?.detail.join("\n")).toMatch(/D1: .*401[\s\S]*OpenAI: .*401/);
 			expect(sentBodies()[0].embeds.map((e: { title: string }) => e.title)).toContain("🚨 울림 · 사용량 조회 실패");
 		});
+
+		it("상대의 요청 수 제한(429)이 계속되면 그 시간은 건너뛰고 알리지 않는다", async () => {
+			vi.useFakeTimers();
+			try {
+				routeFetch({ success: false }, { error: {} }, 429);
+				const pending = runMonitor(env({ ANALYTICS: analytics(() => []), ...KEYS }), NOW, fetchMock);
+				await vi.advanceTimersByTimeAsync(5_000);
+				const checks = await pending;
+				expect(checks.find((c) => c.key === "usage_query")?.firing).toBe(false);
+				expect(checks.find((c) => c.key === "openai_budget")).toBeUndefined();
+				expect(checks.find((c) => c.key === "d1_quota")).toBeUndefined();
+			} finally {
+				vi.useRealTimers();
+			}
+		});
 	});
 
 	it("바인딩이 없어도(로컬) 던지지 않는다", async () => {

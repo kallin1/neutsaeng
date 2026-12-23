@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { d1Quota, openAiBudget, usageQuery } from "./evaluate.ts";
-import { d1Enabled, fetchD1Usage, fetchOpenAiCost, openaiEnabled, setValue, type UsageConfig } from "./usage.ts";
+import { d1Enabled, fetchD1Usage, fetchOpenAiCost, openaiEnabled, setValue, THROTTLE_RETRY_MS, ThrottledError, type UsageConfig } from "./usage.ts";
 
 const CF: UsageConfig = { cfToken: "cf-token", cfAccountId: "acc", d1Name: "neutsaeng-db" };
 const OAI: UsageConfig = { openaiAdminKey: "sk-admin-secret", openaiProjectId: "proj_a" };
@@ -83,6 +83,40 @@ describe("fetchOpenAiCost", () => {
 		const err = await fetchOpenAiCost(OAI, new Date(0), new Date(1), fetchFn).catch((e: Error) => e);
 		expect(String(err)).toContain("OpenAI 401");
 		expect(String(err)).not.toContain("sk-admin-secret");
+	});
+
+	describe("429", () => {
+		const ok = () => json({ data: [bucket([cost(2, "proj_a")])], has_more: false });
+		const throttled = () => json({ error: { message: "rate limit" } }, 429);
+
+		it("잠깐 기다렸다 한 번 다시 부르고, 되면 그 값", async () => {
+			vi.useFakeTimers();
+			try {
+				const fetchFn = vi.fn<typeof fetch>().mockResolvedValueOnce(throttled()).mockResolvedValueOnce(ok());
+				const pending = fetchOpenAiCost(OAI, new Date(0), new Date(1), fetchFn);
+				await vi.advanceTimersByTimeAsync(THROTTLE_RETRY_MS);
+				expect(await pending).toBe(2);
+				expect(fetchFn).toHaveBeenCalledTimes(2);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		it("다시 불러도 429 면 ThrottledError(키는 문구에 없음)", async () => {
+			vi.useFakeTimers();
+			try {
+				const fetchFn = vi.fn<typeof fetch>(async () => throttled());
+				const pending = fetchOpenAiCost(OAI, new Date(0), new Date(1), fetchFn).catch((e: unknown) => e);
+				await vi.advanceTimersByTimeAsync(THROTTLE_RETRY_MS);
+				const err = await pending;
+				expect(err).toBeInstanceOf(ThrottledError);
+				expect(String(err)).toContain("OpenAI 429");
+				expect(String(err)).not.toContain("sk-admin-secret");
+				expect(fetchFn).toHaveBeenCalledTimes(2);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
 	});
 });
 

@@ -29,11 +29,13 @@ export function isStrict(method: string, pathname: string): boolean {
 	return method === "POST" && (pathname === "/api/check" || pathname === "/api/bets");
 }
 
-async function allowed(limiter: Limiter | undefined, key: string): Promise<boolean> {
+async function allowed(limiter: Limiter | undefined, name: LimitedBy, key: string): Promise<boolean> {
 	if (!limiter) return true;
 	try {
 		return (await limiter.limit({ key })).success;
-	} catch {
+	} catch (e) {
+		// 막지는 않지만 제한이 꺼진 것과 같으니 로그로 드러낸다(키는 남기지 않는다).
+		console.error(JSON.stringify({ event: "rate_limit.error", limiter: name, error: e instanceof Error ? e.message : "unknown" }));
 		return true;
 	}
 }
@@ -48,13 +50,13 @@ export async function checkRateLimit(
 	userId: () => Promise<string | null>,
 ): Promise<LimitedBy | null> {
 	if (isExempt(req.pathname)) return null;
-	if (!(await allowed(env.RL_IP, `ip:${req.ip ?? "unknown"}`))) return "ip";
+	if (!(await allowed(env.RL_IP, "ip", `ip:${req.ip ?? "unknown"}`))) return "ip";
 	if (!req.pathname.startsWith("/api/")) return null;
 
 	const id = await userId();
 	if (!id) return null; // 로그인 안 한 요청은 핸들러가 401 로 돌려보내거나(공유 페이지 조회) IP 로만 센다.
-	if (!(await allowed(env.RL_USER, `user:${id}`))) return "user";
-	if (isStrict(req.method, req.pathname) && !(await allowed(env.RL_STRICT, `strict:${id}`))) return "strict";
+	if (!(await allowed(env.RL_USER, "user", `user:${id}`))) return "user";
+	if (isStrict(req.method, req.pathname) && !(await allowed(env.RL_STRICT, "strict", `strict:${id}`))) return "strict";
 	return null;
 }
 

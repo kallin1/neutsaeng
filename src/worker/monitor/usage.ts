@@ -6,9 +6,17 @@ import type { AppEnv } from "../env.ts";
 
 const TIMEOUT_MS = 10_000;
 const BODY_PREVIEW_CHARS = 200;
+/** 429 면 이만큼 기다렸다가 한 번만 다시 부른다. */
+export const THROTTLE_RETRY_MS = 2_000;
+
+/**
+ * 상대가 요청 수 제한(429)으로 거절했고 다시 불러도 같았다. 키·권한 문제가 아니라 잠깐 막힌 것이라
+ * 매시 감시는 알리지 않고 건너뛴다(하루 요약에는 실패로 드러난다).
+ */
+export class ThrottledError extends Error {}
 
 export interface UsageConfig {
-	/** Cloudflare API 토큰(Account Analytics Read). 없으면 D1 조회 꺼짐 */
+	/** Cloudflare API 토큰(Account → D1 → Read). 없으면 D1 조회 꺼짐 */
 	cfToken?: string;
 	cfAccountId?: string;
 	d1Name?: string;
@@ -108,10 +116,18 @@ interface CostsPage {
 }
 
 async function getJson(url: string, token: string, what: string, fetchFn: typeof fetch): Promise<unknown> {
-	const res = await fetchFn(url, {
-		headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-		signal: AbortSignal.timeout(TIMEOUT_MS),
-	});
+	const call = () =>
+		fetchFn(url, {
+			headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+			signal: AbortSignal.timeout(TIMEOUT_MS),
+		});
+	let res = await call();
+	if (res.status === 429) {
+		await res.body?.cancel();
+		await new Promise((r) => setTimeout(r, THROTTLE_RETRY_MS));
+		res = await call();
+		if (res.status === 429) throw new ThrottledError(`${what} 429`);
+	}
 	if (!res.ok) {
 		const text = (await res.text().catch(() => "")).slice(0, BODY_PREVIEW_CHARS);
 		throw new Error(`${what} ${res.status}${text ? `: ${text}` : ""}`);

@@ -89,7 +89,7 @@ export default defineConfig((ctx) => ({
 			// cron 실패·감시 알림·하루 요약을 보낼 디스코드 웹훅 URL(빌드 알림과 다른 채널). 비워 두면 알림 없이 로그만 남긴다(로컬).
 			ALERT_WEBHOOK_URL: bindings.secret(),
 			// 감시용 사용량 조회 키. 둘 다 운영에 등록해야 배포되므로, 안 쓸 때는 0 을 넣는다(0 이면 그 조회는 꺼짐).
-			// Cloudflare API 토큰, 권한은 Account > Account Analytics > Read 하나만(D1 사용량, 알림 8).
+			// Cloudflare API 토큰, 권한은 Account > D1 > Read(D1 사용량 /d1/insights, 알림 8). Account Analytics Read 만으로는 401.
 			CF_ANALYTICS_TOKEN: bindings.secret(),
 			// OpenAI Admin 키(비용 조회, 알림 9). 권한을 좁힐 수 없는 조직 관리자 키라 만료일을 짧게 잡아 만든다.
 			OPENAI_ADMIN_KEY: bindings.secret(),
