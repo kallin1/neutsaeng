@@ -12,7 +12,7 @@ import { handleHome } from "./home.ts";
 import { handleMe, handleUpdateMe } from "./me.ts";
 import { handleResult } from "./result.ts";
 import { handleReveal } from "./reveals.ts";
-import { handleGetShare, handleMyShare, handleShareView } from "./share.ts";
+import { handleGetShare, handleShareView } from "./share.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
@@ -50,8 +50,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 시즌 결과(세션 사용자)
 	if (url.pathname === "/api/result" && request.method === "GET") return handleResult(request, _env);
 
-	// 공유 링크: 내 링크(세션 사용자), 공유 페이지 조회(로그인 없이), 링크를 연 기록(세션 사용자)
-	if (url.pathname === "/api/share" && request.method === "GET") return handleMyShare(request, _env);
+	// 공유 링크: 공유 페이지 조회(로그인 없이), 링크를 연 기록(세션 사용자)
 	const share = /^\/api\/share\/([^/]+)$/.exec(url.pathname);
 	if (share && request.method === "GET") return handleGetShare(_env, share[1]!);
 	const shareView = /^\/api\/share\/([^/]+)\/view$/.exec(url.pathname);

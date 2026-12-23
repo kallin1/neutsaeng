@@ -17,11 +17,6 @@ export function shareIdFromNext(next: string | null): string | null {
 	return m && isShareId(m[1]!) ? m[1]! : null;
 }
 
-/** GET /api/share 응답 */
-export interface MyShareLink {
-	shareId: string;
-}
-
 /** GET /api/share/:id 응답. 로그인 없이 보이는 값만 담는다. */
 export interface ShareView {
 	displayName: string;
