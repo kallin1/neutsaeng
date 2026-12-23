@@ -1,3 +1,4 @@
+import type { BetPick } from "./bet.ts";
 import type { CheckView } from "./check.ts";
 import { addDays, daysBetween } from "./day.ts";
 import type { GoalView } from "./goal.ts";
@@ -36,10 +37,8 @@ export interface HomeView {
 	results: Record<string, DayResult>;
 	/** 어제가 참여 기간이 아니면 null */
 	yesterday: YesterdayView | null;
-	/** 친구 목록(/api/friends)에 나오는 사람 수 */
-	friendCount: number;
-	/** 지금 목표에 건 베팅 수(목표가 없으면 0) */
-	betCount: number;
+	/** 지금 목표에 건 베팅 수(목표가 없으면 둘 다 0) */
+	betCounts: Record<BetPick, number>;
 }
 
 /**

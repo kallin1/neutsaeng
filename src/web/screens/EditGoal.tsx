@@ -23,7 +23,7 @@ export function EditGoal() {
 		let active = true;
 		// 경고 문구용 베팅 수. 못 받으면 경고만 숨긴다.
 		void fetchHome().then((r) => {
-			if (active && r.ok) setBetCount(r.home.betCount);
+			if (active && r.ok) setBetCount(r.home.betCounts.success + r.home.betCounts.fail);
 		});
 		fetchGoal().then((result) => {
 			if (!active) return;

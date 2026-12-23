@@ -1,6 +1,7 @@
 // GET /api/home — 홈 화면에 필요한 값(HomeView). 로그인 안 했으면 401.
 // 저장된 값만 읽는다. 문구를 새로 만들지 않는다(문구는 POST /api/copy).
 
+import type { BetPick } from "../../shared/bet.ts";
 import type { CheckView } from "../../shared/check.ts";
 import { addDays, judgeDateOf } from "../../shared/day.ts";
 import { dayResultsOf, type HomeView, type StoredCopyView } from "../../shared/home.ts";
@@ -9,7 +10,6 @@ import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
 import { getSessionUserId } from "../session.ts";
 import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
-import { relationsStatement } from "./friends.ts";
 import { GOAL_COLUMNS, goalViewOf, type GoalRow } from "./goal.ts";
 
 export async function handleHome(request: Request, env: AppEnv, now = new Date()): Promise<Response> {
@@ -20,7 +20,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 	const today = judgeDateOf(now);
 	const yesterday = addDays(today, -1);
 	// 1번 왕복으로 다 읽는다.
-	const [user, goal, checks, judgments, copies, friends, bets] = await db.batch<unknown>([
+	const [user, goal, checks, judgments, copies, bets] = await db.batch<unknown>([
 		db.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId),
 		db.prepare(`SELECT ${GOAL_COLUMNS} FROM goals WHERE user_id = ?`).bind(userId),
 		db.prepare("SELECT judge_date, checked_at, note FROM checks WHERE user_id = ?").bind(userId),
@@ -31,11 +31,10 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 				 FROM copies WHERE user_id = ? AND judge_date IN (?, ?)`,
 			)
 			.bind(userId, today, yesterday),
-		relationsStatement(db, userId),
 		db
 			.prepare(
-				`SELECT COUNT(*) AS n FROM bets b JOIN goals g ON g.user_id = b.owner_id
-				 WHERE b.owner_id = ? AND b.goal_round = ${CURRENT_GOAL_ROUND}`,
+				`SELECT b.pick, COUNT(*) AS n FROM bets b JOIN goals g ON g.user_id = b.owner_id
+				 WHERE b.owner_id = ? AND b.goal_round = ${CURRENT_GOAL_ROUND} GROUP BY b.pick`,
 			)
 			.bind(userId),
 	]);
@@ -45,8 +44,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 
 	const home: HomeView = {
 		...emptyHome(today),
-		friendCount: rows(friends).length,
-		betCount: rows<{ n: number }>(bets)[0]?.n ?? 0,
+		betCounts: betCountsOf(rows<{ pick: BetPick; n: number }>(bets)),
 	};
 	const goalRow = rows<GoalRow>(goal)[0];
 	if (!goalRow) return json({ ok: true, ...home });
@@ -94,7 +92,13 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 }
 
 function emptyHome(today: string): HomeView {
-	return { today, goal: null, todayCheck: null, todayCopy: null, results: {}, yesterday: null, friendCount: 0, betCount: 0 };
+	return { today, goal: null, todayCheck: null, todayCopy: null, results: {}, yesterday: null, betCounts: { success: 0, fail: 0 } };
+}
+
+function betCountsOf(counts: { pick: BetPick; n: number }[]): Record<BetPick, number> {
+	const result = { success: 0, fail: 0 };
+	for (const c of counts) result[c.pick] = c.n;
+	return result;
 }
 
 function rows<T>(result: unknown): T[] {

@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
-import { boardStartOf, daysBetween, daysLeft, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
+import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
 import type { AccountView } from "../../shared/me.ts";
 import { boardCells } from "../board.ts";
 import { Avatar } from "../components/Avatar.tsx";
-import { Card, CardLabel } from "../components/Card.tsx";
+import { Card } from "../components/Card.tsx";
 import { CopyCard } from "../components/CopyCard.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
@@ -163,6 +163,8 @@ export function Home() {
 	const todayDate = home.today;
 	const startDate = goal.startDate;
 	const dayIndex = daysBetween(startDate, todayDate) + 1;
+	const joinedDays = daysBetween(startDate, goal.endDate) + 1;
+	const betTotal = home.betCounts.success + home.betCounts.fail;
 	const lateNight = !today.done && msLeft <= LATE_NIGHT_MS;
 	const seasonStart = boardStartOf(startDate);
 	const lateStart = startDate !== seasonStart;
@@ -189,35 +191,72 @@ export function Home() {
 				}
 			/>
 
-			{seasonOver ? (
-				<div className={styles.stats}>
-					<div className={styles.daysLeft}>수고했어요!</div>
+			<div className={styles.section}>
+				<div className={styles.sectionTitle}>내 목표</div>
+				<Card>
+					<div className={styles.goal}>{goalText}</div>
+					{/* 고칠 수 있는 날(베팅 마감일까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
+					{goal.editableToday && !seasonOver && (
+						<Link to="/goal/edit" className={styles.editGoal}>
+							목표 고치기 ›
+						</Link>
+					)}
+					{/* 참여 1일이면 베팅을 받지 않는다 */}
+					{goal.betDeadlineDate !== null && (
+						<div className={styles.betSummary}>
+							<div className={styles.betHead}>
+								<span>친구들의 예측</span>
+								{betTotal === 0 ? (
+									<span>아직 없어요</span>
+								) : (
+									<span className={styles.betCounts}>
+										<span className={styles.betSuccess}>성공 {home.betCounts.success}</span>
+										<span className={styles.betFail}>실패 {home.betCounts.fail}</span>
+									</span>
+								)}
+							</div>
+							{/* 한 명에 점 하나. 색 구분은 위 글자가 대신 읽힌다 */}
+							{betTotal > 0 && (
+								<div className={styles.betDots} aria-hidden="true">
+									{Array.from({ length: home.betCounts.success }, (_, i) => (
+										<span key={`s${i}`} className={`${styles.betDot} ${styles.betDotSuccess}`} />
+									))}
+									{Array.from({ length: home.betCounts.fail }, (_, i) => (
+										<span key={`f${i}`} className={`${styles.betDot} ${styles.betDotFail}`} />
+									))}
+								</div>
+							)}
+						</div>
+					)}
+				</Card>
+				<div className={styles.goalActions}>
+					{/* 0명이어도 들어가 볼 수 있게 늘 둔다 */}
+					{goal.betDeadlineDate !== null && <OutlineButton to="/bets">친구들의 예측 보기</OutlineButton>}
+					<OutlineButton onClick={() => void shareMyGoal(goalText)}>
+						<span className={styles.withIcon}>
+							<ShareIcon />
+							{sharing ? "링크 만드는 중…" : "내가 성공할지 물어보기"}
+						</span>
+					</OutlineButton>
 				</div>
-			) : (
-				<div className={styles.stats}>
-					<div className={styles.dayBlock}>
-						<span className={styles.dayIndex}>DAY {dayIndex}</span>
-						{/* 오늘 판정일 안의 한 시각으로 센다(서버 판정일 기준) */}
-						<div className={styles.daysLeft}>남은 {daysLeft(new Date(deadlineOf(todayDate).getTime() - 1))}일</div>
-					</div>
+				{shareNotice && (
+					<p className={styles.shareNotice} role="status">
+						{shareNotice}
+					</p>
+				)}
+			</div>
+
+			{/* 체크 뒤에는 같은 새벽 4시가 마감이 아니라 다음 판이 열리는 때다 */}
+			<div className={`${styles.status} ${styles.partStart}`}>
+				{seasonOver ? (
+					<span className={styles.statusText}>수고했어요!</span>
+				) : (
 					<div className={`${styles.deadline} ${lateNight ? styles.deadlineLate : ""}`}>
-						{lateNight ? "진짜 안 할 거예요?" : "새벽 4시 마감까지"}
-						<br />
+						{today.done ? "내일 시작까지" : lateNight ? "진짜 안 할 거예요?" : "새벽 4시 마감까지"}
 						<span className={styles.countdown}>{hms(Math.max(0, msLeft))}</span>
 					</div>
-				</div>
-			)}
-
-			<Card>
-				<CardLabel>내 목표</CardLabel>
-				<div className={styles.goal}>{goalText}</div>
-				{/* 고칠 수 있는 날(베팅 마감일까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
-				{goal.editableToday && !seasonOver && (
-					<Link to="/goal/edit" className={styles.editGoal}>
-						목표 고치기 ›
-					</Link>
 				)}
-			</Card>
+			</div>
 
 			{seasonOver ? (
 				<div className={styles.check}>
@@ -231,7 +270,14 @@ export function Home() {
 						</PrimaryButton>
 					)}
 				</div>
-			) : today.done ? null : (
+			) : today.done ? (
+				// 체크 뒤에도 같은 자리에 두어 무엇이 끝났는지 보이게 한다. 한 줄 기록은 카드에 나온다
+				<div className={styles.check}>
+					<PrimaryButton size="xl" onClick={() => undefined} disabled>
+						오늘의 챌린지 완료!
+					</PrimaryButton>
+				</div>
+			) : (
 				<div className={styles.check}>
 					<TextField
 						id="today-note"
@@ -258,7 +304,7 @@ export function Home() {
 			)}
 
 			{card && (
-				<div className={styles.section}>
+				<div className={`${styles.section} ${styles.partStart}`}>
 					<div className={styles.sectionTitle}>{card.title}</div>
 					<HomeRevealCard
 						// 어제 카드에서 오늘 칭찬으로 바뀌면 새 카드로 그려 그 카드의 연 상태를 따른다
@@ -270,34 +316,31 @@ export function Home() {
 				</div>
 			)}
 
-			<div className={styles.section}>
-				<div className={styles.sectionTitle}>
-					기록{lateStart && <span className={styles.recordSince}> ({monthDay(startDate)}부터)</span>}
+			<div className={`${styles.section} ${styles.partStart}`}>
+				<div className={styles.sectionHead}>
+					<div className={styles.sectionTitle}>
+						기록{lateStart && <span className={styles.recordSince}> ({monthDay(startDate)}부터)</span>}
+					</div>
+					{!seasonOver && <div className={styles.progress}>{dayIndex === joinedDays ? "오늘이 마지막 날" : `${joinedDays}일 중 ${dayIndex}일째`}</div>}
 				</div>
 				<RecordBoard days={cells} />
 			</div>
 
 			<ScreenFooter gap="sm">
 				<OutlineButton to="/history">이전 기록 보기</OutlineButton>
-				<OutlineButton onClick={() => void shareMyGoal(goalText)}>
-					{sharing ? "링크 만드는 중…" : "친구에게 내 목표 보내기"}
-				</OutlineButton>
-				{shareNotice && (
-					<p className={styles.shareNotice} role="status">
-						{shareNotice}
-					</p>
-				)}
-				<Link to="/friends" className={styles.friendsLink}>
-					<span className={styles.friendsLabel}>친구들 보러 가기</span>
-					<span className={styles.friendsCount}>{home.friendCount}명 ›</span>
-				</Link>
-				{home.betCount > 0 && (
-					<Link to="/bets" className={styles.betsLink}>
-						나한테 건 베팅 {home.betCount}명 ›
-					</Link>
-				)}
 			</ScreenFooter>
 		</Screen>
+	);
+}
+
+/** 공유 기호(네모에서 위로 나가는 화살표) */
+function ShareIcon() {
+	return (
+		<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+			<path d="M12 3v12" />
+			<path d="M7 8l5-5 5 5" />
+			<path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+		</svg>
 	);
 }
 
@@ -306,22 +349,26 @@ function HomeRevealCard({ card, today, loading }: { card: HomeCard; today: strin
 	const [revealed, setRevealed] = useState(() => isRevealed(card.kind, card.judgeDate));
 	const making = card.kind === "praise" ? "칭찬 만드는 중…" : "돌려까기 만드는 중…";
 	return (
-		<RevealCard
-			kind={card.kind}
-			ready={!loading}
-			revealed={revealed}
-			onReveal={() => {
-				markRevealed(card.kind, card.judgeDate);
-				setRevealed(true);
-			}}
-		>
-			<CopyCard
+		<>
+			<RevealCard
 				kind={card.kind}
-				tinted
-				text={loading ? making : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate)))}
-				footer={card.kind === "praise" && card.note ? `${card.judgeDate === today ? "오늘" : "어제"} 한 줄: ${card.note}` : undefined}
-			/>
-		</RevealCard>
+				ready={!loading}
+				revealed={revealed}
+				onReveal={() => {
+					markRevealed(card.kind, card.judgeDate);
+					setRevealed(true);
+				}}
+			>
+				<CopyCard
+					kind={card.kind}
+					tinted
+					text={loading ? making : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate)))}
+					footer={card.kind === "praise" && card.note ? `${card.judgeDate === today ? "오늘" : "어제"} 한 줄: ${card.note}` : undefined}
+				/>
+			</RevealCard>
+			{/* 열기 전에는 내용을 모르니 공유도 연 뒤에. 실제 공유는 아직 없어 이전 기록 보기처럼 카드 미리보기로만 이동 */}
+			{revealed && <OutlineButton to="/card/day">이 카드 공유하기</OutlineButton>}
+		</>
 	);
 }
 
