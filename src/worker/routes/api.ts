@@ -1,5 +1,5 @@
 import type { AppEnv } from "../env.ts";
-import { notFound } from "../http.ts";
+import { forbidden, isReadOnlyMethod, isSameOrigin, notFound } from "../http.ts";
 import { handleBetsOnMe, handlePlaceBet } from "./bets.ts";
 import { handleCheck } from "./check.ts";
 import { handleClientError } from "./client-error.ts";
@@ -15,6 +15,9 @@ import { handleGetShare, handleMyShare, handleShareView } from "./share.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
+	// 상태를 바꾸는 요청은 우리 화면에서 온 것만 받는다(CSRF 방어, /auth 와 같은 규칙).
+	if (!isReadOnlyMethod(request.method) && !isSameOrigin(request, _env.APP_ORIGIN)) return forbidden();
+
 	// 외부 감시(UptimeRobot)용. 로그인 없이 열린다(routes/health.ts).
 	// UptimeRobot 무료는 HEAD 로 확인하므로 HEAD 도 받는다(상태 코드만, 본문 없음).
 	const isHealthMethod = request.method === "GET" || request.method === "HEAD";
