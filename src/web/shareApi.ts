@@ -73,6 +73,32 @@ export async function shareLink(
 	}
 }
 
+/** 이미지 공유 결과. preview 는 길게 눌러 저장할 이미지를 보여 주고, download 는 내려받는다 */
+export type ImageShareOutcome = "shared" | "cancelled" | "preview" | "download";
+
+/** navigator 중 파일 공유에 쓰는 부분(테스트에서 바꿔 넣는다) */
+export interface ImageShareTarget {
+	share?: (data: ShareData) => Promise<void>;
+	canShare?: (data?: ShareData) => boolean;
+}
+
+/**
+ * 휴대폰과 태블릿은 이미지 파일로 공유 시트를 연다. 파일 공유가 안 되거나 막히면 휴대폰은 preview, PC 는 download.
+ * share 는 누른 그 자리에서 부른다(iOS 는 누른 뒤 기다리면 막는다). 글이나 링크를 섞으면 iOS 에서 깨져 파일만 보낸다
+ */
+export async function shareImage(file: File, nav: ImageShareTarget = navigator, touch = isTouchDevice()): Promise<ImageShareOutcome> {
+	const fallback = touch ? "preview" : "download";
+	const data = { files: [file] };
+	if (!touch || !nav.share || !nav.canShare?.(data)) return fallback;
+	try {
+		await nav.share(data);
+		return "shared";
+	} catch (e) {
+		if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
+		return fallback;
+	}
+}
+
 /** PC 브라우저도 navigator.share 가 있어 그것만으로는 못 가른다. 주 입력이 손가락이면 휴대폰·태블릿으로 본다. */
 function isTouchDevice(): boolean {
 	return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;

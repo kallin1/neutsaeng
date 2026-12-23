@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { SeasonResult } from "../../shared/result.ts";
+import { ShareImageActions } from "../components/ShareImageActions.tsx";
 import { monthDay } from "../format.ts";
 import { correctBetsText, fetchResult } from "../result.ts";
 import { CardPreview } from "./CardPreview.tsx";
@@ -17,6 +18,7 @@ type Source =
 export function ResultCard() {
 	const navigate = useNavigate();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
+	const cardRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		let alive = true;
@@ -61,7 +63,7 @@ export function ResultCard() {
 
 	return (
 		<CardPreview label="결과 카드" back>
-			<div className={styles.card}>
+			<div ref={cardRef} className={styles.card}>
 				<div className={styles.head}>
 					<div className={styles.logo}>늦생</div>
 					<div className={styles.tag}>2026 늦생 결산</div>
@@ -94,6 +96,11 @@ export function ResultCard() {
 					</span>
 				</div>
 			</div>
+			<ShareImageActions
+				target={cardRef}
+				fileName="neutsaeng-result-2026.png"
+				alt={`늦생 2026 결산: ${goal}, ${joinedDays}일 중 ${successDays}일 성공. ${comment}`}
+			/>
 		</CardPreview>
 	);
 }

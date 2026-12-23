@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { fetchCards } from "../cards.ts";
 import { CopyCard } from "../components/CopyCard.tsx";
 import { ShareCardFrame } from "../components/ShareCardFrame.tsx";
+import { ShareImageActions } from "../components/ShareImageActions.tsx";
 import { dayShareCardOf, type DayShareCard } from "../dayCard.ts";
 import { monthDay } from "../format.ts";
 import { fetchHome } from "../home.ts";
@@ -18,6 +19,7 @@ export function DayCard() {
 	const navigate = useNavigate();
 	const date = useSearchParams()[0].get("date") ?? "";
 	const [source, setSource] = useState<Source>({ kind: "loading" });
+	const frameRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		let alive = true;
@@ -50,7 +52,7 @@ export function DayCard() {
 
 	return (
 		<CardPreview label={LABEL} back>
-			<ShareCardFrame label={label} fit>
+			<ShareCardFrame ref={frameRef} label={label} fit>
 				<CopyCard
 					kind={card.kind}
 					goal={card.goal}
@@ -59,6 +61,11 @@ export function DayCard() {
 					note={card.note}
 				/>
 			</ShareCardFrame>
+			<ShareImageActions
+				target={frameRef}
+				fileName={`neutsaeng-day-${card.judgeDate}.png`}
+				alt={`늦생 ${label}, 이날은 ${result}: ${card.text}`}
+			/>
 		</CardPreview>
 	);
 }

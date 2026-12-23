@@ -26,7 +26,9 @@
 	color: var(--lime);
 }
 
+/* 이미지로 찍을 때 글자 폭이 조금만 달라도 줄이 꺾여 카드가 밀린다 */
 .label {
+	white-space: nowrap;
 	font-size: var(--fs-caption);
 	font-weight: 700;
 	color: var(--text-sub);
