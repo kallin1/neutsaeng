@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { d1Quota, openAiBudget, usageQuery } from "./evaluate.ts";
-import { d1Enabled, fetchD1Usage, fetchOpenAiCost, openaiEnabled, setValue, type UsageConfig } from "./usage.ts";
+import { d1Enabled, diagHeaders, fetchD1Usage, fetchOpenAiCost, openaiEnabled, setValue, type UsageConfig } from "./usage.ts";
 
 const CF: UsageConfig = { cfToken: "cf-token", cfAccountId: "acc", d1Name: "neutsaeng-db" };
 const OAI: UsageConfig = { openaiAdminKey: "sk-admin-secret", openaiProjectId: "proj_a" };
@@ -83,6 +83,25 @@ describe("fetchOpenAiCost", () => {
 		const err = await fetchOpenAiCost(OAI, new Date(0), new Date(1), fetchFn).catch((e: Error) => e);
 		expect(String(err)).toContain("OpenAI 401");
 		expect(String(err)).not.toContain("sk-admin-secret");
+	});
+});
+
+describe("diagHeaders", () => {
+	it("어디서 막혔는지 가르는 헤더만 남기고, 조직 ID 는 있는지만", () => {
+		const h = new Headers({
+			"x-request-id": "req_1",
+			"openai-organization": "org-secret",
+			"x-ratelimit-remaining-requests": "0",
+			"retry-after": "60",
+			authorization: "Bearer sk-admin-secret",
+			"set-cookie": "a=b",
+		});
+		expect(diagHeaders(h)).toEqual({
+			"x-request-id": "req_1",
+			"openai-organization": "(있음)",
+			"x-ratelimit-remaining-requests": "0",
+			"retry-after": "60",
+		});
 	});
 });
 

@@ -78,10 +78,19 @@ describe("checkRateLimit", () => {
 		expect(env.RL_STRICT.keys).toEqual(["strict:u1", "strict:u1", "strict:u1"]);
 	});
 
-	it("바인딩이 없거나 오류가 나면 막지 않는다", async () => {
+	it("바인딩이 없거나 오류가 나면 막지 않고, 오류는 로그로 남긴다(키 없이)", async () => {
 		expect(await checkRateLimit({}, req("POST", "/api/check"), user("u1"))).toBeNull();
-		const broken: Limiter = { limit: () => Promise.reject(new Error("down")) };
-		expect(await checkRateLimit({ RL_IP: broken, RL_USER: broken, RL_STRICT: broken }, req("POST", "/api/check"), user("u1"))).toBeNull();
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const broken: Limiter = { limit: () => Promise.reject(new Error("down")) };
+			expect(await checkRateLimit({ RL_IP: broken, RL_USER: broken, RL_STRICT: broken }, req("POST", "/api/check"), user("u1"))).toBeNull();
+			const lines = log.mock.calls.map(([l]) => String(l));
+			expect(lines.map((l) => JSON.parse(l).limiter)).toEqual(["ip", "user", "strict"]);
+			expect(lines.join("\n")).toContain('"event":"rate_limit.error"');
+			expect(lines.join("\n")).not.toMatch(/1\.1\.1\.1|u1/);
+		} finally {
+			log.mockRestore();
+		}
 	});
 });
 
