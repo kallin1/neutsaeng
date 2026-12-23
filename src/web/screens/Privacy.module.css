@@ -1,0 +1,68 @@
+.doc {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap);
+	font-size: var(--fs-body-sm);
+	line-height: var(--lh-body);
+	color: var(--text-sub);
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+.title {
+	font-family: var(--font-display);
+	font-weight: 400;
+	font-size: var(--fs-h2);
+	line-height: 1.2;
+	color: var(--cream);
+}
+
+.doc h2 {
+	margin-top: var(--gap);
+	font-size: var(--fs-body);
+	font-weight: 700;
+	color: var(--cream);
+}
+
+.doc strong {
+	font-weight: 700;
+	color: var(--cream);
+}
+
+.doc code {
+	font-family: ui-monospace, monospace;
+	font-size: var(--fs-caption);
+}
+
+.doc ul {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
+	padding-left: 1.2em;
+	list-style: disc;
+}
+
+/* 열이 많은 표는 가로로 넘겨 본다 */
+.tableWrap {
+	overflow-x: auto;
+}
+
+.tableWrap table {
+	min-width: 100%;
+	border-collapse: collapse;
+	font-size: var(--fs-caption);
+}
+
+.tableWrap th,
+.tableWrap td {
+	min-width: 96px;
+	padding: 6px 8px;
+	border: 1px solid var(--line-dashed);
+	text-align: left;
+	vertical-align: top;
+}
+
+.tableWrap th {
+	font-weight: 700;
+	color: var(--cream);
+}

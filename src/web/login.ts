@@ -14,8 +14,13 @@ export function inAppBrowserOf(userAgent: string): InAppBrowser | null {
 
 export type GoogleLogin = { kind: "navigate"; url: string } | { kind: "open-external-browser" };
 
-export function googleLogin(userAgent: string, origin: string): GoogleLogin {
-	const loginUrl = `${origin}/auth/google`;
+/** 로그인 시작 경로. next 는 로그인 뒤 돌아갈 공유 페이지(/s/<ID>)이고, 서버가 그 꼴만 받는다. */
+export function loginPath(provider: "kakao" | "google", next?: string): string {
+	return next ? `/auth/${provider}?next=${encodeURIComponent(next)}` : `/auth/${provider}`;
+}
+
+export function googleLogin(userAgent: string, origin: string, next?: string): GoogleLogin {
+	const loginUrl = `${origin}${loginPath("google", next)}`;
 	const inApp = inAppBrowserOf(userAgent);
 	if (inApp === "kakaotalk") return { kind: "navigate", url: `kakaotalk://web/openExternal?url=${encodeURIComponent(loginUrl)}` };
 	if (inApp === "other") return { kind: "open-external-browser" };
@@ -33,6 +38,8 @@ export function loginErrorMessage(code: string | null): string | null {
 			return "로그인 서비스와 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
 		case "session":
 			return "다시 로그인해 주세요.";
+		case "join_expired":
+			return "가입 시간이 지났어요. 다시 로그인해 주세요.";
 		default:
 			return "로그인하지 못했어요. 다시 시도해 주세요.";
 	}

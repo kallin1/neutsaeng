@@ -1,5 +1,5 @@
 // GET /api/goal — 내 목표. 없으면 404.
-// POST /api/goal — 목표 등록. body { text }. 오늘 판정일부터 12/31까지, 베팅 마감일을 함께 저장한다.
+// POST /api/goal — 목표 등록. body { text }. 오늘 판정일부터 12/31까지, 베팅 마감일과 공유 링크를 함께 저장한다.
 // PUT /api/goal — 목표 수정. body { text }. 베팅 마감일까지 1번만. 마감일에 고치면 베팅 마감을 하루 늘린다.
 // 응답 { ok, goal: GoalView }. 실패하면 { ok: false, error } 와 상태 코드.
 
@@ -8,7 +8,9 @@ import { addDays, daysBetween, judgeDateOf } from "../../shared/day.ts";
 import { GOAL_MAX_LENGTH, goalPeriodFrom, type GoalView } from "../../shared/goal.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
+import { recordShare } from "../metrics.ts";
 import { getSessionUserId } from "../session.ts";
+import { createShareLinkStmt } from "./share.ts";
 
 export interface GoalRow {
 	text: string;
@@ -33,7 +35,7 @@ export async function handleGoal(request: Request, env: AppEnv, now = new Date()
 
 	return request.method === "PUT"
 		? editGoal(env.DB, userId, text, today, now)
-		: registerGoal(env.DB, userId, text, today, now);
+		: registerGoal(env, userId, text, today, now);
 }
 
 async function getGoal(db: D1Database, userId: string, today: string): Promise<Response> {
@@ -41,22 +43,29 @@ async function getGoal(db: D1Database, userId: string, today: string): Promise<R
 	return row ? json({ ok: true, goal: goalViewOf(row, today) }) : fail(404, "no_goal");
 }
 
-async function registerGoal(db: D1Database, userId: string, text: string, today: string, now: Date): Promise<Response> {
+async function registerGoal(env: AppEnv, userId: string, text: string, today: string, now: Date): Promise<Response> {
 	const period = goalPeriodFrom(today);
 	if (!period) return fail(400, "season_over");
 
+	const db = env.DB;
 	const at = now.getTime();
 	// 사용자가 있을 때만 넣는다(탈퇴한 뒤 남은 토큰). 이미 목표가 있으면 덮어쓰지 않는다.
-	const row = await db
-		.prepare(
-			`INSERT INTO goals (user_id, text, start_date, end_date, bet_deadline_date, created_at, updated_at)
-			 SELECT id, ?, ?, ?, ?, ?, ? FROM users WHERE id = ?
-			 ON CONFLICT(user_id) DO NOTHING
-			 RETURNING ${GOAL_COLUMNS}`,
-		)
-		.bind(text, period.startDate, period.endDate, period.betDeadlineDate, at, at, userId)
-		.first<GoalRow>();
-	if (row) return json({ ok: true, goal: goalViewOf(row, today) });
+	const [inserted, linked] = await db.batch<GoalRow>([
+		db
+			.prepare(
+				`INSERT INTO goals (user_id, text, start_date, end_date, bet_deadline_date, created_at, updated_at)
+				 SELECT id, ?, ?, ?, ?, ?, ? FROM users WHERE id = ?
+				 ON CONFLICT(user_id) DO NOTHING
+				 RETURNING ${GOAL_COLUMNS}`,
+			)
+			.bind(text, period.startDate, period.endDate, period.betDeadlineDate, at, at, userId),
+		createShareLinkStmt(db, userId, at),
+	]);
+	const row = inserted?.results[0];
+	if (row) {
+		if ((linked?.meta.changes ?? 0) > 0) recordShare(env, "link_created");
+		return json({ ok: true, goal: goalViewOf(row, today) });
+	}
 
 	const exists = await db.prepare("SELECT 1 FROM goals WHERE user_id = ?").bind(userId).first();
 	return exists ? fail(409, "goal_exists") : fail(401, "unauthorized");
@@ -96,7 +105,7 @@ async function editRejection(db: D1Database, userId: string, text: string, today
 	return fail(409, "edit_conflict");
 }
 
-/** 목표 행 → 응답 모양(/api/me 도 쓴다) */
+/** 목표 행 → 응답 모양(/api/home 도 쓴다) */
 export function goalViewOf(row: GoalRow, today: string): GoalView {
 	return {
 		text: row.text,

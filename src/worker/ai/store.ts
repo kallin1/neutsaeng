@@ -1,8 +1,10 @@
 // AI 문구용 D1 읽기·쓰기. SQL 은 모두 prepare().bind() 로만.
 // 테이블: migrations/0001_init.sql(goals, checks, judgments, copies, ai_usage), 0002_ai_copy.sql(나머지),
-//         0003_pregen_claim.sql(pregen_copies.claimed_at), 0007_copy_style.sql(copies.style)
+//         0003_pregen_claim.sql(pregen_copies.claimed_at), 0007_copy_style.sql(copies.style), 0011_bets.sql(bets),
+//         0014_copy_claims.sql(copy_claims)
 
 import {
+	type BetStatus,
 	type CopyKind,
 	type CopyResult,
 	type CopyText,
@@ -11,10 +13,13 @@ import {
 	type PregenMetrics,
 	type PregenState,
 	type PregenStatus,
+	MAX_BETTOR_NAMES,
 	PREGEN_ACTIVE_DAYS,
 	PREGEN_MAX_ATTEMPTS,
 } from "../../copy/index.ts";
 import { addDays } from "../../shared/day.ts";
+import { DEFAULT_DISPLAY_NAME } from "../accounts.ts";
+import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 
 // ── 하루 AI 호출 수 ─────────────────────────────────────
 
@@ -23,26 +28,32 @@ export async function getAiUsed(db: D1Database, judgeDate: string): Promise<numb
 	return row?.calls ?? 0;
 }
 
+/**
+ * AI 를 부르기 전에 하루 호출 수를 calls 만큼 미리 올린다. 올려도 상한(cap) 이하일 때만 올리고 true.
+ * 읽고 나중에 더하면 동시에 들어온 요청들이 같이 상한 아래로 보고 넘길 수 있어, 확인과 증가를 한 문장으로 한다.
+ * 실제로 부른 수가 적으면 addAiCallsStmt 에 음수를 넣어 돌려놓는다.
+ */
+export async function reserveAiCalls(db: D1Database, judgeDate: string, calls: number, cap: number): Promise<boolean> {
+	if (calls <= 0) return true;
+	const row = await db
+		.prepare(
+			`INSERT INTO ai_usage (judge_date, calls) SELECT ?1, ?2 WHERE ?2 <= ?3
+			 ON CONFLICT(judge_date) DO UPDATE SET calls = ai_usage.calls + excluded.calls
+			 WHERE ai_usage.calls + excluded.calls <= ?3
+			 RETURNING calls`,
+		)
+		.bind(judgeDate, calls, cap)
+		.first<{ calls: number }>();
+	return row !== null;
+}
+
+/** 하루 호출 수에 calls 를 더한다(음수면 미리 올린 몫을 돌려놓는다). */
 export function addAiCallsStmt(db: D1Database, judgeDate: string, calls: number): D1PreparedStatement {
 	return db
 		.prepare(
 			"INSERT INTO ai_usage (judge_date, calls) VALUES (?, ?) ON CONFLICT(judge_date) DO UPDATE SET calls = calls + excluded.calls",
 		)
 		.bind(judgeDate, calls);
-}
-
-// ── 마지막 접속일 ───────────────────────────────────────
-
-/** 로그인한 요청마다 부른다. 날짜가 같으면 쓰지 않는다(무료 쓰기 한도 절약). */
-export async function touchLastSeen(db: D1Database, userId: string, judgeDate: string): Promise<void> {
-	await db
-		.prepare(
-			`INSERT INTO last_seen (user_id, judge_date) VALUES (?, ?)
-			 ON CONFLICT(user_id) DO UPDATE SET judge_date = excluded.judge_date
-			 WHERE last_seen.judge_date < excluded.judge_date`,
-		)
-		.bind(userId, judgeDate)
-		.run();
 }
 
 // ── 판정 ────────────────────────────────────────────────
@@ -73,6 +84,51 @@ export async function getJudgmentsBefore(
 		.all<JudgmentDbRow>();
 	for (const r of results) map.get(r.user_id)?.push(toJudgment(r));
 	return map;
+}
+
+// ── 베팅 현황 ───────────────────────────────────────────
+
+/**
+ * 사람별 지금 목표에 건 베팅 수와 최근에 걸거나 바꾼 사람 이름을 읽는 두 문장. 결과는 betStatusesOf 로 묶는다.
+ * closedBefore 를 주면 베팅 마감일이 그 판정일보다 앞선 사람만 읽는다.
+ * 기본 이름은 "참여자 님"으로 부르게 되어 이름 후보에서 뺀다.
+ */
+export function betStatusStmts(db: D1Database, userIds: readonly string[], closedBefore?: string): D1PreparedStatement[] {
+	const ids = JSON.stringify(userIds);
+	const closed = closedBefore === undefined ? "" : " AND g.bet_deadline_date < ?";
+	const closedArgs = closedBefore === undefined ? [] : [closedBefore];
+	const where = `b.owner_id IN (SELECT value FROM json_each(?)) AND b.goal_round = ${CURRENT_GOAL_ROUND}${closed}`;
+	return [
+		db
+			.prepare(
+				`SELECT b.owner_id, b.pick, COUNT(*) AS n FROM bets b JOIN goals g ON g.user_id = b.owner_id
+				 WHERE ${where} GROUP BY b.owner_id, b.pick`,
+			)
+			.bind(ids, ...closedArgs),
+		db
+			.prepare(
+				`SELECT owner_id, display_name FROM (
+				   SELECT b.owner_id, u.display_name, ROW_NUMBER() OVER (PARTITION BY b.owner_id ORDER BY b.updated_at DESC) AS rn
+				   FROM bets b JOIN goals g ON g.user_id = b.owner_id JOIN users u ON u.id = b.bettor_id
+				   WHERE ${where} AND u.display_name <> ?
+				 ) WHERE rn <= ? ORDER BY owner_id, rn`,
+			)
+			.bind(ids, ...closedArgs, DEFAULT_DISPLAY_NAME, MAX_BETTOR_NAMES),
+	];
+}
+
+/** betStatusStmts 결과 → 사람별 베팅 현황. 건 사람이 없으면 넣지 않는다(문구에 베팅 얘기를 빼려고). */
+export function betStatusesOf(counts: D1Result<unknown> | undefined, names: D1Result<unknown> | undefined): Map<string, BetStatus> {
+	const statuses = new Map<string, BetStatus & { bettorNames: string[] }>();
+	for (const c of (counts?.results ?? []) as { owner_id: string; pick: "success" | "fail"; n: number }[]) {
+		const s = statuses.get(c.owner_id) ?? { success: 0, fail: 0, bettorNames: [] };
+		s[c.pick] = c.n;
+		statuses.set(c.owner_id, s);
+	}
+	for (const n of (names?.results ?? []) as { owner_id: string; display_name: string }[]) {
+		statuses.get(n.owner_id)?.bettorNames.push(n.display_name);
+	}
+	return statuses;
 }
 
 // ── 사전 생성 ───────────────────────────────────────────
@@ -199,6 +255,29 @@ export function savePregenStmt(
 			userId,
 			goal,
 		);
+}
+
+// ── 문구 생성 잡기(/api/copy 동시 요청) ─────────────────
+
+/**
+ * 그 사람의 그날 문구를 만들 차례를 잡는다. 이미 다른 요청이 잡았고 오래되지 않았으면 false.
+ * D1 은 쓰기를 하나씩 처리하므로 동시에 두 요청이 와도 한쪽만 잡힌다.
+ */
+export async function claimCopy(db: D1Database, userId: string, judgeDate: string, now: number, staleBefore: number): Promise<boolean> {
+	const row = await db
+		.prepare(
+			`INSERT INTO copy_claims (user_id, judge_date, claimed_at) VALUES (?1, ?2, ?3)
+			 ON CONFLICT(user_id, judge_date) DO UPDATE SET claimed_at = excluded.claimed_at
+			 WHERE copy_claims.claimed_at <= ?4
+			 RETURNING user_id`,
+		)
+		.bind(userId, judgeDate, now, staleBefore)
+		.first<{ user_id: string }>();
+	return row !== null;
+}
+
+export function releaseCopyClaimStmt(db: D1Database, userId: string, judgeDate: string): D1PreparedStatement {
+	return db.prepare("DELETE FROM copy_claims WHERE user_id = ? AND judge_date = ?").bind(userId, judgeDate);
 }
 
 export function getPregenCopyStmt(db: D1Database, userId: string, judgeDate: string): D1PreparedStatement {

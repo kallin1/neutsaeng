@@ -1,5 +1,6 @@
 // 카카오·구글 OAuth 인가 코드 흐름. 제공자 토큰은 사용자 ID 를 얻는 데 쓰고, 구글 리프레시 토큰만 탈퇴 때 연결 해제용으로 남긴다.
 
+import { isShareId } from "../shared/share.ts";
 import { getCookie, serializeCookie } from "./cookie.ts";
 import type { AppEnv } from "./env.ts";
 import { fromBase64Url, isSecureOrigin, toBase64Url } from "./session.ts";
@@ -22,7 +23,8 @@ export function redirectUri(env: AppEnv, provider: Provider): string {
 	return `${env.APP_ORIGIN}/auth/${provider}/callback`;
 }
 
-export function authorizeUrl(env: AppEnv, provider: Provider, state: string): string {
+/** consent: 구글 동의 화면을 다시 띄운다. */
+export function authorizeUrl(env: AppEnv, provider: Provider, state: string, consent = false): string {
 	const params: Record<string, string> =
 		provider === "kakao"
 			? { client_id: env.KAKAO_REST_API_KEY, redirect_uri: redirectUri(env, provider), response_type: "code", state }
@@ -33,6 +35,7 @@ export function authorizeUrl(env: AppEnv, provider: Provider, state: string): st
 					scope: "openid",
 					// 탈퇴 때 다시 로그인하지 않고 연결을 해제하려고 리프레시 토큰을 받는다.
 					access_type: "offline",
+					...(consent ? { prompt: "consent" } : {}),
 					state,
 				};
 	const base = provider === "kakao" ? "https://kauth.kakao.com/oauth/authorize" : "https://accounts.google.com/o/oauth2/v2/auth";
@@ -45,8 +48,13 @@ export function newState(): string {
 	return toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
 }
 
-export function oauthCookie(env: AppEnv, provider: Provider, state: string): string {
-	return serializeCookie(OAUTH_COOKIE, `${provider}.${state}`, {
+/**
+ * 값은 `${provider}.${state}[.${shareId}][.consent]`. 공유 ID 는 로그인 후 돌아갈 공유 페이지(선택).
+ * consent 는 동의 화면을 다시 거친 표시. 그래도 리프레시 토큰이 없을 때 또 보내지 않으려고 둔다.
+ */
+export function oauthCookie(env: AppEnv, provider: Provider, state: string, shareId: string | null = null, consent = false): string {
+	const value = [provider, state, ...(shareId ? [shareId] : []), ...(consent ? [CONSENT_MARK] : [])].join(".");
+	return serializeCookie(OAUTH_COOKIE, value, {
 		path: "/auth",
 		maxAge: OAUTH_COOKIE_MAX_AGE_S,
 		secure: isSecureOrigin(env),
@@ -57,11 +65,24 @@ export function clearOAuthCookie(env: AppEnv): string {
 	return serializeCookie(OAUTH_COOKIE, "", { path: "/auth", maxAge: 0, secure: isSecureOrigin(env) });
 }
 
-export function readOAuthCookie(request: Request): { provider: Provider; state: string } | null {
+const CONSENT_MARK = "consent";
+
+export interface OAuthCookieValue {
+	provider: Provider;
+	state: string;
+	shareId: string | null;
+	consent: boolean;
+}
+
+export function readOAuthCookie(request: Request): OAuthCookieValue | null {
 	const value = getCookie(request.headers.get("cookie"), OAUTH_COOKIE);
-	const [provider, state, ...rest] = value?.split(".") ?? [];
-	if ((provider !== "kakao" && provider !== "google") || !state || rest.length > 0) return null;
-	return { provider, state };
+	const [provider, state, ...extra] = value?.split(".") ?? [];
+	if ((provider !== "kakao" && provider !== "google") || !state) return null;
+	const consent = extra.at(-1) === CONSENT_MARK;
+	if (consent) extra.pop();
+	const [shareId, ...rest] = extra;
+	if (rest.length > 0 || (shareId !== undefined && !isShareId(shareId))) return null;
+	return { provider, state, shareId: shareId ?? null, consent };
 }
 
 // ── 인가 코드 → 제공자 사용자 ID ──

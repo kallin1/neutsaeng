@@ -5,7 +5,6 @@
 import { addDays, judgeDateOf } from "../../shared/day.ts";
 import { getCopy } from "../ai/copy.ts";
 import { aiDepsFromEnv } from "../ai/deps.ts";
-import { touchLastSeen } from "../ai/store.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
 import { getSessionUserId } from "../session.ts";
@@ -23,8 +22,6 @@ export async function handleCopy(request: Request, env: AppEnv): Promise<Respons
 		return json({ ok: false, error: "bad_judge_date" }, { status: 400 });
 	}
 
-	// 접속일 기록은 사전 생성 대상 선정용이라 실패해도 문구는 준다.
-	await touchLastSeen(env.DB, userId, today).catch(() => undefined);
 	const copy = await getCopy(aiDepsFromEnv(env, now), userId, judgeDate);
 	return json({ ok: true, judgeDate, copy });
 }

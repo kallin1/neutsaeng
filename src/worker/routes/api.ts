@@ -1,15 +1,23 @@
 import type { AppEnv } from "../env.ts";
-import { notFound } from "../http.ts";
+import { forbidden, isReadOnlyMethod, isSameOrigin, notFound } from "../http.ts";
+import { handleBetsOnMe, handlePlaceBet } from "./bets.ts";
 import { handleCheck } from "./check.ts";
 import { handleClientError } from "./client-error.ts";
 import { handleCopy } from "./copy.ts";
-import { handleDevCopy } from "./dev-copy.ts";
 import { handleGoal } from "./goal.ts";
+import { handleFriends } from "./friends.ts";
 import { handleCronHealth, handleHealth } from "./health.ts";
+import { handleHome } from "./home.ts";
 import { handleMe, handleUpdateMe } from "./me.ts";
+import { handleResult } from "./result.ts";
+import { handleReveal } from "./reveals.ts";
+import { handleGetShare, handleMyShare, handleShareView } from "./share.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
+	// 상태를 바꾸는 요청은 우리 화면에서 온 것만 받는다(CSRF 방어, /auth 와 같은 규칙).
+	if (!isReadOnlyMethod(request.method) && !isSameOrigin(request, _env.APP_ORIGIN)) return forbidden();
+
 	// 외부 감시(UptimeRobot)용. 로그인 없이 열린다(routes/health.ts).
 	// UptimeRobot 무료는 HEAD 로 확인하므로 HEAD 도 받는다(상태 코드만, 본문 없음).
 	const isHealthMethod = request.method === "GET" || request.method === "HEAD";
@@ -19,9 +27,12 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 브라우저 오류 보고(로그인 전 화면에서도 나서 세션 없이 받는다). 메시지는 저장하지 않는다.
 	if (url.pathname === "/api/client-error" && request.method === "POST") return handleClientError(request, _env);
 
-	// 로그인 상태(세션 사용자)
+	// 로그인 상태와 계정 정보(세션 사용자)
 	if (url.pathname === "/api/me" && request.method === "GET") return handleMe(request, _env);
 	if (url.pathname === "/api/me" && request.method === "PATCH") return handleUpdateMe(request, _env);
+
+	// 홈 데이터(세션 사용자)
+	if (url.pathname === "/api/home" && request.method === "GET") return handleHome(request, _env);
 
 	// 목표 조회·등록·수정(세션 사용자)
 	if (url.pathname === "/api/goal" && ["GET", "POST", "PUT"].includes(request.method)) return handleGoal(request, _env);
@@ -32,37 +43,50 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 문구 받기(세션 사용자)
 	if (url.pathname === "/api/copy" && request.method === "POST") return handleCopy(request, _env);
 
-	// 로컬 개발용: 아직 없는 목표 등록·체크·판정을 대신 채운다(운영에서는 404)
-	if (url.pathname.startsWith("/api/dev/")) return handleDevCopy(request, _env, url);
+	// 시즌 결과(세션 사용자)
+	if (url.pathname === "/api/result" && request.method === "GET") return handleResult(request, _env);
+
+	// 공유 링크: 내 링크(세션 사용자), 공유 페이지 조회(로그인 없이), 링크를 연 기록(세션 사용자)
+	if (url.pathname === "/api/share" && request.method === "GET") return handleMyShare(request, _env);
+	const share = /^\/api\/share\/([^/]+)$/.exec(url.pathname);
+	if (share && request.method === "GET") return handleGetShare(_env, share[1]!);
+	const shareView = /^\/api\/share\/([^/]+)\/view$/.exec(url.pathname);
+	if (shareView && request.method === "POST") return handleShareView(request, _env, shareView[1]!);
+
+	// 베팅: 걸기(세션 사용자), 내 목표에 건 베팅(세션 사용자)
+	if (url.pathname === "/api/bets" && request.method === "POST") return handlePlaceBet(request, _env);
+	if (url.pathname === "/api/bets/mine" && request.method === "GET") return handleBetsOnMe(request, _env);
+
+	// 친구 목록(세션 사용자), 목표 공개 허용(세션 사용자)
+	if (url.pathname === "/api/friends" && request.method === "GET") return handleFriends(request, _env);
+	if (url.pathname === "/api/reveals" && request.method === "POST") return handleReveal(request, _env);
 
 	// TODO: health·공유 페이지 조회 외 모든 핸들러는 세션 서명 확인 → 대상 user_id 가 세션 사용자와 같은지 확인 → 처리.
 	//       D1 에는 행 단위 권한이 없어 이 검사가 유일한 경계다.
-	// TODO: IP·계정별 요청 수 제한. 체크·베팅·응원은 더 엄격하게.
-	// 일부: 마지막 접속 판정일 갱신(사전 생성 대상 선정용)은 /api/me·/api/check·/api/copy 에서. TODO: 나머지 로그인 요청에도
-	// TODO: 기능 스위치(AI 생성, 짤, 베팅)를 배포 없이 끄고 켤 수 있게 읽어서 반영
+	// 완료: IP·계정별 요청 수 제한, 체크·베팅은 더 엄격하게(rate-limit.ts, index.ts 에서 핸들러보다 먼저).
 	//
 	// 나
-	// 완료: GET /api/me — 표시 이름·제공자·목표·오늘 체크·저장된 오늘 칭찬·기록판·어제 실패와 돌려까기(routes/me.ts). AI 는 부르지 않는다.
+	// 완료: GET /api/me — 표시 이름·제공자·가입일(routes/me.ts)
+	// 완료: GET /api/home — 목표·오늘 체크·저장된 오늘 칭찬·기록판·어제 실패와 돌려까기·친구 수·베팅 수(routes/home.ts). AI 는 부르지 않는다.
 	// 완료: PATCH  /api/me             이름 변경(routes/me.ts) — 1~10자, 욕 금지
 	// 목표
 	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.
 	// 완료: POST /api/goal 목표 등록(routes/goal.ts) — 등록한 판정일부터 12/31까지, 베팅 마감일을 함께 저장.
 	// 완료: PUT /api/goal 목표 수정(routes/goal.ts) — 베팅 마감일까지 1번만, 마감일에 고치면 베팅 마감 하루 연장. 그날 사전 생성 문구는 지운다.
-	// TODO: 목표를 수정하면 이전 베팅은 '목표 바뀜' 기록으로만 남긴다(베팅 테이블이 생기면).
 	// 체크·문구
 	// 완료: POST   /api/check          오늘 체크 저장(routes/check.ts) — 1인 1일 1회, 중복이면 기존 값 반환. 판정일은 서버 시각으로. 참여 기간 밖이면 거절.
 	// 완료: POST   /api/copy           오늘 문구(routes/copy.ts) — 체크와 별도 요청이라 문구가 실패해도 체크는 남는다.
 	//                                  저장된 문구가 있으면 그대로 반환(재생성 금지).
 	//                                  실패했거나 한 줄 기록 없이 성공했으면 사전 생성 문구. 한 줄 기록을 쓴 성공자나 사전 생성 문구가 없으면 생성(5초, 재시도 없음) → 실패면 사전 생성 문구 → 없으면 공용 문구.
 	// 결과
-	// TODO: GET    /api/result         시즌 결과(1/1 04:00 전에는 '집계 중')
+	// 완료: GET    /api/result         시즌 결과(routes/result.ts) — 1/1 04:00 전이나 cron 집계 전에는 '집계 중'. 적중 수는 시즌 성공 여부로 고른다.
 	// 친구·베팅
-	// TODO: GET    /api/share/:id      공유 페이지 데이터(로그인 없이): 이름, 목표, 기록판, 남은 날, 오늘 체크 여부, 베팅 상태
-	// TODO: POST   /api/share          내 공유 링크 만들기(추측할 수 없는 무작위 id)
-	// TODO: POST   /api/bets           베팅(성공/실패, 목표당 1인 1회, 바꿀 수 없음, 마감·참여 1일·스위치 확인)
-	// TODO: GET    /api/bets/mine      나한테 건 베팅
-	// TODO: GET    /api/friends        친구들(내가 건 사람·나한테 건 사람)
-	// TODO: POST   /api/cheers         응원(친구 1명당 하루 1회, 서버에서 강제)
+	// 완료: GET    /api/share/:id 에 베팅 수·베팅 마감(routes/share.ts), 내 베팅은 POST /api/share/:id/view 응답으로
+	// 완료: POST   /api/bets           베팅(routes/bets.ts) — 성공/실패, 목표 회차당 1인 1회, 마감 전까지 바꿀 수 있음, 마감·참여 1일 확인. 고치기 전 목표에 건 베팅은 '목표 바뀜' 기록으로 남는다.
+	// 완료: GET    /api/bets/mine      나한테 건 베팅(routes/bets.ts)
+	// 완료: GET    /api/friends        친구 목록(routes/friends.ts) — 내가 목표를 볼 수 있는 사람(링크를 엶, 베팅함, 나에게 공개함)·나에게 베팅한 사람, 100명까지
+	// 완료: POST   /api/reveals        목표 공개 허용(routes/reveals.ts) — 내가 목표를 볼 수 있는 사람 중에서 골라 허용, 거두지 않음
+	// 응원 기능은 없다(비회원 베팅도 없음).
 	// 판정(judgments)을 쓰는 API 는 만들지 않는다 — 판정 확정은 cron 만 한다.
 	return notFound();
 }

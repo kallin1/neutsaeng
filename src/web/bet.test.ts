@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { betDeadlineDayNumber, betDeadlineText, betErrorMessage, betPercents, isBetOpen } from "./bet.ts";
+
+describe("isBetOpen", () => {
+	it("마감일 당일까지 열려 있고, 마감일이 없으면 닫혀 있다", () => {
+		expect(isBetOpen("2026-12-26", "2026-12-26")).toBe(true);
+		expect(isBetOpen("2026-12-27", "2026-12-26")).toBe(false);
+		expect(isBetOpen("2026-12-31", null)).toBe(false);
+	});
+});
+
+describe("betDeadlineText", () => {
+	it("마감일 다음 날 새벽 4시, 12/31 은 1/1", () => {
+		expect(betDeadlineText("2026-12-26")).toBe("12/27 새벽 4시");
+		expect(betDeadlineText("2026-12-31")).toBe("1/1 새벽 4시");
+	});
+});
+
+describe("betDeadlineDayNumber", () => {
+	it("시작일이 1일째", () => {
+		expect(betDeadlineDayNumber("2026-12-22", "2026-12-26")).toBe(5);
+		expect(betDeadlineDayNumber("2026-12-22", "2026-12-22")).toBe(1);
+	});
+});
+
+describe("betPercents", () => {
+	it("합이 100", () => {
+		expect(betPercents({ success: 1, fail: 2 })).toEqual({ success: 33, fail: 67 });
+		expect(betPercents({ success: 5, fail: 3 })).toEqual({ success: 63, fail: 37 });
+	});
+	it("아무도 안 걸었으면 0", () => {
+		expect(betPercents({ success: 0, fail: 0 })).toEqual({ success: 0, fail: 0 });
+	});
+});
+
+describe("betErrorMessage", () => {
+	it("자기 목표·없는 목표·그 밖", () => {
+		expect(betErrorMessage("own_goal")).toBe("내 목표에는 걸 수 없어요.");
+		expect(betErrorMessage("not_found")).toBe("이 목표는 이제 없어요.");
+		expect(betErrorMessage("network")).toBe("걸지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+	});
+});

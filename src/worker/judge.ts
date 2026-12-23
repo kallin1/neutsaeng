@@ -3,6 +3,7 @@
 // INSERT OR IGNORE 라서 같은 판정일로 다시 돌아도 이미 확정된 값은 바뀌지 않는다.
 
 import { SEASON_LAST_DAY } from "../shared/day.ts";
+import { CURRENT_GOAL_ROUND } from "./goal-round.ts";
 
 export interface JudgeSummary {
 	judgeDate: string;
@@ -44,23 +45,28 @@ function judgeDayStmt(db: D1Database, judgeDate: string): D1PreparedStatement {
  * 사람별 "참여 며칠 중 며칠 성공". 참여 일수는 판정 행 수가 아니라 목표 기간(시작일~12/31)으로 센다.
  * 판정이 빠진 날이 있어도 분모가 줄어 성공률이 부풀지 않게 하려는 것.
  * 다시 돌면 같은 값으로 덮어쓴다(빠진 판정을 채운 뒤 다시 돌려 고칠 수 있다).
- * TODO: 베팅 테이블이 생기면 베팅 적중 집계를 여기에 더한다(목표 바뀐 뒤 건 베팅만 적중 계산).
  */
 function seasonResultsStmt(db: D1Database, at: number): D1PreparedStatement {
 	return db
 		.prepare(
-			`INSERT INTO results (user_id, success_days, joined_days, computed_at)
+			`INSERT INTO results (user_id, success_days, joined_days, bets_success, bets_fail, computed_at)
 			 SELECT g.user_id,
 			        (SELECT COUNT(*) FROM judgments j
 			          WHERE j.user_id = g.user_id AND j.success = 1
 			            AND j.judge_date BETWEEN g.start_date AND ?1),
 			        CAST(julianday(MIN(g.end_date, ?1)) - julianday(g.start_date) AS INTEGER) + 1,
+			        (SELECT COUNT(*) FROM bets b
+			          WHERE b.owner_id = g.user_id AND b.goal_round = ${CURRENT_GOAL_ROUND} AND b.pick = 'success'),
+			        (SELECT COUNT(*) FROM bets b
+			          WHERE b.owner_id = g.user_id AND b.goal_round = ${CURRENT_GOAL_ROUND} AND b.pick = 'fail'),
 			        ?2
 			 FROM goals g
 			 WHERE g.start_date <= ?1
 			 ON CONFLICT(user_id) DO UPDATE SET
 			   success_days = excluded.success_days,
 			   joined_days  = excluded.joined_days,
+			   bets_success = excluded.bets_success,
+			   bets_fail = excluded.bets_fail,
 			   computed_at  = excluded.computed_at`,
 		)
 		.bind(SEASON_LAST_DAY, at);

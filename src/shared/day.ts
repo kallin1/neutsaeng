@@ -17,6 +17,12 @@ const JUDGE_SHIFT_MS = (9 - 4) * HOUR_MS;
 /** 판정일 마감 시각의 UTC 시(다음 날 KST 04:00 = 당일 UTC 19:00) */
 const DEADLINE_UTC_HOUR = 19;
 
+/**
+ * 시즌 첫 판정일. 기록판은 이날부터 칸을 그린다.
+ * 베타(12/23~25) 동안은 베타 시작일. 정식 출시(12/26) 때 "2026-12-26" 으로 바꾼다.
+ */
+export const RELEASE_DATE = "2026-12-23";
+
 /** 시즌 마지막 판정일 */
 export const SEASON_LAST_DAY = "2026-12-31";
 
@@ -68,4 +74,9 @@ export function daysLeft(at: Date): number {
 	const last = parseJudgeDate(SEASON_LAST_DAY);
 	if (today > last) return 0;
 	return Math.round((last - today) / DAY_MS) + 1;
+}
+
+/** 기록판 첫 칸. 시즌 첫날 전에 시작한 사람은 자기 시작일부터, 아니면 시즌 첫날부터 그린다. */
+export function boardStartOf(startDate: string): string {
+	return daysBetween(startDate, RELEASE_DATE) > 0 ? startDate : RELEASE_DATE;
 }

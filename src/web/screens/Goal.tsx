@@ -1,25 +1,42 @@
-import { useState } from "react";
-import { useNavigate, useRouteLoaderData } from "react-router";
+import { useEffect, useState } from "react";
+import { useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
+import type { AccountView } from "../../shared/me.ts";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
-import { goalErrorMessage, saveGoal } from "../goal.ts";
+import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
-import type { Me } from "../session.ts";
-import { goalChips } from "../mock.ts";
-import { useMockState } from "../state.tsx";
 import styles from "./Goal.module.css";
+
+/** 추천 칩 */
+const GOAL_CHIPS = ["하루 30분 운동", "책 20쪽 읽기", "물 2리터 마시기", "포트폴리오 1페이지", "새벽 1시 전에 자기"] as const;
 
 export function Goal() {
 	const navigate = useNavigate();
-	const state = useMockState();
-	// 로그인한 사용자는 서버에 저장된 이름으로 시작한다(로컬 개발용 사용자는 예시 이름).
-	const savedName = (useRouteLoaderData("session") as Me | undefined)?.displayName ?? state.name;
-	const [goal, setGoal] = useState(state.goal);
+	// 서버에 저장된 이름으로 시작한다.
+	const savedName = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
+	const revalidator = useRevalidator();
+	const [goal, setGoal] = useState("");
 	const [name, setName] = useState(savedName);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
+	// 이미 목표가 있는지 확인하기 전에는 입력 화면을 그리지 않는다(있으면 홈으로 보낸다).
+	const [checking, setChecking] = useState(true);
+
+	useEffect(() => {
+		let active = true;
+		void fetchGoal().then((result) => {
+			if (!active) return;
+			if (result.ok) return navigate("/home", { replace: true });
+			if (result.error === "unauthorized") return navigate("/login");
+			// 목표가 없거나 확인하지 못했으면 등록 화면을 보여준다(저장할 때 서버가 다시 막는다).
+			setChecking(false);
+		});
+		return () => {
+			active = false;
+		};
+	}, [navigate]);
 
 	const confirm = async () => {
 		if (saving) return;
@@ -33,7 +50,7 @@ export function Goal() {
 				if (named.error === "unauthorized") return navigate("/login");
 				return setNotice(nameErrorMessage(named.error));
 			}
-			state.setName(named.displayName);
+			await revalidator.revalidate();
 		}
 		const result = await saveGoal("POST", goal);
 		setSaving(false);
@@ -42,9 +59,10 @@ export function Goal() {
 			if (result.error === "unauthorized") return navigate("/login");
 			return setNotice(goalErrorMessage(result.error));
 		}
-		state.setGoal(result.goal.text);
 		navigate("/start");
 	};
+
+	if (checking) return <Screen label="목표 등록">{null}</Screen>;
 
 	return (
 		<Screen label="목표 등록">
@@ -66,7 +84,7 @@ export function Goal() {
 				size="lg"
 			>
 				<div className={styles.chips}>
-					{goalChips.map((label) => (
+					{GOAL_CHIPS.map((label) => (
 						<button key={label} type="button" className={styles.chip} onClick={() => setGoal(label)}>
 							{label}
 						</button>

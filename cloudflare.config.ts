@@ -55,12 +55,22 @@ export default defineConfig((ctx) => ({
 			ANALYTICS: bindings.analyticsSql(),
 			// 지금 배포된 버전 ID·배포 시각. 이벤트와 알림에 붙여 "배포 직후인지"를 바로 본다.
 			CF_VERSION_METADATA: bindings.versionMetadata(),
+			// 요청 수 제한(src/worker/rate-limit.ts). 60초 동안 데이터센터별로 센다. namespace 는 Cloudflare 계정 안에서 겹치지 않는 정수.
+			// IP: 통신사 NAT 로 여러 사람이 한 IP 를 쓰므로 넉넉하게. 계정: 로그인한 사람의 /api. 엄격: 체크·베팅(계정당).
+			RL_IP: bindings.rateLimit({ namespace: "2612301", simple: { limit: 300, period: 60 } }),
+			RL_USER: bindings.rateLimit({ namespace: "2612302", simple: { limit: 120, period: 60 } }),
+			RL_STRICT: bindings.rateLimit({ namespace: "2612303", simple: { limit: 10, period: 60 } }),
 
 			// 일반 변수
 			APP_ORIGIN: bindings.text(
 				ctx.mode === "development" ? "http://localhost:5173" : "https://neutsaeng.conoz.workers.dev",
 			),
 			AI_DAILY_CAP: bindings.text("3000"),
+			// 감시가 D1 사용량(알림 8)을 Cloudflare API 로 조회할 때 쓴다. 비밀값 아님. 토큰은 CF_ANALYTICS_TOKEN.
+			CF_ACCOUNT_ID: bindings.text("ad536214475f58f9ffee13a674ae5007"),
+			D1_DATABASE_NAME: bindings.text("neutsaeng-db"),
+			// 알림 9 에서 이 OpenAI 프로젝트 비용만 더한다(proj_...). 비우면 조직 전체 비용.
+			OPENAI_PROJECT_ID: bindings.text(""),
 			// scheduled.ts 가 받은 cron 표현식으로 어떤 작업인지 나눈다.
 			JUDGE_CRON: bindings.text(JUDGE_CRON),
 			PREGEN_CRON: bindings.text(PREGEN_CRON),
@@ -78,9 +88,11 @@ export default defineConfig((ctx) => ({
 			PROVIDER_TOKEN_KEY: bindings.secret(),
 			// cron 실패·감시 알림·하루 요약을 보낼 디스코드 웹훅 URL(빌드 알림과 다른 채널). 비워 두면 알림 없이 로그만 남긴다(로컬).
 			ALERT_WEBHOOK_URL: bindings.secret(),
-			// 로컬 개발 표시. 로컬 .dev.vars 는 DEV_MODE=1, 운영에는 0 으로 등록한다(session.ts isLocalDev).
-			// secret() 으로 선언한 값은 운영에 등록돼 있어야 배포되므로 운영에도 0 을 넣어 둔다. 운영에 1 을 넣으면 안 된다.
-			DEV_MODE: bindings.secret(),
+			// 감시용 사용량 조회 키. 둘 다 운영에 등록해야 배포되므로, 안 쓸 때는 0 을 넣는다(0 이면 그 조회는 꺼짐).
+			// Cloudflare API 토큰, 권한은 Account > D1 > Read(D1 사용량 /d1/insights, 알림 8). Account Analytics Read 만으로는 401.
+			CF_ANALYTICS_TOKEN: bindings.secret(),
+			// OpenAI Admin 키(비용 조회, 알림 9). 권한을 좁힐 수 없는 조직 관리자 키라 만료일을 짧게 잡아 만든다.
+			OPENAI_ADMIN_KEY: bindings.secret(),
 		},
 	},
 }));

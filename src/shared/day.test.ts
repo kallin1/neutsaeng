@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, daysBetween, daysLeft, deadlineOf, judgeDateOf, SEASON_LAST_DAY, weekdayOf } from "./day.ts";
+import { addDays, boardStartOf, daysBetween, daysLeft, deadlineOf, judgeDateOf, RELEASE_DATE, SEASON_LAST_DAY, weekdayOf } from "./day.ts";
 
 /** 한국 시간(KST) 표기로 Date 를 만든다. */
 const kst = (iso: string) => new Date(`${iso}+09:00`);
@@ -111,5 +111,19 @@ describe("weekdayOf", () => {
 	it("KST 새벽 4시 전에 본 판정일의 요일은 전날 요일", () => {
 		// 12/31 00:47 KST 는 판정일 12/30(수)
 		expect(weekdayOf(judgeDateOf(new Date("2026-12-31T00:47:52+09:00")))).toBe(3);
+	});
+});
+
+describe("boardStartOf", () => {
+	it("시즌 첫날 전에 시작했으면 자기 시작일부터", () => {
+		expect(boardStartOf(addDays(RELEASE_DATE, -3))).toBe(addDays(RELEASE_DATE, -3));
+	});
+
+	it("시즌 첫날에 시작했으면 그날부터", () => {
+		expect(boardStartOf(RELEASE_DATE)).toBe(RELEASE_DATE);
+	});
+
+	it("늦게 시작했어도 시즌 첫날부터(앞 칸은 시작 전)", () => {
+		expect(boardStartOf(SEASON_LAST_DAY)).toBe(RELEASE_DATE);
 	});
 });

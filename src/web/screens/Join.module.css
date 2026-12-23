@@ -1,0 +1,66 @@
+.title {
+	font-family: var(--font-display);
+	font-weight: 400;
+	font-size: var(--fs-h1);
+	line-height: 1.2;
+}
+
+/* 터치 영역 44px 이상 */
+.check {
+	display: flex;
+	align-items: center;
+	gap: var(--gap-sm);
+	min-height: 44px;
+	font-size: var(--fs-body-sm);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.check input {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	accent-color: var(--lime);
+}
+
+.consent {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
+	border: none;
+	padding: 0;
+	margin: 0;
+}
+
+.legend {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+.divider {
+	border: none;
+	border-top: 1px solid var(--line-dark);
+	margin: 0;
+}
+
+.detail {
+	padding-left: 30px;
+	font-size: var(--fs-note);
+	line-height: var(--lh-body);
+	color: var(--text-muted);
+	word-break: keep-all;
+}
+
+.detail a {
+	text-decoration: underline;
+}
+
+.notice {
+	text-align: center;
+	font-size: var(--fs-body-sm);
+	line-height: var(--lh-body);
+	color: var(--orange);
+}

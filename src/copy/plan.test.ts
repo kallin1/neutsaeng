@@ -4,7 +4,6 @@ import { fallbackSeed, type CopyContext, type CopyDeps, type CopyResult, type Pr
 import {
 	confirmedProgressOf,
 	copyLogFields,
-	isAiAllowed,
 	isPregenTarget,
 	nextPregenState,
 	pickPregenTargets,
@@ -88,12 +87,6 @@ describe("confirmedProgressOf", () => {
 });
 
 describe("하루 AI 상한", () => {
-	it("스위치가 켜져 있고 상한 전이면 허용", () => {
-		expect(isAiAllowed({ used: 2999, cap: 3000, enabled: true })).toBe(true);
-		expect(isAiAllowed({ used: 3000, cap: 3000, enabled: true })).toBe(false);
-		expect(isAiAllowed({ used: 0, cap: 3000, enabled: false })).toBe(false);
-	});
-
 	it("사전 생성 인원은 실행 1회 상한과 남은 호출 수 중 작은 값", () => {
 		expect(pregenBatchLimit({ used: 0, cap: 3000, enabled: true })).toBe(PREGEN_BATCH_SIZE);
 		expect(pregenBatchLimit({ used: 2995, cap: 3000, enabled: true })).toBe(5);
@@ -170,7 +163,7 @@ describe("nextPregenState", () => {
 		expect(nextPregenState(PREGEN_INITIAL, fail("input_blocked"))).toEqual({ status: "blocked", attempts: 0 });
 	});
 
-	it("상한·스위치로 안 불렀으면 그대로", () => {
+	it("상한·키 없음으로 안 불렀으면 그대로", () => {
 		const prev = { status: "failed" as const, attempts: 1 };
 		expect(nextPregenState(prev, fail("ai_off"))).toEqual(prev);
 	});

@@ -1,21 +1,7 @@
 /**
- * 홈 데이터 API 클라이언트. GET /api/me — 목표, 오늘 체크, 저장된 문구, 기록판, 어제 실패.
+ * 계정 API 클라이언트. 계정 정보 조회(GET /api/me)는 session.ts 의 fetchMe.
  */
-import type { MeView } from "../shared/me.ts";
-import { apiFetch } from "./session.ts";
-
-export type MeResult = { ok: true; me: MeView } | { ok: false; error: string };
-
-export async function fetchMeView(): Promise<MeResult> {
-	try {
-		const res = await apiFetch("/api/me");
-		const body = (await res.json()) as Partial<MeView> & { error?: string };
-		if (res.ok && body.user && body.today) return { ok: true, me: body as MeView };
-		return { ok: false, error: body.error ?? "server" };
-	} catch {
-		return { ok: false, error: "network" };
-	}
-}
+import { apiFetch, rememberDisplayName } from "./session.ts";
 
 export type NameResult = { ok: true; displayName: string } | { ok: false; error: string };
 
@@ -28,7 +14,10 @@ export async function updateDisplayName(displayName: string): Promise<NameResult
 			body: JSON.stringify({ displayName }),
 		});
 		const body = (await res.json()) as Partial<{ user: { displayName: string }; error: string }>;
-		if (res.ok && body.user) return { ok: true, displayName: body.user.displayName };
+		if (res.ok && body.user) {
+			rememberDisplayName(body.user.displayName);
+			return { ok: true, displayName: body.user.displayName };
+		}
 		return { ok: false, error: body.error ?? "server" };
 	} catch {
 		return { ok: false, error: "network" };

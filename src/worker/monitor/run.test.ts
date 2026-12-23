@@ -40,7 +40,9 @@ function env(extra: Partial<Record<keyof AppEnv, unknown>> = {}): AppEnv {
 }
 
 function sentBodies() {
-	return fetchMock.mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+	return fetchMock.mock.calls
+		.filter(([url]) => String(url).startsWith(WEBHOOK))
+		.map(([, init]) => JSON.parse(String((init as RequestInit).body)));
 }
 
 beforeEach(() => {
@@ -91,6 +93,76 @@ describe("runMonitor", () => {
 		expect(titles).toEqual(["🚨 울림 · 감시 지표 조회 실패", "🚨 울림 · 6 AI 하루 상한 근접"]);
 	});
 
+	describe("외부 사용량(알림 8·9)", () => {
+		const KEYS = { CF_ANALYTICS_TOKEN: "t", CF_ACCOUNT_ID: "acc", D1_DATABASE_NAME: "neutsaeng-db", OPENAI_ADMIN_KEY: "k", OPENAI_PROJECT_ID: "" };
+		const apiCalls = () => fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => !u.startsWith("https://discord.test"));
+
+		function routeFetch(d1: unknown, openai: unknown, status = 200) {
+			fetchMock = vi.fn<typeof fetch>(async (input) => {
+				const url = String(input);
+				if (url.includes("/d1/insights/")) return new Response(JSON.stringify(d1), { status });
+				if (url.includes("api.openai.com")) return new Response(JSON.stringify(openai), { status });
+				return new Response(null, { status: 204 });
+			});
+		}
+
+		it("키가 없으면 부르지 않는다", async () => {
+			await runMonitor(env({ ANALYTICS: analytics(() => []), CF_ANALYTICS_TOKEN: "0", OPENAI_ADMIN_KEY: "0" }), NOW, fetchMock);
+			expect(apiCalls()).toEqual([]);
+		});
+
+		it("매시 첫 실행에서 D1·OpenAI 를 조회해 한도에 가까우면 알린다", async () => {
+			routeFetch(
+				{ success: true, result: [{ rows_read: 10, rows_written: 85_000 }] },
+				{ data: [{ results: [{ amount: { value: 45, currency: "usd" }, project_id: "proj_a" }] }], has_more: false },
+			);
+			const checks = await runMonitor(env({ ANALYTICS: analytics(() => []), ...KEYS }), NOW, fetchMock);
+			expect(checks.find((c) => c.key === "d1_quota")?.firing).toBe(true);
+			expect(checks.find((c) => c.key === "openai_budget")?.firing).toBe(true);
+			expect(checks.find((c) => c.key === "usage_query")?.firing).toBe(false);
+			// 18시 전: 오늘 구간 한 번만
+			expect(apiCalls().filter((u) => u.includes("/d1/"))).toHaveLength(1);
+			// D1 자동 조회가 켜지면 알림 7 의 대시보드 안내는 빠진다
+			expect(checks.find((c) => c.key === "worker_quota")?.detail.join("\n")).not.toContain("대시보드");
+		});
+
+		it("매시 첫 실행이 아니면 부르지 않는다", async () => {
+			routeFetch({ success: true, result: [] }, { data: [], has_more: false });
+			await runMonitor(env({ ANALYTICS: analytics(() => []), ...KEYS }), new Date(Date.UTC(2026, 11, 24, 5, 20)), fetchMock);
+			expect(apiCalls()).toEqual([]);
+		});
+
+		it("조회가 실패하면 사용량 조회 실패를 알린다", async () => {
+			routeFetch({ success: false }, { error: {} }, 401);
+			const checks = await runMonitor(env({ ANALYTICS: analytics(() => []), ...KEYS }), NOW, fetchMock);
+			const failed = checks.find((c) => c.key === "usage_query");
+			expect(failed?.firing).toBe(true);
+			expect(failed?.detail.join("\n")).toMatch(/D1: .*401[\s\S]*OpenAI: .*401/);
+			expect(sentBodies()[0].embeds.map((e: { title: string }) => e.title)).toContain("🚨 울림 · 사용량 조회 실패");
+		});
+
+		it("OpenAI 가 다시 불러도 429 면 조회 실패로 알리지 않는다(D1 은 판단)", async () => {
+			vi.useFakeTimers({ toFake: ["setTimeout"] });
+			try {
+				fetchMock = vi.fn<typeof fetch>(async (input) => {
+					const url = String(input);
+					if (url.includes("/d1/insights/")) return new Response(JSON.stringify({ success: true, result: [] }));
+					if (url.includes("api.openai.com")) return new Response(JSON.stringify({ error: {} }), { status: 429 });
+					return new Response(null, { status: 204 });
+				});
+				const run = runMonitor(env({ ANALYTICS: analytics(() => []), ...KEYS }), NOW, fetchMock);
+				await vi.runAllTimersAsync();
+				const checks = await run;
+				expect(apiCalls().filter((u) => u.includes("api.openai.com"))).toHaveLength(3);
+				expect(checks.find((c) => c.key === "usage_query")?.firing).toBe(false);
+				expect(checks.find((c) => c.key === "openai_budget")).toBeUndefined();
+				expect(checks.find((c) => c.key === "d1_quota")?.firing).toBe(false);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+	});
+
 	it("바인딩이 없어도(로컬) 던지지 않는다", async () => {
 		const checks = await runMonitor(env({ ALERT_WEBHOOK_URL: undefined }), NOW, fetchMock);
 		expect(checks.find((c) => c.key === "monitor_query")?.firing).toBe(true);
@@ -134,6 +206,30 @@ describe("하루 요약(한국 09:10)", () => {
 		expect(text).toContain("실시간 평균 5000ms");
 		expect(text).toContain("view 4");
 		expect(text).toContain("시나리오 A");
+		expect(text).toContain("D1 읽기·쓰기 사용률은 대시보드에서 확인 (자동 조회 꺼짐)");
+	});
+
+	it("키가 있으면 어제 D1 사용량과 이번 달 OpenAI 비용을 싣는다", async () => {
+		seed();
+		fetchMock = vi.fn<typeof fetch>(async (input) => {
+			const url = new URL(String(input));
+			if (url.pathname.includes("/d1/insights/")) {
+				// 어제 한도 하루(12/24 00:00 ~ 12/25 00:00 UTC)
+				expect(url.searchParams.get("since")).toBe("2026-12-24T00:00:00.000Z");
+				expect(url.searchParams.get("until")).toBe("2026-12-25T00:00:00.000Z");
+				return new Response(JSON.stringify({ success: true, result: [{ rows_read: 1_000_000, rows_written: 5_000 }] }));
+			}
+			if (url.hostname === "api.openai.com") {
+				return new Response(JSON.stringify({ data: [{ results: [{ amount: { value: 12.3, currency: "usd" }, project_id: "p" }] }], has_more: false }));
+			}
+			return new Response(null, { status: 204 });
+		});
+		const keys = { CF_ANALYTICS_TOKEN: "t", CF_ACCOUNT_ID: "acc", D1_DATABASE_NAME: "neutsaeng-db", OPENAI_ADMIN_KEY: "k" };
+		await runMonitor(env({ ANALYTICS: analytics(() => []), ...keys }), SUMMARY_AT, fetchMock);
+		const summary = sentBodies().find((b) => b.embeds[0]?.title?.startsWith("📋"));
+		const text = summary.embeds[0].fields.map((f: { value: string }) => f.value).join("\n");
+		expect(text).toContain("D1 읽기 1,000,000행 · 쓰기 5,000행 = 한도의 20.0%");
+		expect(text).toContain("OpenAI 이번 달 실제 비용 $12.30 / 예산 $50");
 	});
 
 	it("다른 시각에는 요약을 보내지 않는다", async () => {

@@ -74,13 +74,8 @@ export interface AiBudget {
 	used: number;
 	/** 하루 상한(AI_DAILY_CAP) */
 	cap: number;
-	/** AI 생성 기능 스위치 */
+	/** AI 를 부를 수 있는지(OpenAI 키 있음) */
 	enabled: boolean;
-}
-
-/** 지금 AI 를 불러도 되는지. false 면 CopyDeps.aiAllowed 에 false 를 넘긴다. */
-export function isAiAllowed(b: AiBudget): boolean {
-	return b.enabled && b.used < b.cap;
 }
 
 /** 이번 cron 실행에서 사전 생성할 수 있는 인원(1인 1호출) */
@@ -165,7 +160,7 @@ export interface PregenMetrics {
 	succeeded: number;
 	failed: number;
 	blocked: number;
-	/** 상한·스위치로 AI 를 안 부른 인원 */
+	/** 상한·키 없음으로 AI 를 안 부른 인원 */
 	skipped: number;
 	/** 실패 이유별 인원(input_blocked·ai_off 제외) */
 	timeout: number;

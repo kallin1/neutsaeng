@@ -343,7 +343,7 @@ describe("AI 호출 관찰(onCall)", () => {
 		expect(onCall.mock.calls[0]![0]).toEqual({ outcome: "ai_error", ms: expect.any(Number) });
 	});
 
-	it("AI 를 부르지 않으면(상한·스위치·금칙어) 알리지 않는다", async () => {
+	it("AI 를 부르지 않으면(상한·키 없음·금칙어) 알리지 않는다", async () => {
 		const onCall = vi.fn();
 		await generateRealtimeCopy(realtime, { ...depsWith(), aiAllowed: false, onCall });
 		expect(onCall).not.toHaveBeenCalled();

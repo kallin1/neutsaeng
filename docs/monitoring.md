@@ -11,8 +11,9 @@
 
 UptimeRobot (5분) → /api/health, /api/health/cron → 이메일·앱
 감시 cron (10분) → ANALYTICS(SQL)로 이벤트 조회 + D1 → 디스코드(ALERT_WEBHOOK_URL)
-                 └ 한국 09:10 실행에서 하루 요약(재예측 포함)
-OpenAI → 예산 알림 메일
+                 ├ 매시 첫 실행: Cloudflare D1 사용량 API + OpenAI 비용 API (키가 있을 때만)
+                 └ 한국 09:10 실행에서 하루 요약(재예측, 어제 D1 사용량, 이번 달 OpenAI 실제 비용 포함)
+OpenAI → 예산 알림 메일(보조)
 ```
 
 | 알림 | 조건 (임시값) | 어디서 | 코드 |
@@ -24,13 +25,14 @@ OpenAI → 예산 알림 메일
 | 5 AI 실패 | 30분 · 20회 이상 · 타임아웃+오류 5% 초과 | 감시 cron | 〃 |
 | 6 AI 상한 | 오늘 호출 ≥ `AI_DAILY_CAP` × 80% | 감시 cron (D1) | 〃 |
 | 7 Worker 한도 | 18시까지 20% 이상, 또는 언제든 80% 이상 | 감시 cron | 〃 |
-| 8 D1 한도 | 18시 20% 이상 | **대시보드 수동** | — |
-| 9 OpenAI 예산 | 80% | OpenAI 메일 | — |
+| 8 D1 한도 | 읽기·쓰기 행 중 높은 쪽이 18시까지 20% 이상, 또는 언제든 80% 이상 | 감시 cron (매시, `CF_ANALYTICS_TOKEN` 있을 때) | `monitor/usage.ts`, `evaluate.ts` |
+| 9 OpenAI 예산 | 이번 달 실제 비용 ≥ 예산($50)의 80% | 감시 cron (매시, `OPENAI_ADMIN_KEY` 있을 때) + OpenAI 메일 | 〃 |
 | 10 프론트 오류 | 30분 50건 이상 | 감시 cron | 〃 |
 | — 감시 조회 실패 | Analytics 조회가 실패하면 3·4·5·7·10 을 판단할 수 없음을 알림 | 감시 cron | 〃 |
+| — 사용량 조회 실패 | 키가 있는데 D1·OpenAI 조회가 실패하면 8·9 를 판단할 수 없음을 알림(토큰 만료·권한 변경). 실패 응답의 헤더는 로그 `monitor.usage_http_error` 에 남는다. OpenAI 429 는 3·10초 뒤 다시 부르고(Retry-After 가 있으면 그 값, 최대 20초), 끝까지 429 면 알리지 않고 로그 `monitor.usage_rate_limited` 만 남긴다(아래 6). 계속 막히면 하루 요약에 "OpenAI 실제 비용 조회 실패"로 찍힌다 | 감시 cron (매시) | 〃 |
 | — 판정 수 불일치 | 판정 수 < 참여자 수면 판정 cron 을 실패로 처리 → 기존 cron 실패 알림 + 알림 2 | 판정 cron | `scheduled.ts` |
 
-- 같은 알림은 울리는 동안 30분에 한 번 다시 보내고(Worker 한도는 6시간, AI 상한은 3시간), 회복되면 한 번 보낸다. 알림에는 할 일(설계 문서 10절)과 마지막 배포 시각이 붙는다.
+- 같은 알림은 울리는 동안 30분에 한 번 다시 보내고(Worker·D1 한도와 OpenAI 예산은 6시간, AI 상한은 3시간), 회복되면 한 번 보낸다. 알림에는 할 일(설계 문서 10절)과 마지막 배포 시각이 붙는다.
 - 하루 요약이 09:10에 안 오면 감시 자체가 멈춘 것이다. 직접 확인한다(설계 문서 6.1).
 - 이벤트에는 사용자 ID·목표·한 줄 기록·이름을 넣지 않는다. 경로는 ID를 지운 이름(`/s/:id`)만, 프론트 오류는 메시지 없이 오류 이름·파일 위치만 남긴다.
 
@@ -43,7 +45,8 @@ npm run db:migrate:remote   # 0008_monitoring.sql (cron_runs, monitor_alerts)
 npm run deploy
 ```
 
-- 새 비밀값은 없다. 감시 알림·하루 요약은 cron 실패 알림과 같은 `ALERT_WEBHOOK_URL`로 간다. 등록돼 있는지 확인한다.
+- 감시 알림·하루 요약은 cron 실패 알림과 같은 `ALERT_WEBHOOK_URL`로 간다. 등록돼 있는지 확인한다.
+- 사용량 조회 비밀값 `CF_ANALYTICS_TOKEN`, `OPENAI_ADMIN_KEY` 는 **배포 전에 둘 다 등록**해야 한다(선언된 secret 은 등록돼 있어야 배포된다). 안 쓰면 `0` 을 넣는다. 만드는 방법은 아래 6.
 - Analytics Engine 데이터셋은 첫 이벤트를 쓸 때 자동으로 생긴다.
 - cron 이 3개가 된다(판정, 사전 생성, 감시). 무료 플랜은 계정당 5개다.
 
@@ -82,9 +85,27 @@ npm run deploy
 | D1 Time Travel | 무료 7일, 유료 30일 | 시즌(약 11일)보다 짧다. 아래 백업을 따로 한다. |
 | Analytics Engine | 무료 쓰기 하루 10만, 읽기 하루 1만 | 요청 1건 = 쓰기 1건이라 Worker 한도와 같이 찬다(Paid 전환으로 같이 해결). 감시 읽기는 하루 약 400회. |
 
-## 수동 확인 (매일 18시, 알림 8)
+### 6. 사용량 조회 키 (알림 8·9 자동화)
 
-Cloudflare 대시보드 → D1 → `neutsaeng-db` → Metrics 에서 오늘 읽기·쓰기 행 수를 본다. 한도(읽기 500만, 쓰기 10만)의 20% 이상이면 Paid 전환을 검토한다. 하루 요약에도 이 확인을 다시 적어 둔다.
+| 비밀값 | 만드는 곳 | 권한 |
+| --- | --- | --- |
+| `CF_ANALYTICS_TOKEN` | Cloudflare 대시보드 → 내 프로필 → API 토큰 → 사용자 지정 토큰 | Account → **D1 → Read** (`/d1/insights/databases`). Account Analytics Read 만으로는 401 (12/23 확인). 토큰을 편집해 권한만 바꾸면 값은 그대로라 다시 등록하지 않아도 된다 |
+| `OPENAI_ADMIN_KEY` | OpenAI 대시보드 → Organization → Admin keys | 권한을 좁힐 수 없다(조직 관리자 키, 다른 Admin 키도 만들 수 있음). **만료일을 시즌 직후(1월 초)로** 잡는다 |
+
+```sh
+npx cf workers secrets update CF_ANALYTICS_TOKEN --worker neutsaeng
+npx cf workers secrets update OPENAI_ADMIN_KEY --worker neutsaeng   # 안 쓰면 값으로 0
+```
+
+- 계정 ID(`CF_ACCOUNT_ID`)·DB 이름(`D1_DATABASE_NAME`)은 `cloudflare.config.ts` 에 일반 변수로 있다.
+- `OPENAI_PROJECT_ID`(`proj_...`)를 `cloudflare.config.ts` 에 넣으면 그 프로젝트 비용만 센다. 비우면 조직 전체 비용이라 다른 프로젝트 비용도 섞인다.
+- 등록 뒤 다음 정시 감시 실행(분 0~9)에서 "사용량 조회 실패" 알림이 오지 않으면 된다. 오면 알림 본문의 상태 코드(401/403 = 키·권한)를 본다.
+- OpenAI 비용 API 는 운영 Worker 에서 429("You've exceeded the 10 request(s) every 1 minute(s)")가 자주 난다. 12/23 임시 Worker 실험에서 로컬에서는 200 인 같은 키가 몇 초 사이·데이터센터(NRT·HKG)마다 429·200 을 오갔다. 응답에 `x-request-id` 가 있어 OpenAI API 가 직접 막은 것이고, 우리 호출은 시간당 1번이라 Worker 가 나눠 쓰는 나가는 IP 단위로 세는 것으로 본다(무료 플랜은 고정 IP 없음). 그래서 429 는 다시 부르고, 끝까지 막히면 알리지 않는다. 12/23 부터 운영 `OPENAI_ADMIN_KEY` 는 `0`(꺼짐) — 다시 켜려면 이 수정이 배포된 뒤 키를 넣는다.
+- OpenAI 비용 데이터가 얼마나 늦게 반영되는지는 문서에 없다. OpenAI 메일 알림도 계속 켜 둔다.
+
+## 수동 확인 (키가 없을 때만, 매일 18시, 알림 8)
+
+`CF_ANALYTICS_TOKEN` 이 없으면(`0`) 알림 8 은 자동으로 판단하지 않는다. 그때는 Cloudflare 대시보드 → D1 → `neutsaeng-db` → Metrics 에서 오늘 읽기·쓰기 행 수를 본다(`npx cf d1 insights databases --since <오늘 UTC 0시>` 로도 볼 수 있다). 한도(읽기 500만, 쓰기 10만)의 20% 이상이면 Paid 전환을 검토한다. 하루 요약에도 "자동 조회 꺼짐"으로 이 확인이 다시 적힌다.
 
 ## 백업 (1/1, 설계 문서 10절)
 
@@ -112,5 +133,4 @@ npx cf d1 query <D1_DATABASE_ID> --sql "SELECT * FROM results"
 ## 아직 남은 것
 
 - **공유 증폭(K)**: 지금은 공유 페이지 열람(`/s/:id`)만 센다. 공유 API 가 생기면 링크 생성은 그 핸들러에서 `recordShare(env, "link_created")`, 공유로 들어온 가입은 `recordShare(env, "signup")` 을 부른다. 열람 수에는 메신저 미리보기 봇 요청도 섞인다.
-- **기능 스위치**: 알림 5의 조치("AI 스위치 끄기")는 기능 스위치가 생겨야 배포 없이 할 수 있다(`api.ts` TODO).
 - **새 API 경로**: `src/worker/metrics.ts` 의 `KNOWN_ROUTES` 에 추가해야 경로별로 보인다(아니면 `/api/other` 로 묶인다).

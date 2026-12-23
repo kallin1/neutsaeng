@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getCopy } from "./copy.ts";
+import { COPY_CLAIM_TTL_MS, COPY_WAIT_TRIES, getCopy } from "./copy.ts";
 import { createTestD1, type TestD1 } from "./d1-sqlite.test-helper.ts";
 import type { AiServiceDeps } from "./deps.ts";
 import { PREGEN_CLAIM_TTL_MS, runPregen } from "./pregen.ts";
-import { getAiUsed, touchLastSeen } from "./store.ts";
+import { getAiUsed } from "./store.ts";
 
 // 2026-12-24 12:00 KST = 03:00 UTC
 const NOW = new Date(Date.UTC(2026, 11, 24, 3));
@@ -62,16 +62,6 @@ describe("마이그레이션", () => {
 			(r) => r.name,
 		);
 		expect(names).toEqual(expect.arrayContaining(["copies", "pregen_copies", "last_seen", "pregen_metrics", "ai_usage"]));
-	});
-});
-
-describe("touchLastSeen", () => {
-	it("날짜가 바뀔 때만 앞으로 간다", async () => {
-		addUser("a", { lastSeen: null });
-		await touchLastSeen(db.d1, "a", "2026-12-23");
-		await touchLastSeen(db.d1, "a", TODAY);
-		await touchLastSeen(db.d1, "a", "2026-12-22");
-		expect(db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = 'a'").get()).toEqual({ judge_date: TODAY });
 	});
 });
 
@@ -305,5 +295,160 @@ describe("getCopy", () => {
 		expect(await getCopy(d, "u", "2026-12-25")).toBeNull();
 		expect(await getCopy(d, "nobody", TODAY)).toBeNull();
 		expect(d.fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe("getCopy 동시 요청과 하루 상한", () => {
+	const later = <T>(ms: number, value: () => T) => new Promise<T>((resolve) => setTimeout(() => resolve(value()), ms));
+	const claimRow = (id: string) => db.sql.prepare("SELECT * FROM copy_claims WHERE user_id = ?").get(id);
+
+	it("같은 사람이 동시에 두 번 요청해도 AI 는 한 번만 부르고 둘 다 같은 문구", async () => {
+		addUser("u");
+		addCheck("u", TODAY, "손가락 아픔");
+		const d = deps(() => later(30, () => aiBody({ text: "한 번만 만든 칭찬", meme: null })), { sleep: (ms) => later(ms / 50, () => undefined) });
+		const [a, b] = await Promise.all([getCopy(d, "u", TODAY), getCopy(d, "u", TODAY)]);
+		expect(d.fetch).toHaveBeenCalledTimes(1);
+		expect(a).toEqual(b);
+		expect(a?.text).toBe("한 번만 만든 칭찬");
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+		expect(claimRow("u")).toBeUndefined();
+	});
+
+	it("기다려도 저장되지 않으면 AI 없이 대체 문구를 보여 주고 저장하지 않는다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		db.sql.prepare("INSERT INTO copy_claims (user_id, judge_date, claimed_at) VALUES (?, ?, ?)").run("u", TODAY, NOW.getTime() - 1000);
+		const sleep = vi.fn(async () => undefined);
+		const d = deps(async () => aiBody({ text: "x", meme: null }), { sleep });
+		const copy = await getCopy(d, "u", TODAY);
+		expect(copy).toMatchObject({ kind: "praise", source: "common", reason: "ai_off" });
+		expect(sleep).toHaveBeenCalledTimes(COPY_WAIT_TRIES);
+		expect(d.fetch).not.toHaveBeenCalled();
+		expect(db.sql.prepare("SELECT * FROM copies WHERE user_id = ?").get("u")).toBeUndefined();
+	});
+
+	it("잡은 지 오래됐으면(앞 요청이 죽음) 다시 잡아 만든다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		db.sql.prepare("INSERT INTO copy_claims (user_id, judge_date, claimed_at) VALUES (?, ?, ?)").run("u", TODAY, NOW.getTime() - COPY_CLAIM_TTL_MS);
+		const d = deps(async () => aiBody({ text: "다시 만든 칭찬", meme: null }));
+		expect(await getCopy(d, "u", TODAY)).toMatchObject({ text: "다시 만든 칭찬", source: "ai" });
+		expect(claimRow("u")).toBeUndefined();
+	});
+
+	it("상한이 1이면 여러 사람이 동시에 요청해도 AI 는 한 번만 부른다", async () => {
+		for (const id of ["a", "b", "c"]) {
+			addUser(id);
+			addCheck(id, TODAY);
+		}
+		const d = deps(() => later(10, () => aiBody({ text: "칭찬", meme: null })), { aiCap: 1 });
+		const copies = await Promise.all(["a", "b", "c"].map((id) => getCopy(d, id, TODAY)));
+		expect(d.fetch).toHaveBeenCalledTimes(1);
+		expect(copies.filter((c) => c?.source === "ai")).toHaveLength(1);
+		expect(copies.filter((c) => c?.reason === "ai_off")).toHaveLength(2);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+
+	it("AI 를 부르지 못한 요청(상한 0)은 호출 수를 늘리지 않는다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		const d = deps(async () => aiBody({ text: "x", meme: null }), { aiCap: 0 });
+		expect(await getCopy(d, "u", TODAY)).toMatchObject({ source: "common", reason: "ai_off" });
+		expect(await getAiUsed(db.d1, TODAY)).toBe(0);
+	});
+
+	it("AI 가 실패해도 부른 1회는 센다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		await getCopy(deps(async () => new Response("err", { status: 500 })), "u", TODAY);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+
+	it("사전 생성과 조회 시점 생성이 겹쳐도 상한을 넘지 않는다", async () => {
+		addUser("p");
+		addUser("v");
+		addCheck("v", TODAY);
+		const d = deps(() => later(10, () => pregenOk()), { aiCap: 1 });
+		await Promise.all([runPregen(d), getCopy(d, "v", TODAY)]);
+		expect(d.fetch).toHaveBeenCalledTimes(1);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+
+	it("사전 생성은 미리 뺀 몫 중 잡지 못한 사람만큼 돌려놓는다", async () => {
+		addUser("u");
+		const d = deps(async () => pregenOk());
+		const [a, b] = await Promise.all([runPregen(d), runPregen(d)]);
+		expect(a.processed + b.processed).toBe(1);
+		expect(await getAiUsed(db.d1, TODAY)).toBe(1);
+	});
+});
+
+describe("베팅 현황", () => {
+	function addBettor(id: string, name: string) {
+		db.sql.prepare("INSERT INTO users (id, display_name, created_at) VALUES (?, ?, 0)").run(id, name);
+	}
+
+	function addBet(ownerId: string, bettorId: string | null, pick: "success" | "fail", at: number, goalRound = 0) {
+		db.sql
+			.prepare("INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?)")
+			.run(ownerId, bettorId, goalRound, pick, at);
+	}
+
+	const setDeadline = (id: string, date: string) => db.sql.prepare("UPDATE goals SET bet_deadline_date = ? WHERE user_id = ?").run(date, id);
+
+	function promptData(d: ReturnType<typeof deps>, call = 0): { bets: unknown } {
+		const body = JSON.parse((d.fetch.mock.calls[call]![1] as RequestInit).body as string) as { input: { content: string }[] };
+		return JSON.parse(body.input.at(-1)!.content) as { bets: unknown };
+	}
+
+	/** 사람 다섯이 건다: 탈퇴(이름 없음), 기본 이름, 이름 셋(최근 순 다솜·나래·가람). 고치기 전 목표에 건 사람은 세지 않는다. */
+	function addBets(ownerId: string) {
+		for (const [id, name] of [["b1", "가람"], ["b2", "나래"], ["b3", "다솜"], ["b4", "참여자"], ["b5", "라온"]] as const) addBettor(id, name);
+		addBet(ownerId, "b1", "success", 1);
+		addBet(ownerId, "b2", "fail", 2);
+		addBet(ownerId, "b3", "success", 3);
+		addBet(ownerId, "b4", "fail", 4);
+		addBet(ownerId, null, "fail", 5);
+		db.sql.prepare("UPDATE goals SET edited_at = 1 WHERE user_id = ?").run(ownerId);
+		db.sql.prepare("UPDATE bets SET goal_round = 1 WHERE owner_id = ?").run(ownerId);
+		addBet(ownerId, "b5", "success", 9, 0);
+	}
+
+	const expected = { success: 2, fail: 3, bettorNames: ["다솜", "나래", "가람"] };
+
+	it("사전 생성은 베팅 마감일이 지난 사람만 지금 목표에 건 베팅 수와 최근 이름 셋을 넣는다", async () => {
+		addUser("closed");
+		setDeadline("closed", "2026-12-23");
+		addBets("closed");
+		const d = deps(async () => pregenOk());
+		await runPregen(d);
+		expect(promptData(d).bets).toEqual(expected);
+	});
+
+	it("사전 생성은 베팅 마감일 당일(아직 바뀔 수 있음)이면 넣지 않는다", async () => {
+		addUser("open");
+		setDeadline("open", TODAY);
+		addBets("open");
+		const d = deps(async () => pregenOk());
+		await runPregen(d);
+		expect(promptData(d).bets).toBeNull();
+	});
+
+	it("조회 시점 생성은 마감 전이어도 지금 값을 넣는다", async () => {
+		addUser("u");
+		setDeadline("u", "2026-12-26");
+		addBets("u");
+		addCheck("u", TODAY);
+		const d = deps(async () => aiBody({ text: "새 칭찬", meme: null }));
+		expect(await getCopy(d, "u", TODAY)).toMatchObject({ source: "ai" });
+		expect(promptData(d).bets).toEqual(expected);
+	});
+
+	it("건 사람이 없으면 넣지 않는다", async () => {
+		addUser("u");
+		addCheck("u", TODAY);
+		const d = deps(async () => aiBody({ text: "새 칭찬", meme: null }));
+		await getCopy(d, "u", TODAY);
+		expect(promptData(d).bets).toBeNull();
 	});
 });

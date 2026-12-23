@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestD1, type TestD1 } from "./ai/d1-sqlite.test-helper.ts";
 import { clearAlertMemory, errorSignature } from "./alert.ts";
+import { SEASON_LAST_DAY } from "../shared/day.ts";
 import type { AppEnv } from "./env.ts";
+import { judgeDay } from "./judge.ts";
 import { handleScheduled } from "./scheduled.ts";
 
 // 2026-12-24 12:00 KST = 03:00 UTC (사전 생성 시간대 안)
@@ -234,6 +236,73 @@ describe("시즌 결과 집계(12/31 확정 때)", () => {
 		await handleScheduled(controller(JUDGE_CRON, LAST_JUDGE_AT), env());
 		await handleScheduled(controller(JUDGE_CRON, LAST_JUDGE_AT), env());
 		expect(resultsOf()).toEqual([{ user_id: "a", success_days: 1, joined_days: 2, computed_at: LAST_JUDGE_AT }]);
+	});
+
+	describe("베팅 수", () => {
+		function addBettor(id: string) {
+			db.sql.prepare("INSERT INTO users (id, display_name, created_at) VALUES (?, ?, 0)").run(id, `이름${id}`);
+		}
+
+		function addBet(owner: string, bettor: string, round: 0 | 1, pick: "success" | "fail") {
+			db.sql
+				.prepare("INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)")
+				.run(owner, bettor, round, pick);
+		}
+
+		function betsOf() {
+			return db.sql
+				.prepare("SELECT user_id, bets_success, bets_fail FROM results ORDER BY user_id")
+				.all()
+				.map((r) => ({ ...r }));
+		}
+
+		it("목표를 고치기 전에 건 베팅('목표 바뀜')은 세지 않는다", async () => {
+			addGoalUser("a", "2026-12-22");
+			addGoalUser("b", "2026-12-22");
+			["f1", "f2", "f3"].forEach(addBettor);
+			db.sql.prepare("UPDATE goals SET edited_at = 1 WHERE user_id = 'a'").run();
+			addBet("a", "f1", 0, "success");
+			addBet("a", "f2", 0, "fail");
+			addBet("a", "f1", 1, "fail");
+			addBet("a", "f2", 1, "success");
+			addBet("a", "f3", 1, "success");
+			addBet("b", "f1", 0, "fail");
+			await handleScheduled(controller(JUDGE_CRON, LAST_JUDGE_AT), env());
+			expect(betsOf()).toEqual([
+				{ user_id: "a", bets_success: 2, bets_fail: 1 },
+				{ user_id: "b", bets_success: 0, bets_fail: 1 },
+			]);
+		});
+
+		it("탈퇴한 친구가 건 베팅도 센다", async () => {
+			addGoalUser("a", "2026-12-22");
+			["f1", "f2", "f3"].forEach(addBettor);
+			addBet("a", "f1", 0, "success");
+			addBet("a", "f2", 0, "success");
+			addBet("a", "f3", 0, "fail");
+			db.sql.prepare("DELETE FROM users WHERE id IN ('f1', 'f2')").run();
+			await handleScheduled(controller(JUDGE_CRON, LAST_JUDGE_AT), env());
+			expect(betsOf()).toEqual([{ user_id: "a", bets_success: 2, bets_fail: 1 }]);
+		});
+
+		it("베팅이 없으면 0, 0", async () => {
+			addGoalUser("a", "2026-12-31");
+			await handleScheduled(controller(JUDGE_CRON, LAST_JUDGE_AT), env());
+			expect(betsOf()).toEqual([{ user_id: "a", bets_success: 0, bets_fail: 0 }]);
+		});
+
+		it("다시 돌아도 같은 값으로 덮어쓴다", async () => {
+			addGoalUser("a", "2026-12-22");
+			addBettor("f1");
+			addBettor("f2");
+			addBet("a", "f1", 0, "success");
+			addBet("a", "f2", 0, "fail");
+			// 완료 기록 때문에 cron 은 다시 돌지 않으므로 판정 함수를 직접 두 번 부른다.
+			await judgeDay(db.d1, SEASON_LAST_DAY, LAST_JUDGE_AT);
+			await judgeDay(db.d1, SEASON_LAST_DAY, LAST_JUDGE_AT);
+			expect(betsOf()).toEqual([{ user_id: "a", bets_success: 1, bets_fail: 1 }]);
+			expect(db.sql.prepare("SELECT COUNT(*) AS n FROM results").get()).toEqual({ n: 1 });
+		});
 	});
 
 	it("12/31 이 아닌 날에는 결과를 쓰지 않는다", async () => {

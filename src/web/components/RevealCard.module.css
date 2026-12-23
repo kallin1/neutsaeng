@@ -1,0 +1,295 @@
+.wrap {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap);
+}
+
+.controls {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+}
+
+.replay {
+	min-height: 44px;
+	padding: 0 var(--gap-sm);
+	margin-left: calc(-1 * var(--gap-sm));
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	font-size: var(--fs-body-sm);
+	font-weight: 700;
+	color: var(--text-sub);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+/* 다시 보기가 숨어 있어도 오른쪽 끝에 둔다 */
+.sound {
+	margin-left: auto;
+	margin-right: calc(-1 * var(--gap-sm));
+	width: 44px;
+	height: 44px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	color: var(--text-sub);
+}
+
+.sound[aria-pressed="true"] {
+	color: var(--text-muted);
+}
+
+.root {
+	position: relative;
+	perspective: 900px;
+}
+
+.flipper {
+	display: grid;
+	transform-style: preserve-3d;
+	transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.open .flipper {
+	transform: rotateY(180deg);
+}
+
+/* 두 면을 같은 칸에 겹쳐 열려도 높이가 그대로다 */
+.face {
+	grid-area: 1 / 1;
+	-webkit-backface-visibility: hidden;
+	backface-visibility: hidden;
+}
+
+.back {
+	transform: rotateY(180deg);
+}
+
+/* 열면 문구를 읽히려고 옮긴 포커스라 테두리는 그리지 않는다(전역 :focus-visible 보다 앞서게) */
+.back:focus-visible {
+	outline: none;
+}
+
+.front {
+	min-height: 160px;
+	min-width: 0;
+	border: var(--border-thick);
+	box-shadow: var(--shadow-lg);
+	padding: var(--pad-card);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--gap-sm);
+	color: var(--ink);
+	cursor: pointer;
+}
+
+.front:disabled {
+	cursor: default;
+}
+
+.praise .front {
+	background: var(--pink);
+	border-radius: var(--radius-lg);
+}
+
+.roast .front {
+	background: var(--orange);
+	border-radius: var(--radius-sheet);
+}
+
+.label {
+	font-size: var(--fs-caption);
+	font-weight: 900;
+}
+
+.hint {
+	font-family: var(--font-display);
+	font-size: var(--fs-h2);
+}
+
+.front:disabled .hint {
+	font-family: var(--font-body);
+	font-size: var(--fs-body);
+	font-weight: 700;
+}
+
+/* 흔들림은 잠깐씩만 해서 계속 떨리는 화면이 되지 않게 한다 */
+.shaking {
+	animation: shake 2.2s ease-in-out 0.3s infinite;
+}
+
+@keyframes shake {
+	0%,
+	30%,
+	100% {
+		transform: none;
+	}
+	5% {
+		transform: translateX(-3px) rotate(-3deg);
+	}
+	10% {
+		transform: translateX(3px) rotate(3deg);
+	}
+	15% {
+		transform: translateX(-3px) rotate(-3deg);
+	}
+	20% {
+		transform: translateX(3px) rotate(3deg);
+	}
+	25% {
+		transform: translateX(-1px) rotate(-1deg);
+	}
+}
+
+.burst {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.star {
+	position: absolute;
+	left: var(--x);
+	top: var(--y);
+	width: var(--size);
+	height: var(--size);
+	margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+	clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+	background: var(--color);
+	opacity: 0;
+	animation: twinkle 0.8s ease-out var(--delay) both;
+}
+
+@keyframes twinkle {
+	0% {
+		opacity: 0;
+		transform: scale(0.2);
+	}
+	30% {
+		opacity: 1;
+		transform: scale(1.15);
+	}
+	60% {
+		opacity: 1;
+		transform: scale(0.9);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(0.3);
+	}
+}
+
+/* 움직임 줄이기용 제자리 조각. 카드 안 변형(흔들림·뒤집기)과 무관하게 화면 전체에 보이도록 body 에 붙는다 */
+.stillLayer {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.paper {
+	position: absolute;
+	left: var(--left);
+	top: var(--top);
+	width: 8px;
+	height: 12px;
+	border-radius: 2px;
+	background: var(--color);
+	transform: rotate(var(--rot));
+	opacity: 0;
+	animation: appearA var(--dur) linear var(--delay) both;
+}
+
+.clap {
+	position: absolute;
+	left: var(--left);
+	top: var(--top);
+	font-size: 32px;
+	line-height: 1;
+	transform: rotate(var(--rot));
+	opacity: 0;
+	animation: appearA var(--dur) linear var(--delay) both;
+}
+
+/* 움직임에 민감한 사람용: 누르면 열리고 효과가 보이는 건 그대로, 흔들림·뒤집기·튀는 움직임만 뺀다 */
+@media (prefers-reduced-motion: reduce) {
+	.shaking {
+		animation: none;
+	}
+
+	.flipper,
+	.open .flipper,
+	.back {
+		transform: none;
+		transition: none;
+	}
+
+	.face {
+		transition: opacity 0.15s linear;
+	}
+
+	.back {
+		opacity: 0;
+	}
+
+	.open .back {
+		opacity: 1;
+	}
+
+	.open .front {
+		opacity: 0;
+		visibility: hidden;
+	}
+
+	/* 효과는 그 자리에서 투명도로만 */
+	.star {
+		animation-name: appearA;
+	}
+
+	.roast :global([data-stamp])::after {
+		content: "";
+		position: absolute;
+		inset: -8px;
+		border: 3px solid var(--orange);
+		border-radius: var(--radius-sm);
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.stampFlashA :global([data-stamp])::after {
+		animation: appearA 0.9s linear;
+	}
+
+	.stampFlashB :global([data-stamp])::after {
+		animation: appearB 0.9s linear;
+	}
+}
+
+@keyframes appearA {
+	0%,
+	100% {
+		opacity: 0;
+	}
+	20%,
+	70% {
+		opacity: 1;
+	}
+}
+
+@keyframes appearB {
+	0%,
+	100% {
+		opacity: 0;
+	}
+	20%,
+	70% {
+		opacity: 1;
+	}
+}

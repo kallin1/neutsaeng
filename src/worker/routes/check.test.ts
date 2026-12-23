@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 function env(): AppEnv {
-	return { DB: db.d1, APP_ORIGIN: PROD, DEV_MODE: "0", SESSION_SIGNING_KEY: "test-signing-key" } as unknown as AppEnv;
+	return { DB: db.d1, APP_ORIGIN: PROD, SESSION_SIGNING_KEY: "test-signing-key" } as unknown as AppEnv;
 }
 
 async function userWithGoal(startDate = "2026-12-22"): Promise<string> {
@@ -105,11 +105,5 @@ describe("POST /api/check", () => {
 
 	it("로그인하지 않았으면 401", async () => {
 		expect(await send({}, undefined, AT)).toEqual({ status: 401, body: { ok: false, error: "unauthorized" } });
-	});
-
-	it("체크하면 마지막 접속 판정일을 적는다(사전 생성 대상 선정용)", async () => {
-		const userId = await userWithGoal();
-		await send({}, userId, AT);
-		expect(db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = ?").get(userId)).toEqual({ judge_date: "2026-12-24" });
 	});
 });

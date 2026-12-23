@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 function env(origin = PROD): AppEnv {
-	return { DB: db.d1, APP_ORIGIN: origin, DEV_MODE: origin === LOCAL ? "1" : "0", SESSION_SIGNING_KEY: "test-signing-key" } as unknown as AppEnv;
+	return { DB: db.d1, APP_ORIGIN: origin, SESSION_SIGNING_KEY: "test-signing-key" } as unknown as AppEnv;
 }
 
 async function sessionCookie(userId: string, origin = PROD): Promise<string> {
@@ -27,11 +27,17 @@ function get(cookie?: string): Request {
 }
 
 describe("GET /api/me", () => {
-	it("로그인한 사용자의 표시 이름과 제공자", async () => {
-		const userId = await createUser(db.d1, "google", "g-1", new Date());
+	it("계정 정보만 준다(홈 데이터는 /api/home)", async () => {
+		const userId = await createUser(db.d1, "google", "g-1", new Date("2026-12-24T21:00:00+09:00"));
 		const res = await handleMe(get(await sessionCookie(userId)), env());
 		expect(res.status).toBe(200);
-		expect(await res.json()).toMatchObject({ ok: true, user: { displayName: "참여자", provider: "google" }, goal: null });
+		expect(await res.json()).toEqual({ ok: true, user: { displayName: "참여자", provider: "google", joinedDate: "2026-12-24" } });
+	});
+
+	it("가입일은 가입 시각의 판정일(새벽 4시 전이면 전날)", async () => {
+		const userId = await createUser(db.d1, "google", "g-joined", new Date("2026-12-24T03:59:59+09:00"));
+		const body = (await (await handleMe(get(await sessionCookie(userId)), env())).json()) as { user: unknown };
+		expect(body.user).toEqual({ displayName: "참여자", provider: "google", joinedDate: "2026-12-23" });
 	});
 
 	it("로그인 안 했으면 401", async () => {
@@ -45,85 +51,8 @@ describe("GET /api/me", () => {
 		expect((await handleMe(get(cookie), env())).status).toBe(401);
 	});
 
-	it("로컬에서 세션이 없으면 개발용 사용자(아직 DB 에 없어도)", async () => {
-		const res = await handleMe(get(), env(LOCAL));
-		expect(await res.json()).toMatchObject({ ok: true, user: { displayName: "개발", provider: null }, goal: null });
-	});
-});
-
-describe("GET /api/me 홈 데이터", () => {
-	const kst = (s: string) => new Date(`${s}+09:00`);
-	const NOW = kst("2026-12-24T21:00:00"); // 판정일 12/24
-
-	async function setup() {
-		const userId = await createUser(db.d1, "kakao", `k-${crypto.randomUUID()}`, NOW);
-		db.sql
-			.prepare(
-				"INSERT INTO goals (user_id, text, start_date, end_date, bet_deadline_date, created_at, updated_at) VALUES (?, '매일 기타', '2026-12-22', '2026-12-31', '2026-12-26', 0, 0)",
-			)
-			.run(userId);
-		return userId;
-	}
-	const check = (u: string, d: string, note: string | null = null) =>
-		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at, note) VALUES (?, ?, 1, ?)").run(u, d, note);
-	const judge = (u: string, d: string, ok: boolean) =>
-		db.sql.prepare("INSERT INTO judgments (user_id, judge_date, success) VALUES (?, ?, ?)").run(u, d, ok ? 1 : 0);
-	const copy = (u: string, d: string, kind: string, text: string) =>
-		db.sql
-			.prepare("INSERT INTO copies (user_id, judge_date, kind, text, fallback, created_at, source) VALUES (?, ?, ?, ?, 0, 0, 'ai')")
-			.run(u, d, kind, text);
-
-	async function me(userId: string, now = NOW) {
-		const cookie = (await issueSession(env(), userId, now)).map((c) => c.split(";")[0]).join("; ");
-		const res = await handleMe(get(cookie), env(), now);
-		return (await res.json()) as Record<string, unknown>;
-	}
-
-	it("목표·지난 결과·어제 실패와 이미 보여준 돌려까기", async () => {
-		const u = await setup();
-		judge(u, "2026-12-22", true);
-		judge(u, "2026-12-23", false);
-		copy(u, "2026-12-23", "roast", "어제는 쉬었대요");
-		expect(await me(u)).toMatchObject({
-			today: "2026-12-24",
-			goal: { text: "매일 기타", startDate: "2026-12-22", joinedDays: 10, editableToday: true },
-			todayCheck: null,
-			todayCopy: null,
-			results: { "2026-12-22": "success", "2026-12-23": "fail" },
-			yesterdayFail: { judgeDate: "2026-12-23", roast: { kind: "roast", text: "어제는 쉬었대요", source: "ai" } },
-		});
-	});
-
-	it("오늘 체크와 이미 보여준 칭찬. 어제 성공이면 yesterdayFail 은 null", async () => {
-		const u = await setup();
-		check(u, "2026-12-23");
-		check(u, "2026-12-24", "20분 쳤다");
-		copy(u, "2026-12-24", "praise", "기타 장인");
-		expect(await me(u)).toMatchObject({
-			todayCheck: { judgeDate: "2026-12-24", checkedAt: 1, note: "20분 쳤다" },
-			todayCopy: { kind: "praise", text: "기타 장인" },
-			// 12/23 은 아직 판정 전이지만 체크했으니 성공
-			results: { "2026-12-22": "fail", "2026-12-23": "success" },
-			yesterdayFail: null,
-		});
-	});
-
-	it("어제 실패인데 돌려까기를 아직 안 봤으면 roast 는 null", async () => {
-		const u = await setup();
-		judge(u, "2026-12-23", false);
-		expect((await me(u)).yesterdayFail).toEqual({ judgeDate: "2026-12-23", roast: null });
-	});
-
-	it("판정일 경계: 12/25 03:59:59 는 아직 12/24, 04:00:00 부터 12/25", async () => {
-		const u = await setup();
-		expect((await me(u, kst("2026-12-25T03:59:59"))).today).toBe("2026-12-24");
-		expect((await me(u, kst("2026-12-25T04:00:00"))).today).toBe("2026-12-25");
-	});
-
-	it("홈을 열면 마지막 접속 판정일을 적는다", async () => {
-		const u = await setup();
-		await me(u);
-		expect(db.sql.prepare("SELECT judge_date FROM last_seen WHERE user_id = ?").get(u)).toEqual({ judge_date: "2026-12-24" });
+	it("로컬에서도 세션이 없으면 401", async () => {
+		expect((await handleMe(get(), env(LOCAL))).status).toBe(401);
 	});
 });
 
@@ -171,22 +100,5 @@ describe("PATCH /api/me", () => {
 			env(),
 		);
 		expect(res.status).toBe(401);
-	});
-});
-
-describe("GET /api/me 저장된 문구 스타일", () => {
-	it("오늘 칭찬의 스타일(note·meme)도 함께 준다", async () => {
-		const now = new Date("2026-12-24T21:00:00+09:00");
-		const u = await createUser(db.d1, "kakao", "k-style", now);
-		db.sql
-			.prepare("INSERT INTO goals (user_id, text, start_date, end_date, created_at, updated_at) VALUES (?, '매일 기타', '2026-12-22', '2026-12-31', 0, 0)")
-			.run(u);
-		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at, note) VALUES (?, '2026-12-24', 1, '20분')").run(u);
-		db.sql
-			.prepare("INSERT INTO copies (user_id, judge_date, kind, text, fallback, created_at, source, style) VALUES (?, '2026-12-24', 'praise', '인정', 0, 0, 'ai', 'meme')")
-			.run(u);
-		const cookie = (await issueSession(env(), u, now)).map((c) => c.split(";")[0]).join("; ");
-		const body = (await (await handleMe(get(cookie), env(), now)).json()) as { todayCopy: unknown };
-		expect(body.todayCopy).toEqual({ kind: "praise", text: "인정", source: "ai", style: "meme" });
 	});
 });

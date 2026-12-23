@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiFetch, fetchMe, withdraw } from "./session.ts";
+import type { AccountView } from "../shared/me.ts";
+import { accountAfter, apiFetch, fetchMe, loadAccount, logout, rememberDisplayName, withdraw } from "./session.ts";
 
 /** 경로별로 차례대로 줄 응답 상태 */
 function stubFetch(responses: Record<string, number[]>) {
@@ -39,16 +40,56 @@ describe("apiFetch", () => {
 });
 
 describe("fetchMe", () => {
-	it("로그인했으면 내 정보, 아니면 null", async () => {
+	it("로그인했으면 내 정보", async () => {
 		stubFetch({ "/api/me": [200] });
-		expect(await fetchMe()).toEqual({ displayName: "참여자", provider: "kakao" });
-		stubFetch({ "/api/me": [401], "/auth/refresh": [401] });
-		expect(await fetchMe()).toBeNull();
+		expect(await fetchMe()).toEqual({ ok: true, user: { displayName: "참여자", provider: "kakao" } });
 	});
 
-	it("네트워크 오류도 null", async () => {
+	it("세션 갱신까지 실패한 401 은 unauthorized", async () => {
+		stubFetch({ "/api/me": [401], "/auth/refresh": [401] });
+		expect(await fetchMe()).toEqual({ ok: false, error: "unauthorized" });
+	});
+
+	it("5xx 는 server, 네트워크 오류는 network", async () => {
+		stubFetch({ "/api/me": [503] });
+		expect(await fetchMe()).toEqual({ ok: false, error: "server" });
 		vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
-		expect(await fetchMe()).toBeNull();
+		expect(await fetchMe()).toEqual({ ok: false, error: "network" });
+	});
+});
+
+describe("accountAfter", () => {
+	const before: AccountView = { displayName: "참여자", provider: "kakao", joinedDate: "2026-12-23" };
+	const after: AccountView = { ...before, displayName: "지훈" };
+
+	it("받았으면 새 값", () => {
+		expect(accountAfter({ ok: true, user: after }, before)).toEqual(after);
+		expect(accountAfter({ ok: true, user: after }, null)).toEqual(after);
+	});
+
+	it("로그인 안 됨이면 받아 둔 값이 있어도 null", () => {
+		expect(accountAfter({ ok: false, error: "unauthorized" }, before)).toBeNull();
+	});
+
+	it("일시적 오류면 받아 둔 값, 처음 들어올 때는 null", () => {
+		for (const error of ["server", "network"] as const) {
+			expect(accountAfter({ ok: false, error }, before)).toEqual(before);
+			expect(accountAfter({ ok: false, error }, null)).toBeNull();
+		}
+	});
+});
+
+describe("loadAccount", () => {
+	it("일시적 오류면 앞서 받은 값(저장한 이름 반영), 로그아웃한 뒤에는 없다", async () => {
+		stubFetch({ "/api/me": [200, 503, 503, 503], "/auth/logout": [200] });
+		const first = await loadAccount();
+		expect(first).toEqual({ displayName: "참여자", provider: "kakao" });
+		expect(await loadAccount()).toEqual(first);
+		// 이름을 저장한 뒤 revalidate 가 실패해도 새 이름
+		rememberDisplayName("지훈");
+		expect(await loadAccount()).toEqual({ ...first, displayName: "지훈" });
+		await logout();
+		expect(await loadAccount()).toBeNull();
 	});
 });
 

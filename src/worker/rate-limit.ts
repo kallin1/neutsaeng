@@ -1,0 +1,76 @@
+import { routeLabel } from "./metrics.ts";
+
+/**
+ * 요청 수 제한. Cloudflare Rate Limiting 바인딩(데이터센터별 메모리 카운터)을 쓴다. D1 을 쓰지 않아 요청마다 비용이 늘지 않는다.
+ * 기준 수치는 cloudflare.config.ts 의 RL_* 바인딩에 있다. 세 단계로 본다.
+ *   - IP: /api·/auth·/s 전부(감시용 /api/health 제외). 통신사 NAT 로 여러 사람이 IP 하나를 쓰므로 넉넉하게.
+ *   - 계정: 로그인한 사람의 /api 요청.
+ *   - 엄격: 체크·베팅(POST /api/check, POST /api/bets)은 계정당 더 적게.
+ * 바인딩이 없거나 오류가 나면 막지 않는다(제한 때문에 서비스가 멈추지 않게).
+ */
+
+export type Limiter = { limit(options: { key: string }): Promise<{ success: boolean }> };
+
+export type RateLimitEnv = {
+	RL_IP?: Limiter;
+	RL_USER?: Limiter;
+	RL_STRICT?: Limiter;
+};
+
+export type LimitedBy = "ip" | "user" | "strict";
+
+/** 감시용 경로는 외부 감시가 자주 부르므로 세지 않는다. */
+export function isExempt(pathname: string): boolean {
+	return pathname === "/api/health" || pathname === "/api/health/cron";
+}
+
+/** 체크·베팅: 계정당 더 엄격하게 센다. */
+export function isStrict(method: string, pathname: string): boolean {
+	return method === "POST" && (pathname === "/api/check" || pathname === "/api/bets");
+}
+
+async function allowed(limiter: Limiter | undefined, name: LimitedBy, key: string): Promise<boolean> {
+	if (!limiter) return true;
+	try {
+		return (await limiter.limit({ key })).success;
+	} catch (e) {
+		// 막지는 않지만 제한이 꺼진 것과 같으니 로그로 드러낸다(키는 남기지 않는다).
+		console.error(JSON.stringify({ event: "rate_limit.error", limiter: name, error: e instanceof Error ? e.message : "unknown" }));
+		return true;
+	}
+}
+
+/**
+ * 막아야 하면 무엇에 걸렸는지, 아니면 null.
+ * userId 는 세션 확인이 필요할 때만 부른다(IP 에서 이미 걸리면 서명 확인을 하지 않는다).
+ */
+export async function checkRateLimit(
+	env: RateLimitEnv,
+	req: { method: string; pathname: string; ip: string | null },
+	userId: () => Promise<string | null>,
+): Promise<LimitedBy | null> {
+	if (isExempt(req.pathname)) return null;
+	if (!(await allowed(env.RL_IP, "ip", `ip:${req.ip ?? "unknown"}`))) return "ip";
+	if (!req.pathname.startsWith("/api/")) return null;
+
+	const id = await userId();
+	if (!id) return null; // 로그인 안 한 요청은 핸들러가 401 로 돌려보내거나(공유 페이지 조회) IP 로만 센다.
+	if (!(await allowed(env.RL_USER, "user", `user:${id}`))) return "user";
+	if (isStrict(req.method, req.pathname) && !(await allowed(env.RL_STRICT, "strict", `strict:${id}`))) return "strict";
+	return null;
+}
+
+export const RETRY_AFTER_SECONDS = 60;
+
+/** 429. 어떤 기준에 걸렸는지는 응답에 넣지 않는다. */
+export function tooManyRequests(): Response {
+	return new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
+		status: 429,
+		headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "retry-after": String(RETRY_AFTER_SECONDS) },
+	});
+}
+
+/** 로그에는 경로 종류와 기준만 남긴다(IP·사용자 ID 는 남기지 않는다). */
+export function logRateLimited(pathname: string, by: LimitedBy): void {
+	console.log(JSON.stringify({ event: "rate_limit.hit", route: routeLabel(pathname), by }));
+}

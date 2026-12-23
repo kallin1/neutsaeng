@@ -1,10 +1,12 @@
 import type { AppEnv } from "./env.ts";
-import { notFound } from "./http.ts";
+import { notFound, withSecurityHeaders } from "./http.ts";
 import { recordRequest } from "./metrics.ts";
+import { checkRateLimit, logRateLimited, tooManyRequests } from "./rate-limit.ts";
 import { handleApi } from "./routes/api.ts";
 import { handleAuth } from "./routes/auth.ts";
 import { handleShare } from "./routes/share.ts";
 import { handleScheduled } from "./scheduled.ts";
+import { getSessionUserId } from "./session.ts";
 
 // 정적 파일이 먼저 나가고, /api/* /auth/* /s/* 만 이 Worker 가 먼저 받는다(cloudflare.config.ts 의 assets.runWorkerFirst).
 export default {
@@ -15,7 +17,7 @@ export default {
 		const done = (status: number) =>
 			recordRequest(env, { pathname: url.pathname, method: request.method, status, ms: Date.now() - startedAt });
 		try {
-			const res = await route(request, env, url);
+			const res = withSecurityHeaders(await route(request, env, url));
 			done(res.status);
 			return res;
 		} catch (error) {
@@ -30,12 +32,21 @@ export default {
 	},
 } satisfies ExportedHandler<AppEnv>;
 
-function route(request: Request, env: AppEnv, url: URL): Promise<Response> {
+async function route(request: Request, env: AppEnv, url: URL): Promise<Response> {
 	const { pathname } = url;
+	// 요청 수 제한(IP → 계정 → 체크·베팅). 핸들러보다 먼저 봐서 걸리면 DB 를 건드리지 않는다.
+	const limited = await checkRateLimit(env, { method: request.method, pathname, ip: request.headers.get("cf-connecting-ip") }, () =>
+		getSessionUserId(request, env),
+	);
+	if (limited) {
+		logRateLimited(pathname, limited);
+		return tooManyRequests();
+	}
+
 	if (pathname === "/api" || pathname.startsWith("/api/")) return handleApi(request, env, url);
 	if (pathname === "/auth" || pathname.startsWith("/auth/")) return handleAuth(request, env, url);
 	if (pathname.startsWith("/s/")) return handleShare(request, env, url);
 
 	// 그 밖의 경로는 정적 파일·SPA 로 처리되므로 보통 여기 오지 않는다.
-	return Promise.resolve(notFound());
+	return notFound();
 }

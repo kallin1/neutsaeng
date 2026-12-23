@@ -3,9 +3,12 @@
 
 import { addDays, daysLeft, judgeDateOf } from "../../shared/day.ts";
 import { isWebhookUrl, postDiscord } from "../alert.ts";
-import { WORKER_QUOTA } from "./config.ts";
+import { describeError } from "../alert.ts";
+import { REFORECAST, WORKER_QUOTA } from "./config.ts";
+import { d1Ratio } from "./evaluate.ts";
 import { aiStats, frontendErrorCount, queryEventGroups, requestStats, shareCounts, type EventGroup } from "./queries.ts";
 import { type DayParticipants, reforecast, type Reforecast } from "./reforecast.ts";
+import { type D1Usage, d1Enabled, fetchD1Usage, fetchOpenAiCost, openaiEnabled, type UsageConfig } from "./usage.ts";
 
 const DAY_MS = 86_400_000;
 /** 지금까지 쓴 AI 비용을 더할 기간. 시즌(약 10일)보다 넉넉히. AE 보관은 3개월. */
@@ -27,6 +30,20 @@ export interface SummaryData {
 	copiesBySource: Record<string, number>;
 	aiSpentUsd: number;
 	daysLeft: number;
+	/** 어제 한도 하루 D1 사용량. 꺼짐 = "off", 조회 실패 = 오류 문구 */
+	d1: D1Usage | "off" | { error: string };
+	/** 이번 달 OpenAI 실제 비용(USD). 꺼짐 = "off", 조회 실패 = 오류 문구 */
+	openaiMonthUsd: number | "off" | { error: string };
+}
+
+/** 외부 조회 하나가 실패해도 요약은 보낸다. */
+async function optional<T>(enabled: boolean, get: () => Promise<T>): Promise<T | "off" | { error: string }> {
+	if (!enabled) return "off";
+	try {
+		return await get();
+	} catch (e) {
+		return { error: describeError(e) };
+	}
 }
 
 /** UTC 0시 10분 실행(한국 09:10)일 때만 요약을 보낸다. */
@@ -34,18 +51,28 @@ export function isSummaryRun(now: Date): boolean {
 	return now.getUTCHours() === 0 && now.getUTCMinutes() >= 10 && now.getUTCMinutes() < 20;
 }
 
-export async function collectSummary(db: D1Database, analytics: AnalyticsSQLBinding, now: Date): Promise<SummaryData> {
+export async function collectSummary(
+	db: D1Database,
+	analytics: AnalyticsSQLBinding,
+	now: Date,
+	usage: UsageConfig = {},
+	fetchFn: typeof fetch = fetch,
+): Promise<SummaryData> {
 	const judgeDate = addDays(judgeDateOf(now), -1);
 	const quotaDayEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 	const quotaDayStart = new Date(quotaDayEnd.getTime() - DAY_MS);
 
-	const [events, spentGroups] = await Promise.all([
+	// 1일 09:10 이면 지난달 전체를 본다(어제가 속한 달).
+	const month = new Date(Date.UTC(quotaDayStart.getUTCFullYear(), quotaDayStart.getUTCMonth(), 1));
+	const [events, spentGroups, d1, openaiMonthUsd] = await Promise.all([
 		queryEventGroups(analytics, quotaDayStart, quotaDayEnd),
 		queryEventGroups(analytics, new Date(now.getTime() - SPENT_LOOKBACK_DAYS * DAY_MS), now),
+		optional(d1Enabled(usage), () => fetchD1Usage(usage, quotaDayStart, quotaDayEnd, fetchFn)),
+		optional(openaiEnabled(usage), () => fetchOpenAiCost(usage, month, quotaDayEnd, fetchFn)),
 	]);
 
 	// 하루 1번이라 표를 훑어도 된다(참여자 1만 명 × 10일 ≈ 10만 행).
-	const [history, day, goals, usage, pregen, copies] = await db.batch<Record<string, unknown>>([
+	const [history, day, goals, aiUsage, pregen, copies] = await db.batch<Record<string, unknown>>([
 		db
 			.prepare("SELECT judge_date, COUNT(*) AS n FROM judgments WHERE judge_date >= ? AND judge_date <= ? GROUP BY judge_date ORDER BY judge_date")
 			.bind(addDays(judgeDate, -(HISTORY_DAYS - 1)), judgeDate),
@@ -73,11 +100,13 @@ export async function collectSummary(db: D1Database, analytics: AnalyticsSQLBind
 		checks: Number(dayRow.checks ?? 0),
 		goalsTotal: Number(goalRow.total ?? 0),
 		goalsNew: Number(goalRow.new ?? 0),
-		aiCallsCounted: Number(usage?.results[0]?.calls ?? 0),
+		aiCallsCounted: Number(aiUsage?.results[0]?.calls ?? 0),
 		pregen: pregenRow ? numbersOf(pregenRow, ["judge_date"]) : null,
 		copiesBySource: Object.fromEntries((copies?.results ?? []).map((r) => [String(r.source), Number(r.n)])),
 		aiSpentUsd: aiStats(spentGroups).costUsd,
 		daysLeft: daysLeft(now),
+		d1,
+		openaiMonthUsd,
 	};
 }
 
@@ -120,7 +149,7 @@ export function summaryPayload(d: SummaryData) {
 				`Worker 요청 ${req.total.toLocaleString("en-US")}건 + cron ${WORKER_QUOTA.CRON_INVOCATIONS_PER_DAY} = 한도의 ${((workerUsed / WORKER_QUOTA.DAILY_LIMIT) * 100).toFixed(1)}%`,
 				`5xx ${req.errors5xx}건${req.errorsByRoute.length ? ` (${req.errorsByRoute.slice(0, 3).map((r) => `${r.route} ${r.n}`).join(", ")})` : ""} · 체크 5xx ${req.check5xx}건`,
 				`프론트 오류 ${fe}건`,
-				"D1 읽기·쓰기 사용률은 대시보드에서 확인",
+				d1Line(d.d1),
 			].join("\n"),
 		},
 		{
@@ -132,7 +161,8 @@ export function summaryPayload(d: SummaryData) {
 				`실시간 평균 ${ai.realtimeAvgMs === null ? "-" : `${Math.round(ai.realtimeAvgMs)}ms`}`,
 				`보여준 문구: ${list(d.copiesBySource)} · AI 문구 1건당 ${shownAi > 0 ? usd(ai.costUsd / shownAi) : "-"}`,
 				`사전 생성: ${d.pregen ? list(d.pregen) : "없음"}`,
-				`지금까지 AI 비용 ${usd(d.aiSpentUsd)}`,
+				`지금까지 AI 비용 ${usd(d.aiSpentUsd)} (토큰으로 계산한 추정)`,
+				openaiLine(d.openaiMonthUsd),
 			].join("\n"),
 		},
 		{
@@ -164,14 +194,28 @@ export function summaryPayload(d: SummaryData) {
 	};
 }
 
+function d1Line(d1: SummaryData["d1"]): string {
+	if (d1 === "off") return "D1 읽기·쓰기 사용률은 대시보드에서 확인 (자동 조회 꺼짐)";
+	if ("error" in d1) return `D1 사용량 조회 실패: ${d1.error}`;
+	const n = (x: number) => x.toLocaleString("en-US");
+	return `D1 읽기 ${n(d1.rowsRead)}행 · 쓰기 ${n(d1.rowsWritten)}행 = 한도의 ${(d1Ratio(d1) * 100).toFixed(1)}%`;
+}
+
+function openaiLine(v: SummaryData["openaiMonthUsd"]): string {
+	if (v === "off") return "OpenAI 실제 비용은 대시보드에서 확인 (자동 조회 꺼짐)";
+	if (typeof v === "object") return `OpenAI 실제 비용 조회 실패: ${v.error}`;
+	return `OpenAI 이번 달 실제 비용 $${v.toFixed(2)} / 예산 $${REFORECAST.AI_BUDGET_USD}`;
+}
+
 export async function sendDailySummary(
 	db: D1Database,
 	analytics: AnalyticsSQLBinding,
 	webhookUrl: string | undefined,
 	now: Date,
 	fetchFn: typeof fetch = fetch,
+	usage: UsageConfig = {},
 ): Promise<boolean> {
-	const data = await collectSummary(db, analytics, now);
+	const data = await collectSummary(db, analytics, now, usage, fetchFn);
 	const payload = summaryPayload(data);
 	console.log(JSON.stringify({ event: "monitor.summary", judgeDate: data.judgeDate }));
 	if (!isWebhookUrl(webhookUrl)) return false;
