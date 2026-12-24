@@ -130,6 +130,7 @@
 
 .hint {
 	font-family: var(--font-display);
+	font-weight: var(--fw-display);
 	font-size: var(--fs-h2);
 }
 

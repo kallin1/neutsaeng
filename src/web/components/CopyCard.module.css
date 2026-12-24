@@ -122,6 +122,7 @@
 	right: 10px;
 	text-align: center;
 	font-family: var(--font-display);
+	font-weight: var(--fw-display);
 	font-size: var(--fs-button);
 	line-height: 1.15;
 	color: var(--white);

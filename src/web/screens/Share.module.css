@@ -13,6 +13,7 @@
 
 .goal {
 	font-family: var(--font-display);
+	font-weight: var(--fw-display);
 	font-size: 32px;
 	line-height: 1.15;
 }
@@ -103,6 +104,7 @@
 
 .choiceLabel {
 	font-family: var(--font-display);
+	font-weight: var(--fw-display);
 	font-size: var(--fs-h1);
 }
 
