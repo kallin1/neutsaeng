@@ -115,7 +115,7 @@ export function Account() {
 				</div>
 			</ScreenFooter>
 
-			<BottomSheet open={editing} onClose={() => setEditing(false)} label="이름 바꾸기">
+			<BottomSheet open={editing} onClose={() => setEditing(false)} label="이름 바꾸기" placement="center">
 				<SheetTitle>친구에게 보일 이름</SheetTitle>
 				<TextField id="display-name" label="이름 (10자)" value={draftName} onChange={setDraftName} maxLength={10} accent="muted" />
 				{nameNotice && (
@@ -123,9 +123,12 @@ export function Account() {
 						{nameNotice}
 					</p>
 				)}
-				<button type="button" className={styles.save} onClick={() => void saveName()} disabled={savingName}>
-					{savingName ? "저장 중…" : "저장"}
-				</button>
+				<div className={styles.sheetButtons}>
+					<OutlineButton onClick={() => setEditing(false)}>취소</OutlineButton>
+					<button type="button" className={styles.save} onClick={() => void saveName()} disabled={savingName}>
+						{savingName ? "저장 중…" : "저장"}
+					</button>
+				</div>
 			</BottomSheet>
 
 			<BottomSheet open={leaving} onClose={() => setLeaving(false)} label="탈퇴 확인">
@@ -135,9 +138,7 @@ export function Account() {
 					{provider && ` ${provider} 연결도 함께 끊겨요.`}
 				</SheetText>
 				<div className={styles.sheetButtons}>
-					<button type="button" className={styles.stay} onClick={() => setLeaving(false)}>
-						남을래요
-					</button>
+					<OutlineButton onClick={() => setLeaving(false)}>남을래요</OutlineButton>
 					<button type="button" className={styles.confirmLeave} disabled={withdrawing} onClick={() => void confirmWithdraw()}>
 						탈퇴
 					</button>

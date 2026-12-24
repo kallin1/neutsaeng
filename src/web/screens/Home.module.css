@@ -273,7 +273,7 @@
 	transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.2s ease;
 }
 
-.ctaBtn:hover {
+.ctaBtn:hover:not(:disabled) {
 	filter: brightness(1.03);
 }
 
@@ -370,7 +370,7 @@
 	display: block;
 	height: 8px;
 	border-radius: 999px;
-	background-color: var(--orange);
+	background-color: var(--accent);
 	overflow: hidden;
 }
 
@@ -378,7 +378,6 @@
 	display: block;
 	height: 100%;
 	background-color: var(--pink);
-	border-radius: 999px;
 }
 
 .betCounts {
@@ -388,12 +387,13 @@
 	font-weight: 700;
 }
 
+/* 작은 글자라 막대보다 진한 색 */
 .betSuccess {
 	color: var(--pink-deep);
 }
 
 .betFail {
-	color: var(--orange-deep);
+	color: var(--warn);
 }
 
 .betAsk {

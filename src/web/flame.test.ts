@@ -12,6 +12,15 @@ describe("flameOf", () => {
 		expect(flameOf(6, 6)).toMatchObject({ level: 4, percent: 100, badge: "100% 올클리어!" });
 	});
 
+	it("시즌이 끝나면 진행 중 표현을 쓰지 않는다", () => {
+		for (const n of [0, 1, 3, 5, 6]) {
+			const { badge, copy } = flameOf(n, 6, true);
+			expect(badge + copy).not.toMatch(/중|직전|켜볼까/);
+		}
+		expect(flameOf(3, 6, true)).toMatchObject({ level: 2, percent: 50, badge: "50% 달성" });
+		expect(flameOf(6, 6, true)).toMatchObject({ level: 4, badge: "100% 올클리어!" });
+	});
+
 	it("참여 1일이면 성공하는 순간 올클리어", () => {
 		expect(flameOf(1, 1).level).toBe(4);
 	});

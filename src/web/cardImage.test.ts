@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absoluteUrls, inlineUrls, pickFontFaces } from "./cardImage.ts";
+import { absoluteUrls, dataUrlToBlob, inlineUrls, pickFontFaces, xmlSafe } from "./cardImage.ts";
 
 const korean = `@font-face {
   font-family: 'Noto Sans KR';
@@ -57,5 +57,20 @@ describe("inlineUrls", () => {
 		expect(await inlineUrls(block, async (url) => `data:${new URL(url).pathname}`)).toBe(
 			'@font-face { src: url(data:/fonts/latin-1/a.woff2) format("woff2"); }',
 		);
+	});
+});
+
+describe("xmlSafe", () => {
+	it("XML 에 못 넣는 글자만 지우고 한글, 이모지, 줄바꿈은 둔다", () => {
+		expect(xmlSafe("가\u0000나\u000b다\ud83d라")).toBe("가나다라");
+		expect(xmlSafe("늦생 👏\n\t끝")).toBe("늦생 👏\n\t끝");
+	});
+});
+
+describe("dataUrlToBlob", () => {
+	it("바이트와 형식을 그대로 옮긴다", async () => {
+		const blob = dataUrlToBlob(`data:image/png;base64,${btoa("\x89PNG\x00\xff")}`);
+		expect(blob.type).toBe("image/png");
+		expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([0x89, 0x50, 0x4e, 0x47, 0, 0xff]);
 	});
 });

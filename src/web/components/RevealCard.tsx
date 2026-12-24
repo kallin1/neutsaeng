@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, t
 import { createPortal } from "react-dom";
 import { fireConfetti, preloadConfetti } from "../confetti.ts";
 import { isSoundOn, playRevealSound, preloadRevealSound, setSoundOn } from "../sound.ts";
+import { useStopReveal } from "../useStopReveal.ts";
 import { CLAP_RAIN_MS, ClapRain } from "./ClapRain.tsx";
 import type { CopyKind } from "./CopyCard.tsx";
 import styles from "./RevealCard.module.css";
@@ -66,6 +67,8 @@ export function RevealCard({ kind, ready, revealed, onReveal, children, controls
 		onOpenChange?.(open);
 	}, [open, onOpenChange]);
 
+	useStopReveal(() => setBurst(null));
+
 	function playEffect() {
 		const root = rootRef.current;
 		if (!root) return;
@@ -79,7 +82,7 @@ export function RevealCard({ kind, ready, revealed, onReveal, children, controls
 			claps: !praise && !reduced,
 		}));
 		if (reduced) return;
-		if (praise) window.setTimeout(() => void fireConfetti(), REVEAL_EFFECT_DELAY_MS);
+		if (praise) void fireConfetti(REVEAL_EFFECT_DELAY_MS);
 		root.animate(praise ? POP : THUD, { duration: praise ? 360 : 420, delay: REVEAL_EFFECT_DELAY_MS, easing: "ease-out" });
 	}
 

@@ -14,6 +14,17 @@
 	z-index: 10;
 }
 
+.center {
+	align-items: center;
+	padding-top: calc(16px + var(--hidden-above, 0px));
+	padding-bottom: calc(16px + var(--hidden-below, 0px));
+}
+
+.center .panel {
+	max-height: 100%;
+	overflow-y: auto;
+}
+
 .panel {
 	width: 100%;
 	background: var(--surface);

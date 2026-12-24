@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { fireConfetti, preloadConfetti } from "../confetti.ts";
 import { isSoundOn, playRevealSound, setSoundOn } from "../sound.ts";
+import { useStopReveal } from "../useStopReveal.ts";
 import { CLAP_RAIN_MS, ClapRain } from "./ClapRain.tsx";
 import { CopyCardBody, CopyCardFrame, type CopyKind } from "./CopyCard.tsx";
 import styles from "./AiPopup.module.css";
@@ -53,10 +54,14 @@ export function AiPopup({ kind, judgeDate, text, note, pressed, onClose }: Props
 		return () => window.clearInterval(id);
 	}, [ready, kind, waiting.lines.length]);
 
+	useStopReveal(() => setClaps(false));
+
 	// 문구가 오면 한 번에 공개: 소리, 효과, 닫기 버튼에 포커스
 	useEffect(() => {
 		if (!ready) return;
 		closeRef.current?.focus({ preventScroll: true });
+		// 화면을 벗어난 사이에 온 문구
+		if (document.hidden) return;
 		if (pressed) playRevealSound(kind);
 		if (prefersReducedMotion()) return;
 		if (kind === "praise") {

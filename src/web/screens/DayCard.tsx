@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import { preloadCapture } from "../cardImage.ts";
 import { fetchCards } from "../cards.ts";
 import { CopyCard } from "../components/CopyCard.tsx";
 import { ShareCardFrame } from "../components/ShareCardFrame.tsx";
@@ -23,6 +24,7 @@ export function DayCard() {
 
 	useEffect(() => {
 		let alive = true;
+		preloadCapture();
 		void Promise.all([fetchHome(), fetchCards()]).then(([home, cards]) => {
 			if (!alive) return;
 			if ((!home.ok && home.error === "unauthorized") || (!cards.ok && cards.error === "unauthorized")) return navigate("/login");
