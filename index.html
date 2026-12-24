@@ -13,10 +13,27 @@
 		</script>
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<!--
+			글꼴 CSS(한글 조각이 많아 100KB 남짓)가 첫 화면 그리기를 막지 않게 비동기로 받는다(QA TC-N01, LCP).
+			받기 전에는 기본 글꼴로 보이고, 받으면 바뀐다. rel·href 는 공유 카드 이미지(cardImage.ts)가 이 링크를 찾는 기준이라 유지한다.
+		-->
+		<link
+			rel="preload"
+			as="style"
+			href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Google+Sans:wght@500&family=Noto+Sans+KR:wght@400;500;700;900&display=swap"
+		/>
 		<link
 			rel="stylesheet"
 			href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Google+Sans:wght@500&family=Noto+Sans+KR:wght@400;500;700;900&display=swap"
+			media="print"
+			onload="this.media='all'"
 		/>
+		<noscript>
+			<link
+				rel="stylesheet"
+				href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Google+Sans:wght@500&family=Noto+Sans+KR:wght@400;500;700;900&display=swap"
+			/>
+		</noscript>
 	</head>
 	<body>
 		<div id="root"></div>
