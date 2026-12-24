@@ -52,6 +52,7 @@ npx cf workers secrets update OPENAI_API_KEY --worker neutsaeng --text "<값>"
 # SESSION_SIGNING_KEY, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET, KAKAO_ADMIN_KEY,
 # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PROVIDER_TOKEN_KEY, ALERT_WEBHOOK_URL 도 같은 방식
 # 감시 사용량 조회 CF_ANALYTICS_TOKEN, OPENAI_ADMIN_KEY 도 등록한다(안 쓰면 0). 만드는 법: docs/monitoring.md 6
+# 베타 초대 코드 BETA_INVITE_CODE 도 등록한다(무작위 값, 초대 링크는 /auth/beta?code=<값>)
 
 npm run db:migrate:remote
 npm run deploy

@@ -8,7 +8,9 @@ import styles from "./Login.module.css";
 
 export function Login() {
 	const [params] = useSearchParams();
-	const [notice, setNotice] = useState(() => loginErrorMessage(params.get("error")));
+	const [notice, setNotice] = useState(
+		() => loginErrorMessage(params.get("error")) ?? (params.get("invite") === "ok" ? "베타 초대 확인! 로그인하면 바로 시작할 수 있어요." : null),
+	);
 
 	// OAuth 는 제공자 화면을 거쳐 돌아오므로 fetch 가 아니라 페이지를 이동한다.
 	const kakao = () => window.location.assign("/auth/kakao");
