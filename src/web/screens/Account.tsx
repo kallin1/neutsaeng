@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
-import { Avatar } from "../components/Avatar.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
-import { Card } from "../components/Card.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
-import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { TextField } from "../components/TextField.tsx";
@@ -69,9 +66,11 @@ export function Account() {
 			</TextButton>
 			<h1 className={styles.title}>내 계정</h1>
 
-			<Card padding="16px" gap={0}>
+			<section className={styles.profileCard}>
 				<div className={styles.profile}>
-					<Avatar name={name} size="lg" />
+					<span className={styles.avatar} aria-hidden="true">
+						{name.slice(0, 1)}
+					</span>
 					<div className={styles.profileText}>
 						<div className={styles.name}>{name}</div>
 						{session && (
@@ -86,7 +85,7 @@ export function Account() {
 						)}
 					</div>
 				</div>
-			</Card>
+			</section>
 
 			<div className={styles.menu}>
 				<button type="button" className={styles.menuItem} onClick={openNameSheet}>
@@ -124,9 +123,9 @@ export function Account() {
 						{nameNotice}
 					</p>
 				)}
-				<PrimaryButton onClick={() => void saveName()} disabled={savingName}>
+				<button type="button" className={styles.save} onClick={() => void saveName()} disabled={savingName}>
 					{savingName ? "저장 중…" : "저장"}
-				</PrimaryButton>
+				</button>
 			</BottomSheet>
 
 			<BottomSheet open={leaving} onClose={() => setLeaving(false)} label="탈퇴 확인" thick>
