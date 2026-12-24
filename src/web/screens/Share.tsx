@@ -5,10 +5,10 @@ import type { BetPick } from "../../shared/bet.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { betDeadlineText, betErrorMessage, betPercents, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
 import { boardCells, type DayResult } from "../board.ts";
+import { BetStats } from "../components/BetParts.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { Card, CardLabel } from "../components/Card.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
-import { RatioBar } from "../components/RatioBar.tsx";
 import { RecordBoard } from "../components/RecordBoard.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { SocialButton } from "../components/SocialButton.tsx";
@@ -331,11 +331,7 @@ function BetClosed({ counts, left, goalChanged }: { counts: BetCounts; left: num
 					<div className={styles.betSub}>베팅은 마감됐어요. 결과는 1/1에.</div>
 				</div>
 				{goalChanged && <GoalChangedNote>전에 건 베팅은 기록으로만 남아요.</GoalChangedNote>}
-				<div className={styles.counts}>
-					<span className={styles.countSuccess}>성공 {success}</span>
-					<span className={styles.countFail}>실패 {fail}</span>
-				</div>
-				<RatioBar success={success} fail={fail} />
+				<BetStats counts={counts} />
 			</section>
 			<ScreenFooter gap="sm">
 				<PrimaryButton size="md" onClick={() => navigate("/goal")}>

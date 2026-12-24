@@ -85,7 +85,7 @@ index.html                 웹앱 진입 HTML
 src/
   web/                     React 웹앱
     screens/               화면 (시안 design/*.dc.html 과 1:1, 가입 화면 Join·개인정보처리방침 Privacy 는 시안 없음)
-    components/            공용 UI (카드 공개 RevealCard, 돌려까기 박수 ClapRain 포함)
+    components/            공용 UI (칭찬과 실패 카드 CopyCard, 베팅 표시 BetParts, 카드 공개 RevealCard, 돌려까기 박수 ClapRain 포함)
     me.ts home.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts result.ts cards.ts session.ts login.ts
                            API 호출 (화면에서 fetch 를 직접 하지 않는다)
     reveal.ts sound.ts     카드를 연 판정일·소리 끄기 기기 저장, 효과음 재생 시작
@@ -111,7 +111,8 @@ src/
                            감시 지표·알림 (docs/monitoring.md)
   copy/                    문구 생성 모듈 (플랫폼 코드 import 금지)
   shared/                  웹·Worker 공용 순수 함수와 타입 (day.ts 판정일, season, goal, me, home, cards, share, bet, friends, result)
-public/_headers            정적 파일(화면) 응답 보안 헤더: iframe 금지, nosniff, Referrer-Policy, HSTS
+public/_headers            정적 파일(화면) 응답 보안 헤더: iframe 금지, nosniff, Referrer-Policy, HSTS. 글꼴 캐시
+public/fonts/              직접 제공하는 글꼴과 라이선스(OFL). 파일을 바꾸면 폴더 이름의 버전도 바꾼다
 migrations/                D1 스키마 (0001~)
 scripts/d1-migrate.mjs     D1 마이그레이션 래퍼
 design/                    화면 시안(.dc.html)과 tokens.css

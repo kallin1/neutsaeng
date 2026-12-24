@@ -1,0 +1,156 @@
+.backdrop {
+	position: fixed;
+	inset: 0;
+	background-color: var(--overlay);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+	z-index: 60;
+}
+
+.card {
+	width: 100%;
+	max-width: 380px;
+	max-height: calc(100dvh - 40px);
+	overflow-y: auto;
+	background-color: var(--surface);
+	color: var(--text);
+	border: 2.5px solid var(--ink);
+	border-radius: 22px;
+	padding: 24px 22px 22px;
+	box-shadow: 6px 6px 0 var(--ink);
+	text-align: left;
+	animation: modalSlideUp 0.22s ease-out;
+}
+
+@keyframes modalSlideUp {
+	from {
+		transform: translateY(14px) scale(0.97);
+		opacity: 0;
+	}
+	to {
+		transform: translateY(0) scale(1);
+		opacity: 1;
+	}
+}
+
+.topRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin-bottom: 14px;
+}
+
+.subtitle {
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+/* 누르는 자리는 44px, 보이는 원은 시안대로 32px */
+.closeIcon {
+	flex: none;
+	width: 44px;
+	height: 44px;
+	margin: -6px;
+	padding: 0;
+	border: none;
+	background: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+}
+
+.closeDot {
+	width: 32px;
+	height: 32px;
+	border-radius: 999px;
+	border: 2px solid var(--ink);
+	background-color: var(--bg);
+	color: var(--text);
+	font-size: 16px;
+	font-weight: 800;
+	line-height: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.closeIcon:hover .closeDot {
+	background-color: var(--track);
+}
+
+.title {
+	font-size: 22px;
+	font-weight: 900;
+	letter-spacing: -0.02em;
+	margin-bottom: 18px;
+}
+
+.stats {
+	margin-bottom: 12px;
+}
+
+.revealText {
+	font-size: 13px;
+	font-weight: 700;
+	margin-bottom: 6px;
+}
+
+.emptyText {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--text-muted);
+	margin-bottom: 22px;
+}
+
+.list {
+	list-style: none;
+	margin: 6px 0 18px;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.who {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.changed {
+	flex: none;
+	font-size: 11px;
+	font-weight: 700;
+	color: var(--warn);
+}
+
+.deadline {
+	margin-bottom: 14px;
+}
+
+.manualCopy {
+	margin-top: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.card {
+		animation: none;
+	}
+}

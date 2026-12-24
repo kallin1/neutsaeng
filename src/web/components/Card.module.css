@@ -6,7 +6,7 @@
 }
 
 .cream {
-	background: var(--cream);
+	background: var(--surface);
 }
 
 .orangeSoft {
@@ -29,8 +29,4 @@
 	font-size: var(--fs-caption);
 	font-weight: 700;
 	color: var(--text-on-cream);
-}
-
-.shadowSm {
-	box-shadow: var(--shadow-sm);
 }

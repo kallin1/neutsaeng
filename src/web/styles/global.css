@@ -12,7 +12,7 @@ html {
 body {
 	margin: 0;
 	background: var(--bg);
-	color: var(--cream);
+	color: var(--text);
 	font-family: var(--font-body);
 	font-size: var(--fs-body);
 	/* 시안은 줄 간격을 따로 정하지 않았다(브라우저 기본). 문단만 각자 정한다. */
@@ -43,7 +43,7 @@ p {
 }
 
 :focus-visible {
-	outline: 3px solid var(--lime);
+	outline: 3px solid var(--accent);
 	outline-offset: 2px;
 }
 

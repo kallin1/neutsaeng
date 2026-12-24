@@ -27,23 +27,30 @@ export async function captureCard(node: HTMLElement): Promise<Blob> {
 
 /**
  * 화면에 실제로 쓰인 글꼴 조각만 data URL 로 넣은 @font-face.
- * Google Fonts 스타일시트는 다른 출처라 라이브러리가 읽지 못하고, 한글 글꼴은 조각이 수백 개라 다 넣을 수도 없다
+ * 한글 글꼴은 조각이 92개(약 3MB)라 다 넣을 수 없다
  */
 async function loadedFontCss(): Promise<string> {
-	const link = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]');
-	if (!link) return "";
-	const css = await (await fetch(link.href)).text();
+	const links = document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href^="/fonts/"]');
+	if (links.length === 0) return "";
+	const sheets = await Promise.all([...links].map(async (link) => absoluteUrls(await (await fetch(link.href)).text(), link.href)));
+	const css = sheets.join("\n");
 	const loaded: LoadedFace[] = [];
 	document.fonts.forEach((f) => {
 		if (f.status === "loaded") loaded.push(f);
 	});
-	const blocks = await Promise.all(pickFontFaces(css, loaded).map(inlineUrls));
+	const blocks = await Promise.all(pickFontFaces(css, loaded).map((block) => inlineUrls(block)));
 	return blocks.join("\n");
 }
 
-async function inlineUrls(block: string): Promise<string> {
-	const urls = [...new Set(block.match(/https:\/\/[^)'"\s]+/g) ?? [])];
-	const dataUrls = await Promise.all(urls.map(dataUrlOf));
+/** 글꼴 스타일시트는 url() 이 상대 경로라 스타일시트 주소 기준으로 바꾼다 */
+export function absoluteUrls(css: string, base: string): string {
+	return css.replace(/url\((['"]?)([^)'"]+)\1\)/g, (_, q: string, url: string) => `url(${q}${new URL(url, base).href}${q})`);
+}
+
+/** 로컬은 http 라 둘 다 받는다 */
+export async function inlineUrls(block: string, toDataUrl: (url: string) => Promise<string> = dataUrlOf): Promise<string> {
+	const urls = [...new Set(block.match(/https?:\/\/[^)'"\s]+/g) ?? [])];
+	const dataUrls = await Promise.all(urls.map(toDataUrl));
 	return urls.reduce((out, url, i) => out.replaceAll(url, dataUrls[i]!), block);
 }
 

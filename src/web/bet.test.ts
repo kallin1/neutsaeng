@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betDeadlineDayNumber, betDeadlineText, betErrorMessage, betPercents, isBetOpen } from "./bet.ts";
+import { betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, isBetOpen } from "./bet.ts";
 
 describe("isBetOpen", () => {
 	it("마감일 당일까지 열려 있고, 마감일이 없으면 닫혀 있다", () => {
@@ -38,5 +38,16 @@ describe("betErrorMessage", () => {
 		expect(betErrorMessage("own_goal")).toBe("내 목표에는 걸 수 없어요.");
 		expect(betErrorMessage("not_found")).toBe("이 목표는 이제 없어요.");
 		expect(betErrorMessage("network")).toBe("걸지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+	});
+});
+
+describe("betDeadlineNotice", () => {
+	it("마감 전, 마감 뒤, 베팅 없음", () => {
+		expect(betDeadlineNotice("2026-12-26", "2026-12-26", "2026-12-28")).toEqual({
+			title: "베팅은 12/29 새벽 4시에 마감돼요",
+			text: "내 3일째 판정까지 친구들이 걸거나 바꿀 수 있어요.",
+		});
+		expect(betDeadlineNotice("2026-12-29", "2026-12-26", "2026-12-28").title).toBe("베팅은 마감됐어요");
+		expect(betDeadlineNotice("2026-12-31", "2026-12-31", null).title).toBe("베팅이 없어요");
 	});
 });

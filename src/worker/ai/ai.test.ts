@@ -314,7 +314,7 @@ describe("getCopy 동시 요청과 하루 상한", () => {
 		expect(claimRow("u")).toBeUndefined();
 	});
 
-	it("기다려도 저장되지 않으면 AI 없이 대체 문구를 보여 주고 저장하지 않는다", async () => {
+	it("기다려도 저장되지 않으면 AI 없이 대체 문구로 정해 저장한다(보인 문구가 다시 열 때도 같게)", async () => {
 		addUser("u");
 		addCheck("u", TODAY);
 		db.sql.prepare("INSERT INTO copy_claims (user_id, judge_date, claimed_at) VALUES (?, ?, ?)").run("u", TODAY, NOW.getTime() - 1000);
@@ -324,7 +324,27 @@ describe("getCopy 동시 요청과 하루 상한", () => {
 		expect(copy).toMatchObject({ kind: "praise", source: "common", reason: "ai_off" });
 		expect(sleep).toHaveBeenCalledTimes(COPY_WAIT_TRIES);
 		expect(d.fetch).not.toHaveBeenCalled();
-		expect(db.sql.prepare("SELECT * FROM copies WHERE user_id = ?").get("u")).toBeUndefined();
+		expect(db.sql.prepare("SELECT source FROM copies WHERE user_id = ?").get("u")).toMatchObject({ source: "common" });
+	});
+
+	it("settle: 만드는 중이어도 기다리지 않고 AI 없이 정해 저장, 늦게 끝난 AI 문구는 남지 않는다", async () => {
+		addUser("u");
+		addCheck("u", TODAY, "손가락 아픔");
+		const d = deps(() => later(30, () => aiBody({ text: "늦은 칭찬", meme: null })));
+		const slow = getCopy(d, "u", TODAY);
+		const settled = await getCopy(d, "u", TODAY, { settle: true });
+		expect(settled).toMatchObject({ kind: "praise", source: "common", reason: "ai_off" });
+		// 늦게 끝난 요청도 먼저 저장된 문구를 돌려준다
+		expect(await slow).toEqual(settled);
+		expect(await getCopy(d, "u", TODAY)).toEqual(settled);
+	});
+
+	it("settle: 이미 저장된 문구가 있으면 그대로", async () => {
+		addUser("u");
+		addCheck("u", TODAY, "손가락 아픔");
+		const d = deps(async () => aiBody({ text: "먼저 온 칭찬", meme: null }));
+		const first = await getCopy(d, "u", TODAY);
+		expect(await getCopy(d, "u", TODAY, { settle: true })).toEqual(first);
 	});
 
 	it("잡은 지 오래됐으면(앞 요청이 죽음) 다시 잡아 만든다", async () => {

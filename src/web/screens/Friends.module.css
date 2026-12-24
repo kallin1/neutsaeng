@@ -6,7 +6,7 @@
 
 .title {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: var(--fw-display);
 	font-size: var(--fs-h1);
 }
 
@@ -50,7 +50,7 @@
 
 .chip {
 	flex: none;
-	border: var(--border-thin);
+	border: var(--border);
 	border-radius: var(--radius-pill);
 	padding: 1px 8px;
 	font-size: 11px;
@@ -62,10 +62,12 @@
 }
 
 .pink {
+	border-color: var(--pink);
 	background: var(--pink);
 }
 
 .orange {
+	border-color: var(--orange);
 	background: var(--orange);
 }
 
@@ -95,19 +97,22 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 3px;
-	border: var(--border-thin);
+	border: var(--border);
 }
 
 .dot.success {
+	border-color: var(--pink);
 	background: var(--pink);
 }
 
 .dot.fail {
+	border-color: var(--orange);
 	background: var(--orange);
 }
 
 .dot.today {
-	background: var(--lime);
+	border-color: var(--accent);
+	background: var(--accent);
 }
 
 .dot.left {
@@ -115,6 +120,7 @@
 }
 
 .dot.before {
+	border-color: var(--dashed-cream);
 	background: var(--dashed-cream);
 }
 
@@ -125,7 +131,6 @@
 	justify-content: center;
 	font-family: var(--font-body);
 	color: var(--ink);
-	border: var(--border-thin);
 	border-radius: 10px;
 	font-size: var(--fs-body-sm);
 	font-weight: 900;
@@ -133,11 +138,14 @@
 }
 
 .betOpen {
-	background: var(--lime);
+	background: var(--accent);
+	color: var(--on-accent);
 }
 
 .betDone {
-	background: var(--chip-muted);
+	gap: 6px;
+	border: var(--border);
+	background: var(--surface);
 }
 
 .hidden {
@@ -146,30 +154,26 @@
 }
 
 .theirBet {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 4px;
 	font-size: var(--fs-caption);
 	font-weight: 700;
 	color: var(--text-on-cream);
-}
-
-.pinkText {
-	color: var(--pink-deep);
-}
-
-.orangeText {
-	color: var(--orange-deep);
 }
 
 .notice {
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
-	color: var(--orange);
+	color: var(--warn);
 }
 
 .done {
 	font-size: var(--fs-body-sm);
 	font-weight: 700;
-	color: var(--lime);
+	color: var(--accent);
 }
 
 /* 사람이 많으면 시트 안에서 넘긴다 */
@@ -186,7 +190,7 @@
 	align-items: center;
 	gap: var(--gap-sm);
 	min-height: 44px;
-	border-bottom: 2px solid var(--line-cream);
+	border-bottom: var(--border);
 	cursor: pointer;
 }
 

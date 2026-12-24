@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
@@ -7,24 +7,21 @@ import type { HomeView } from "../../shared/home.ts";
 import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
-import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
-import { Avatar } from "../components/Avatar.tsx";
-import { Card } from "../components/Card.tsx";
-import { CopyCard } from "../components/CopyCard.tsx";
-import { OutlineButton } from "../components/OutlineButton.tsx";
-import { PrimaryButton } from "../components/PrimaryButton.tsx";
-import { RecordBoard } from "../components/RecordBoard.tsx";
-import { RevealCard } from "../components/RevealCard.tsx";
-import { Screen, ScreenFooter } from "../components/Screen.tsx";
-import { TextField } from "../components/TextField.tsx";
-import { TopBar } from "../components/TopBar.tsx";
-import { hms, monthDay, monthDayWeekday } from "../format.ts";
+import { AiPopup } from "../components/AiPopup.tsx";
+import { betDeadlineText, betPercents, isBetOpen } from "../bet.ts";
+import { BetsPopup } from "../components/BetsPopup.tsx";
+import { Candle } from "../components/Candle.tsx";
+import { hms, monthDay, seasonDday } from "../format.ts";
 import { checkErrorMessage, saveCheck } from "../check.ts";
 import { fetchTodayCopy, fetchYesterdayCopy, type CopyView } from "../copyApi.ts";
+import { flameOf } from "../flame.ts";
 import { fetchHome } from "../home.ts";
 import { homeCardOf, type HomeCard } from "../homeCard.ts";
 import { fetchResult } from "../result.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
+import { primeRevealSound } from "../sound.ts";
+import { Logo } from "../components/Logo.tsx";
+import { ManualCopy } from "../components/ManualCopy.tsx";
 import styles from "./Home.module.css";
 
 /** 마감 4시간 전(= 한국 시간 밤 12시)부터는 재촉 문구를 보여준다. */
@@ -38,6 +35,12 @@ type Today = { done: false } | { done: true; note: string };
 
 /** 시즌이 끝난 뒤 결과 집계 상태. 못 받았으면 결과 카드가 다시 알려 주므로 ready 로 둔다. */
 type ResultStatus = "loading" | "pending" | "ready";
+
+/** 열린 AI 팝업. pressed: 사용자가 누른 직후에 열렸는지(소리는 그때만) */
+type Popup = { pressed: boolean } | null;
+
+const DAY_ICON: Record<string, string> = { success: "✓", fail: "✕", today: "·", left: "·" };
+const DAY_STATE: Record<string, string> = { success: "성공", fail: "실패", today: "오늘", left: "남은 날" };
 
 export function Home() {
 	const navigate = useNavigate();
@@ -53,7 +56,13 @@ export function Home() {
 	const [loadingYesterday, setLoadingYesterday] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
+	const [pop, setPop] = useState(0);
+	const [popup, setPopup] = useState<Popup>(null);
+	const [betsOpen, setBetsOpen] = useState(false);
+	const toLogin = useCallback(() => void navigate("/login"), [navigate]);
 	const askFriends = useAskFriends(source.kind === "ready" ? source.goal.text : "", source.kind === "ready" ? source.home.shareId : null);
+	// 직접 복사할 주소는 누른 버튼 쪽에만 보여준다
+	const [askedIn, setAskedIn] = useState<"panel" | "popup">("panel");
 	const [resultStatus, setResultStatus] = useState<ResultStatus>("loading");
 
 	// 들어올 때 홈 데이터를 받는다. 홈 카드 문구가 아직 없으면 이어서 받는다(오늘 칭찬은 지난번 요청 실패, 어제 돌려까기는 다음 접속 때 공개).
@@ -106,14 +115,35 @@ export function Home() {
 
 	const ready = source.kind === "ready" ? source : null;
 	const msLeft = ready ? deadlineOf(ready.home.today).getTime() - now.getTime() : Infinity;
+	const card = ready
+		? homeCardOf({
+				today: ready.home.today,
+				todayDone: today.done,
+				todayNote: today.done ? today.note : "",
+				todayCopy,
+				yesterday: ready.home.yesterday && { ...ready.home.yesterday, copy: yesterdayCopy },
+			})
+		: null;
+	const cardLoading = card?.kind === "praise" ? loadingToday : loadingYesterday;
 
 	// 화면을 연 채로 판정 시각(새벽 4시)이 지나면 새 판정일 데이터로 다시 그린다.
 	useEffect(() => {
 		if (msLeft <= 0) window.location.reload();
 	}, [msLeft]);
 
+	// 이 기기에서 아직 안 본 카드(어제 돌려까기 등)는 들어오자마자 팝업으로 한 번 띄운다(문구가 오기 전엔 두구두구). 누른 게 아니라 소리는 없다
+	const cardKind = card?.kind;
+	const cardDate = card?.judgeDate;
+	useEffect(() => {
+		if (!cardKind || !cardDate || popup || isRevealed(cardKind, cardDate)) return;
+		markRevealed(cardKind, cardDate);
+		setPopup({ pressed: false });
+	}, [cardKind, cardDate, popup]);
+
 	async function complete() {
 		if (saving) return;
+		// 문구는 몇 초 뒤에 오므로 누른 지금 소리를 깨워 둔다
+		primeRevealSound("praise");
 		setSaving(true);
 		setNotice(null);
 		const result = await saveCheck(note.trim());
@@ -122,22 +152,27 @@ export function Home() {
 			if (result.error === "unauthorized") return navigate("/login");
 			return setNotice(checkErrorMessage(result.error));
 		}
+		const judgeDate = ready?.home.today;
 		setToday({ done: true, note: result.check.note ?? "" });
+		setPop((n) => n + 1);
+		// 문구가 올 때까지 팝업은 두구두구로 기다렸다가 한 번에 공개한다
+		if (judgeDate) markRevealed("praise", judgeDate);
 		setLoadingToday(true);
-		// 체크 저장과 별도 요청. 실패하면 공용 문구.
+		setPopup({ pressed: true });
+		// 체크 저장과 별도 요청. 실패하거나 10초(COPY_WAIT_MS)를 넘기면 공용 문구.
 		const copy = await fetchTodayCopy();
 		setLoadingToday(false);
 		setTodayCopy(copy);
 	}
 
-	if (source.kind === "loading") return <Screen label="홈">{null}</Screen>;
+	if (source.kind === "loading") return <main className={styles.page} aria-label="홈" />;
 	if (source.kind === "error") {
 		return (
-			<Screen label="홈">
+			<main className={styles.page} aria-label="홈">
 				<p className={styles.notice} role="alert">
 					홈을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
 				</p>
-			</Screen>
+			</main>
 		);
 	}
 
@@ -145,198 +180,220 @@ export function Home() {
 	// 판정일은 서버가 정한 값을 쓴다(기기 시계가 틀려도 날짜가 어긋나지 않게).
 	const todayDate = home.today;
 	const startDate = goal.startDate;
-	const dayIndex = daysBetween(startDate, todayDate) + 1;
 	const joinedDays = daysBetween(startDate, goal.endDate) + 1;
-	const betTotal = home.betCounts.success + home.betCounts.fail;
 	const lateNight = !today.done && msLeft <= LATE_NIGHT_MS;
-	const seasonStart = boardStartOf(startDate);
-	const lateStart = startDate !== seasonStart;
-	const cells = boardCells({ seasonStart, startDate, today: todayDate, results: home.results, todayDone: today.done });
-	const goalText = goal.text;
-	const card = homeCardOf({
-		today: todayDate,
-		todayDone: today.done,
-		todayNote: today.done ? today.note : "",
-		todayCopy,
-		yesterday: home.yesterday && { ...home.yesterday, copy: yesterdayCopy },
-	});
+	const days = boardCells({ seasonStart: boardStartOf(startDate), startDate, today: todayDate, results: home.results, todayDone: today.done }).filter(
+		(c) => c.state !== "before",
+	);
+	const flame = flameOf(days.filter((d) => d.state === "success").length, joinedDays);
+	const betTotal = home.betCounts.success + home.betCounts.fail;
+	const betPct = betPercents(home.betCounts);
+	const betOpen = isBetOpen(todayDate, goal.betDeadlineDate);
+
+	function askFrom(place: "panel" | "popup") {
+		setAskedIn(place);
+		askFriends.ask?.();
+	}
 
 	return (
-		<Screen label="홈">
-			<TopBar
-				right={
-					<div className={styles.topRight}>
-						<div className={styles.date}>{monthDayWeekday(todayDate)}</div>
-						<Link to="/account" aria-label="내 계정">
-							<Avatar name={name} />
+		<main className={styles.page} aria-label="홈">
+			<section className={styles.card} aria-label="내 목표">
+				<header className={styles.cardHeader}>
+					<div className={styles.brand}>
+						<Logo className={styles.logo} />
+						<span className={styles.brandSub}>{seasonDday(todayDate)}</span>
+					</div>
+					<div className={styles.headerEnd}>
+						<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
+						<Link to="/account" className={styles.menu} aria-label="내 계정">
+							<svg viewBox="0 0 20 20" aria-hidden="true">
+								<path d="M2 5h16M2 10h16M2 15h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+							</svg>
 						</Link>
 					</div>
-				}
-			/>
+				</header>
 
-			<div className={styles.section}>
-				<div className={styles.sectionTitle}>내 목표</div>
-				<Card>
-					<div className={styles.goal}>{goalText}</div>
+				<Candle level={flame.level} pop={pop} />
+				<p className={styles.candleCopy} aria-live="polite">
+					{flame.copy}
+				</p>
+
+				<div className={styles.goalBox}>
+					<div className={styles.goalLabel}>ONE GOAL</div>
+					<div className={styles.goalTitle}>{goal.text}</div>
 					{/* 고칠 수 있는 날(베팅 마감일까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
 					{goal.editableToday && !seasonOver && (
-						<Link to="/goal/edit" className={styles.editGoal}>
+						<Link to="/goal/edit" className={styles.goalEdit}>
 							목표 고치기 ›
 						</Link>
 					)}
-					{/* 참여 1일이면 베팅을 받지 않는다 */}
-					{goal.betDeadlineDate !== null && (
-						<div className={styles.betSummary}>
-							<div className={styles.betHead}>
-								<span>친구들의 예측</span>
-								{betTotal === 0 ? (
-									<span>아직 없어요</span>
-								) : (
-									<span className={styles.betCounts}>
-										<span className={styles.betSuccess}>성공 {home.betCounts.success}</span>
-										<span className={styles.betFail}>실패 {home.betCounts.fail}</span>
-									</span>
-								)}
-							</div>
-							{/* 한 명에 점 하나. 색 구분은 위 글자가 대신 읽힌다 */}
-							{betTotal > 0 && (
-								<div className={styles.betDots} aria-hidden="true">
-									{Array.from({ length: home.betCounts.success }, (_, i) => (
-										<span key={`s${i}`} className={`${styles.betDot} ${styles.betDotSuccess}`} />
-									))}
-									{Array.from({ length: home.betCounts.fail }, (_, i) => (
-										<span key={`f${i}`} className={`${styles.betDot} ${styles.betDotFail}`} />
-									))}
-								</div>
-							)}
-						</div>
-					)}
-				</Card>
-				<div className={styles.goalActions}>
-					{/* 0명이어도 들어가 볼 수 있게 늘 둔다 */}
-					{goal.betDeadlineDate !== null && <OutlineButton to="/bets">친구들의 예측 보기</OutlineButton>}
-					{askFriends.ask && <AskFriendsButton onClick={askFriends.ask} />}
 				</div>
-				{askFriends.notice && (
-					<p className={styles.shareNotice} role="status">
-						{askFriends.notice}
+
+				<div className={styles.record} style={{ "--days": days.length } as CSSProperties}>
+					{/* 그 사람 참여 기간만큼. 지난 날은 고칠 수 없어(소급 체크 없음) 누르는 칸이 아니다 */}
+					<ol
+						// 7칸이 넘으면(베타 가입자는 최대 9칸) 한 줄을 지키려고 글자와 간격을 줄인다
+						className={`${styles.daysGrid} ${days.length > 7 ? styles.dense : ""}`}
+						style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
+						aria-label="기록"
+					>
+						{days.map((d, i) => (
+							<li
+								key={d.date}
+								className={[styles.day, d.state === "success" ? styles.success : d.state === "fail" ? styles.fail : d.state === "today" ? styles.today : ""].join(" ")}
+								aria-label={`D${i + 1} ${monthDay(d.date)} ${DAY_STATE[d.state] ?? ""}`}
+							>
+								<span>D{i + 1}</span>
+								<span className={styles.dayIcon} aria-hidden="true">
+									{DAY_ICON[d.state] ?? "·"}
+								</span>
+							</li>
+						))}
+					</ol>
+					<div className={styles.period} role="group" aria-label="참여 기간">
+						<span>{monthDay(startDate)}</span>
+						{goal.endDate !== startDate && <span>{monthDay(goal.endDate)}</span>}
+					</div>
+				</div>
+
+				{/* 한 줄 기록은 체크와 같이 보내야 해서(체크 뒤엔 못 붙임) 버튼 위에 늘 둔다. 체크 뒤엔 그 자리에 쓴 기록 */}
+				{!seasonOver &&
+					(today.done ? (
+						today.note && <p className={styles.noteDone}>“{today.note}”</p>
+					) : (
+						<input
+							className={styles.noteInput}
+							value={note}
+							onChange={(e) => setNote(e.target.value)}
+							maxLength={40}
+							placeholder="오늘 한 줄 기록 (선택 · 40자)"
+							aria-label="오늘 한 줄 기록 (선택, 40자)"
+						/>
+					))}
+				{notice && (
+					<p className={styles.notice} role="alert">
+						{notice}
 					</p>
 				)}
-			</div>
 
-			{/* 체크 뒤에는 같은 새벽 4시가 마감이 아니라 다음 판이 열리는 때다 */}
-			<div className={`${styles.status} ${styles.partStart}`}>
 				{seasonOver ? (
-					<span className={styles.statusText}>수고했어요!</span>
+					resultStatus === "ready" ? (
+						<Link to="/card/result" className={`${styles.ctaBtn} ${flame.percent === 100 ? styles.allDone : ""}`}>
+							결과 보기
+						</Link>
+					) : (
+						<button type="button" className={styles.ctaBtn} disabled>
+							{resultStatus === "pending" ? "집계 중" : "불러오는 중…"}
+						</button>
+					)
+				) : today.done ? (
+					<button type="button" className={`${styles.ctaBtn} ${styles.allDone}`} disabled>
+						오늘 목표 달성 완료!
+					</button>
 				) : (
-					<div className={`${styles.deadline} ${lateNight ? styles.deadlineLate : ""}`}>
-						{today.done ? "내일 시작까지" : lateNight ? "진짜 안 할 거예요?" : "새벽 4시 마감까지"}
-						<span className={styles.countdown}>{hms(Math.max(0, msLeft))}</span>
+					<button type="button" className={styles.ctaBtn} onClick={() => void complete()} disabled={saving}>
+						{saving ? "저장 중…" : "오늘 목표 달성하기"}
+					</button>
+				)}
+
+				{/* 체크 뒤에는 같은 새벽 4시가 마감이 아니라 다음 판이 열리는 때다 */}
+				<p className={`${styles.hintText} ${lateNight ? styles.hintLate : ""}`}>
+					{seasonOver ? (
+						"올해 챌린지 끝. 수고했어요!"
+					) : (
+						<>
+							{today.done ? "내일 시작까지" : lateNight ? "진짜 안 할 거예요?" : "새벽 4시 마감까지"}{" "}
+							<strong className={styles.countdown}>{hms(Math.max(0, msLeft))}</strong>
+						</>
+					)}
+				</p>
+
+				{/* 친구 베팅: AI 칭찬과 같이 미는 핵심 기능이라 카드 안에 크게 둔다. 참여 1일이면 베팅이 없다 */}
+				{goal.betDeadlineDate !== null && (
+					<div className={styles.betPanel}>
+						<button type="button" className={styles.betSummary} onClick={() => setBetsOpen(true)}>
+							<span className={styles.betHead}>
+								<span className={styles.betTitle}>
+									<span aria-hidden="true">🎲</span> 친구들의 베팅
+								</span>
+								<span className={styles.betMeta}>
+									{betOpen ? `${betDeadlineText(goal.betDeadlineDate)} 마감` : "마감됨"} ›
+								</span>
+							</span>
+							{betTotal === 0 ? (
+								<span className={styles.betEmpty}>아직 아무도 안 걸었어요. 내가 해낼지 친구한테 걸어 보라고 해요.</span>
+							) : (
+								<>
+									<span className={styles.betBar} aria-hidden="true">
+										<span className={styles.betBarSuccess} style={{ width: `${betPct.success}%` }} />
+									</span>
+									<span className={styles.betCounts}>
+										<span className={styles.betSuccess}>✓ 성공 {home.betCounts.success}명</span>
+										<span className={styles.betFail}>✕ 실패 {home.betCounts.fail}명</span>
+									</span>
+								</>
+							)}
+						</button>
+						{betOpen && askFriends.ask && (
+							<button type="button" className={styles.betAsk} onClick={() => askFrom("panel")}>
+								↗ 친구에게 걸어 보라고 하기
+							</button>
+						)}
+						{betOpen && askedIn === "panel" && askFriends.manualUrl && <ManualCopy url={askFriends.manualUrl} />}
 					</div>
 				)}
-			</div>
+			</section>
 
-			{seasonOver ? (
-				<div className={styles.check}>
-					{resultStatus === "ready" ? (
-						<PrimaryButton size="xl" to="/card/result">
-							결과 보기
-						</PrimaryButton>
-					) : (
-						<PrimaryButton size="xl" onClick={() => undefined} disabled>
-							{resultStatus === "pending" ? "집계 중" : "불러오는 중…"}
-						</PrimaryButton>
-					)}
-				</div>
-			) : today.done ? (
-				// 체크 뒤에도 같은 자리에 두어 무엇이 끝났는지 보이게 한다. 한 줄 기록은 카드에 나온다
-				<div className={styles.check}>
-					<PrimaryButton size="xl" onClick={() => undefined} disabled>
-						오늘의 챌린지 완료!
-					</PrimaryButton>
-				</div>
-			) : (
-				<div className={styles.check}>
-					<TextField
-						id="today-note"
-						label={
-							<>
-								오늘 한 줄 기록 <span className={styles.labelHint}>(선택 · 40자)</span>
-							</>
-						}
-						value={note}
-						onChange={setNote}
-						maxLength={40}
-						placeholder="예: 공원 3바퀴 뛰고 옴"
-						gap={10}
-					/>
-					{notice && (
-						<p className={styles.notice} role="alert">
-							{notice}
-						</p>
-					)}
-					<PrimaryButton size="xl" onClick={() => void complete()} disabled={saving}>
-						{saving ? "저장 중…" : "완료"}
-					</PrimaryButton>
-				</div>
+			<nav className={styles.links} aria-label="더 보기">
+				{card && !popup && (
+					<button
+						type="button"
+						className={styles.link}
+						onClick={() => {
+							primeRevealSound(card.kind);
+							setPopup({ pressed: true });
+						}}
+					>
+						{card.title === "오늘의 카드" ? "오늘" : "어제"}의 {card.kind === "praise" ? "칭찬" : "돌려까기"} 다시 보기
+					</button>
+				)}
+				<Link to="/history" className={styles.link}>
+					이전 기록 보기
+				</Link>
+			</nav>
+			{/* 복사했다는 안내만 토스트로. 직접 복사할 주소는 사라지면 안 돼 버튼 아래에 둔다 */}
+			{askFriends.notice && !askFriends.manualUrl && (
+				<p key={askFriends.notice} className={styles.toast} role="status">
+					{askFriends.notice}
+				</p>
 			)}
 
-			{card && (
-				<div className={`${styles.section} ${styles.partStart}`}>
-					<div className={styles.sectionTitle}>{card.title}</div>
-					<HomeRevealCard
-						// 어제 카드에서 오늘 칭찬으로 바뀌면 새 카드로 그려 그 카드의 연 상태를 따른다
-						key={`${card.kind}:${card.judgeDate}`}
-						card={card}
-						goal={goal.text}
-						loading={card.kind === "praise" ? loadingToday : loadingYesterday}
-					/>
-				</div>
-			)}
-
-			<div className={`${styles.section} ${styles.partStart}`}>
-				<div className={styles.sectionHead}>
-					<div className={styles.sectionTitle}>
-						기록{lateStart && <span className={styles.recordSince}> ({monthDay(startDate)}부터)</span>}
-					</div>
-					{!seasonOver && <div className={styles.progress}>{dayIndex === joinedDays ? "오늘이 마지막 날" : `${joinedDays}일 중 ${dayIndex}일째`}</div>}
-				</div>
-				<RecordBoard days={cells} />
-			</div>
-
-			<ScreenFooter gap="sm">
-				<OutlineButton to="/history">이전 기록 보기</OutlineButton>
-			</ScreenFooter>
-		</Screen>
-	);
-}
-
-/** 홈 카드. 이 기기에서 연 적이 없으면 닫힌 채 흔들리다가 눌러 연다 */
-function HomeRevealCard({ card, goal, loading }: { card: HomeCard; goal: string; loading: boolean }) {
-	const [revealed, setRevealed] = useState(() => isRevealed(card.kind, card.judgeDate));
-	const making = card.kind === "praise" ? "칭찬 만드는 중…" : "돌려까기 만드는 중…";
-	return (
-		<>
-			<RevealCard
-				kind={card.kind}
-				ready={!loading}
-				revealed={revealed}
-				onReveal={() => {
-					markRevealed(card.kind, card.judgeDate);
-					setRevealed(true);
-				}}
-			>
-				<CopyCard
-					kind={card.kind}
-					goal={goal}
-					tinted
-					text={loading ? making : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate)))}
-					note={card.kind === "praise" ? card.note : null}
+			{betsOpen && (
+				<BetsPopup
+					name={name}
+					goal={goal.text}
+					today={todayDate}
+					startDate={startDate}
+					betDeadlineDate={goal.betDeadlineDate}
+					onAsk={askFriends.ask && (() => askFrom("popup"))}
+					manualUrl={askedIn === "popup" ? askFriends.manualUrl : null}
+					onClose={() => setBetsOpen(false)}
+					onUnauthorized={toLogin}
 				/>
-			</RevealCard>
-			{/* 열기 전에는 내용을 모르니 공유도 연 뒤에 */}
-			{revealed && <OutlineButton to={`/card/day?date=${card.judgeDate}`}>이 카드 공유하기</OutlineButton>}
-		</>
+			)}
+
+			{card && popup && (
+				<AiPopup
+					key={`${card.kind}:${card.judgeDate}`}
+					kind={card.kind}
+					judgeDate={card.judgeDate}
+					text={cardLoading ? null : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate)))}
+					note={card.kind === "praise" ? card.note || null : null}
+					pressed={popup.pressed}
+					onClose={() => setPopup(null)}
+				/>
+			)}
+		</main>
 	);
 }
 

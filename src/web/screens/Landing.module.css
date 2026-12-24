@@ -1,3 +1,22 @@
+.header {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.brand {
+	font-size: 22px;
+	align-self: center;
+}
+
+.dday {
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 800;
+	color: var(--accent);
+	letter-spacing: 0.04em;
+}
+
 .hero {
 	flex: 1;
 	display: flex;
@@ -5,35 +24,38 @@
 	align-items: center;
 	justify-content: center;
 	text-align: center;
-	gap: 20px;
+	gap: 16px;
 }
 
 .badge {
-	background: var(--orange);
-	color: var(--ink);
-	border: var(--border);
-	box-shadow: var(--shadow-sm);
+	background: var(--accent-soft);
+	color: var(--accent);
 	border-radius: var(--radius-pill);
-	padding: 6px 18px;
-	font-family: var(--font-display);
-	font-size: var(--fs-h3);
-	transform: rotate(-3deg);
+	padding: 5px 12px;
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 800;
 }
 
 .title {
 	font-family: var(--font-display);
-	font-weight: 400;
-	font-size: var(--fs-hero);
-	line-height: 1.1;
-	color: var(--lime);
-	text-shadow: 4px 4px 0 var(--ink);
+	font-weight: var(--fw-display);
+	font-size: 38px;
+	line-height: 1.2;
+	letter-spacing: -0.03em;
+	color: var(--text);
+	word-break: keep-all;
+}
+
+.em {
+	color: var(--accent);
 }
 
 .lead {
 	max-width: 300px;
-	font-size: var(--fs-lead);
+	font-size: 15px;
 	line-height: 1.65;
-	color: var(--cream);
+	color: var(--text-sub);
 }
 
 .note {

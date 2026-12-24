@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickFontFaces } from "./cardImage.ts";
+import { absoluteUrls, inlineUrls, pickFontFaces } from "./cardImage.ts";
 
 const korean = `@font-face {
   font-family: 'Noto Sans KR';
@@ -38,5 +38,24 @@ describe("pickFontFaces", () => {
 	it("굵기나 글자 범위가 다르면 고르지 않는다", () => {
 		expect(pickFontFaces(CSS, [{ family: "Noto Sans KR", weight: "400", style: "normal", unicodeRange: "U+0-FF, U+131" }])).toEqual([]);
 		expect(pickFontFaces(CSS, [{ family: "Noto Sans KR", weight: "700", style: "normal", unicodeRange: "U+0-FF, U+131" }])).toEqual([latin]);
+	});
+});
+
+describe("absoluteUrls", () => {
+	it("상대 경로 url() 을 스타일시트 주소 기준으로 바꾸고 절대 주소는 그대로 둔다", () => {
+		const base = "https://example.com/fonts/pretendard-1.3.9/x.css";
+		expect(absoluteUrls("src: url(woff2-dynamic-subset/a.woff2) format('woff2')", base)).toBe(
+			"src: url(https://example.com/fonts/pretendard-1.3.9/woff2-dynamic-subset/a.woff2) format('woff2')",
+		);
+		expect(absoluteUrls("src: url('https://example.com/a.woff2')", base)).toBe("src: url('https://example.com/a.woff2')");
+	});
+});
+
+describe("inlineUrls", () => {
+	it.each(["http://localhost:5173", "https://example.com"])("%s 의 글꼴 파일을 data URL 로 바꾼다", async (origin) => {
+		const block = `@font-face { src: url(${origin}/fonts/latin-1/a.woff2) format("woff2"); }`;
+		expect(await inlineUrls(block, async (url) => `data:${new URL(url).pathname}`)).toBe(
+			'@font-face { src: url(data:/fonts/latin-1/a.woff2) format("woff2"); }',
+		);
 	});
 });

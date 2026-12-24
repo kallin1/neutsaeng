@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import type { BetPick } from "../../shared/bet.ts";
 import { boardStartOf } from "../../shared/day.ts";
 import type { FriendsView, FriendView } from "../../shared/friends.ts";
 import { boardCells } from "../board.ts";
 import { Avatar } from "../components/Avatar.tsx";
+import { BetPickChip } from "../components/BetParts.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { Card } from "../components/Card.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
@@ -17,8 +17,6 @@ import { fetchGoal } from "../goal.ts";
 import styles from "./Friends.module.css";
 
 const DOT_TEXT: Record<DayState, string> = { success: "성공", fail: "실패", today: "오늘", left: "남음", before: "시작 전" };
-const PICK_LABEL: Record<BetPick, string> = { success: "성공", fail: "실패" };
-const PICK_TONE: Record<BetPick, string | undefined> = { success: styles.pinkText, fail: styles.orangeText };
 
 /** hasGoal: 내 목표가 있어야 공개할 수 있다. */
 type Source =
@@ -111,7 +109,7 @@ function FriendCard({ friend: f, today }: { friend: FriendView; today: string })
 		: [];
 
 	return (
-		<Card shadow="sm" padding="12px 14px" gap={10}>
+		<Card padding="12px 14px" gap={10}>
 			<div className={styles.row}>
 				<Avatar name={f.displayName} size="md" />
 				<div className={styles.info}>
@@ -133,14 +131,20 @@ function FriendCard({ friend: f, today }: { friend: FriendView; today: string })
 					)}
 					{f.theirBet && (
 						<span className={styles.theirBet}>
-							나한테 <b className={PICK_TONE[f.theirBet]}>{PICK_LABEL[f.theirBet]}</b>에 걺
+							나한테 <BetPickChip pick={f.theirBet} />
 						</span>
 					)}
 				</div>
 			</div>
 			{goal && (
 				<Link to={`/s/${goal.shareId}`} className={`${styles.action} ${goal.myBet ? styles.betDone : styles.betOpen}`}>
-					{goal.myBet ? `내가 ${PICK_LABEL[goal.myBet]}에 걺 ›` : "목표 보기 ›"}
+					{goal.myBet ? (
+						<>
+							내가 <BetPickChip pick={goal.myBet} /> ›
+						</>
+					) : (
+						"목표 보기 ›"
+					)}
 				</Link>
 			)}
 		</Card>

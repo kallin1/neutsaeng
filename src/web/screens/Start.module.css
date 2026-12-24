@@ -24,6 +24,7 @@
 .line,
 .lineLast {
 	font-family: var(--font-display);
+	font-weight: var(--fw-display);
 	line-height: 1.15;
 	animation: appear 0.3s ease-out;
 }
@@ -35,7 +36,7 @@
 
 .lineLast {
 	font-size: 64px;
-	color: var(--lime);
+	color: var(--accent);
 }
 
 @keyframes appear {

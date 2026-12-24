@@ -12,7 +12,7 @@
 
 .title {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: var(--fw-display);
 	font-size: var(--fs-h1);
 }
 
@@ -22,29 +22,9 @@
 	gap: 8px;
 }
 
-.counts {
-	display: flex;
-	justify-content: space-between;
-	align-items: flex-end;
-}
-
-.count {
-	font-family: var(--font-display);
-	font-size: 40px;
-	line-height: 1;
-}
-
-.successText {
-	color: var(--pink);
-}
-
-.failText {
-	color: var(--orange);
-}
-
 .note {
 	font-size: var(--fs-caption);
-	color: var(--text-sub);
+	font-weight: 700;
 }
 
 .list {
@@ -59,8 +39,7 @@
 	display: flex;
 	align-items: center;
 	gap: var(--gap);
-	padding: 10px 0;
-	border-bottom: 2px solid var(--line-dark);
+	padding: 6px 0;
 }
 
 .who {
@@ -79,30 +58,7 @@
 .changed {
 	font-size: var(--fs-note);
 	font-weight: 700;
-	color: var(--text-muted);
-}
-
-/* 적중 계산에서 빠진 베팅 */
-.changedRow {
-	opacity: 0.55;
-}
-
-.chip {
-	flex: none;
-	color: var(--ink);
-	border: 2px solid var(--ink);
-	border-radius: var(--radius-pill);
-	padding: 2px 12px;
-	font-size: var(--fs-caption);
-	font-weight: 900;
-}
-
-.pink {
-	background: var(--pink);
-}
-
-.orange {
-	background: var(--orange);
+	color: var(--warn);
 }
 
 .empty {
@@ -111,25 +67,11 @@
 	color: var(--text-muted);
 }
 
-.notice {
-	background: var(--ink);
-	border: 2px solid var(--line-dashed);
-	border-radius: 14px;
-	padding: 12px 14px;
-	font-size: var(--fs-caption);
-	line-height: 1.6;
-	color: var(--text-sub);
-}
-
-.notice b {
-	color: var(--cream);
-}
-
 .error {
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
-	color: var(--orange);
+	color: var(--warn);
 }
 
 .shareNotice {

@@ -1,89 +1,393 @@
-.topRight {
+/* 홈: 가운데 포스터 카드 하나(시안 그대로) */
+.page {
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 32px 20px;
+	background-color: var(--bg);
+	color: var(--text);
+}
+
+.card {
+	width: 100%;
+	max-width: 380px;
+	background-color: var(--surface);
+	border: 1px solid var(--line-dark);
+	border-radius: 24px;
+	padding: 24px 22px 22px;
+	box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 12px 32px rgba(24, 24, 27, 0.06);
+	text-align: center;
+	position: relative;
+}
+
+.cardHeader {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	justify-content: space-between;
+	margin-bottom: 10px;
 }
 
-.date {
-	font-size: var(--fs-caption);
-	font-weight: 700;
-	color: var(--text-sub);
-}
-
-.status {
+.brand {
+	font-size: 17px;
+	font-weight: 900;
+	letter-spacing: -0.02em;
 	display: flex;
 	align-items: center;
+	gap: 6px;
 }
 
-.statusText {
-	font-family: var(--font-display);
-	font-size: var(--fs-h3);
+.logo {
+	font-size: 22px;
 }
 
-.deadline {
-	margin-left: auto;
+.brandSub {
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 800;
+	color: var(--accent);
+	letter-spacing: 0.04em;
+}
+
+.rateBadge {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 800;
+	padding: 5px 11px;
+	border-radius: 999px;
+	background-color: var(--accent-soft);
+	color: var(--accent);
+	border: 0;
+	transition: all 0.25s ease;
+}
+
+.rateBadge.isDone {
+	background-color: var(--pink-soft);
+	color: var(--pink);
+}
+
+.headerEnd {
 	display: flex;
-	align-items: baseline;
-	gap: var(--gap-sm);
-	font-size: var(--fs-caption);
+	align-items: center;
+	gap: 4px;
+}
+
+/* 터치 영역은 44px, 아이콘은 카드 안쪽 끝에 맞춘다 */
+.menu {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	margin: -10px -12px -10px 0;
+	color: var(--text);
+}
+
+.menu svg {
+	width: 20px;
+	height: 20px;
+}
+
+.candleCopy {
+	font-size: 12px;
 	font-weight: 700;
-	color: var(--text-sub);
+	color: var(--text-muted);
+	margin-bottom: 14px;
+	min-height: 18px;
 }
 
-.countdown {
-	font-family: var(--font-display);
-	font-size: var(--fs-h3);
-	font-weight: 400;
-	color: var(--cream);
-	font-variant-numeric: tabular-nums;
+.goalBox {
+	position: relative;
+	background-color: var(--bg);
+	border: 0;
+	border-radius: 16px;
+	padding: 18px 14px 14px;
+	margin-bottom: 18px;
 }
 
-.deadlineLate,
-.deadlineLate .countdown {
-	color: var(--orange);
+.goalLabel {
+	font-family: var(--font-mono);
+	font-size: 10px;
+	font-weight: 800;
+	color: var(--text-muted);
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	margin-bottom: 5px;
 }
 
-.goal {
-	font-family: var(--font-display);
-	font-size: 28px;
+.goalTitle {
+	font-size: 19px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1.35;
+	color: var(--text);
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+	padding: 0 12px;
 }
 
-.editGoal {
-	align-self: flex-start;
-	min-height: 44px;
+.goalEdit {
 	display: inline-flex;
 	align-items: center;
-	font-size: var(--fs-caption);
+	min-height: 44px;
+	margin-bottom: -10px;
+	font-size: 12px;
 	font-weight: 700;
 	color: var(--text-muted);
 	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 
-/* 목표 상자 안 베팅 요약 */
+/* 6일이 한 줄을 채울 때의 칸 크기가 상한. 적으면 그 크기로 가운데, 많으면 줄여서 한 줄 */
+.record {
+	width: min(100%, calc((100% + 6px) * var(--days) / 6 - 6px));
+	margin: 0 auto 16px;
+}
+
+.period {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 6px;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 700;
+	color: var(--text-muted);
+}
+
+.period > :only-child {
+	margin: 0 auto;
+}
+
+.daysGrid {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 6px;
+}
+
+.day {
+	aspect-ratio: 1 / 1.15;
+	border-radius: 10px;
+	border: 1px solid var(--line-dark);
+	background-color: var(--surface);
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 700;
+	color: var(--text-faint);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+}
+
+.day.success {
+	background-color: var(--pink);
+	border-color: var(--pink);
+	color: var(--white);
+}
+
+.day.fail {
+	background-color: var(--orange-soft);
+	border-color: var(--orange-soft);
+	color: var(--orange-deep);
+}
+
+/* 오늘 칸: 시안에 없어 메인 색 테두리로만 표시 */
+.day.today {
+	border-color: var(--accent);
+	color: var(--accent);
+	border-width: 1.5px;
+}
+
+.dense {
+	gap: 4px;
+}
+
+.dense .day {
+	border-radius: 8px;
+	font-size: 9px;
+	letter-spacing: -0.04em;
+}
+
+.dense .dayIcon {
+	font-size: 11px;
+}
+
+.dayIcon {
+	font-size: 13px;
+	line-height: 1;
+}
+
+.noteInput {
+	width: 100%;
+	min-height: 44px;
+	margin-bottom: 12px;
+	padding: 11px 14px;
+	border: 1px solid var(--line-dark);
+	border-radius: 12px;
+	background-color: var(--surface);
+	color: var(--text);
+	font-family: var(--font-body);
+	font-size: 14px;
+	font-weight: 500;
+	text-align: center;
+	outline: none;
+}
+
+.noteDone {
+	margin-bottom: 12px;
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--text-muted);
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+.noteInput:focus {
+	border-color: var(--accent);
+}
+
+.noteInput::placeholder {
+	color: var(--text-faint);
+}
+
+.ctaBtn {
+	display: block;
+	width: 100%;
+	min-height: 44px;
+	padding: 15px 18px;
+	border-radius: 14px;
+	border: 0;
+	background-color: var(--accent);
+	color: var(--on-accent);
+	font-family: var(--font-body);
+	font-size: 16px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	box-shadow: 0 6px 16px rgba(255, 90, 31, 0.22);
+	cursor: pointer;
+	transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.2s ease;
+}
+
+.ctaBtn:hover {
+	filter: brightness(1.03);
+}
+
+.ctaBtn:active:not(:disabled) {
+	transform: translateY(1px);
+	box-shadow: 0 2px 6px rgba(255, 90, 31, 0.2);
+}
+
+.ctaBtn.allDone {
+	background-color: var(--pink);
+	box-shadow: none;
+}
+
+.ctaBtn:disabled {
+	cursor: default;
+}
+
+.ctaBtn:disabled:not(.allDone) {
+	opacity: 0.6;
+}
+
+.hintText {
+	margin-top: 11px;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+.countdown {
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+}
+
+.hintLate {
+	color: var(--warn);
+}
+
+/* 친구 베팅 패널: AI 칭찬과 함께 미는 기능이라 카드 아래에 크게 */
+.betPanel {
+	margin-top: 18px;
+	padding: 14px;
+	border-radius: 16px;
+	background-color: var(--accent-soft);
+	text-align: left;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
 .betSummary {
-	margin-top: var(--gap-sm);
-	border-top: 2px dashed var(--divider-cream);
-	padding-top: 10px;
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	font-size: var(--fs-caption);
-	font-weight: 700;
-	color: var(--text-on-cream);
+	width: 100%;
+	min-height: 44px;
+	padding: 0;
+	background: none;
+	border: 0;
+	color: var(--text);
+	font-family: var(--font-body);
+	text-align: left;
+	cursor: pointer;
 }
 
 .betHead {
 	display: flex;
+	align-items: baseline;
 	justify-content: space-between;
-	gap: var(--gap-sm);
+	gap: 8px;
+}
+
+.betTitle {
+	font-size: 15px;
+	font-weight: 800;
+	letter-spacing: -0.01em;
+}
+
+.betMeta {
+	flex: none;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+.betEmpty {
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.45;
+	color: var(--text-sub);
+	word-break: keep-all;
+}
+
+.betBar {
+	display: block;
+	height: 8px;
+	border-radius: 999px;
+	background-color: var(--orange);
+	overflow: hidden;
+}
+
+.betBarSuccess {
+	display: block;
+	height: 100%;
+	background-color: var(--pink);
+	border-radius: 999px;
 }
 
 .betCounts {
 	display: flex;
-	gap: var(--gap-sm);
+	justify-content: space-between;
+	font-size: 13px;
+	font-weight: 700;
 }
 
-/* 크림 위 글자라 대비가 나오는 진한 색을 쓴다 */
 .betSuccess {
 	color: var(--pink-deep);
 }
@@ -92,92 +396,95 @@
 	color: var(--orange-deep);
 }
 
-.betDots {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-
-.betDot {
-	width: 16px;
-	height: 16px;
-	border: var(--border-thin);
-	border-radius: 50%;
-}
-
-.betDotSuccess {
-	background: var(--pink);
-}
-
-.betDotFail {
-	background: var(--orange);
-}
-
-/* 목표, 오늘, 어제 카드, 기록처럼 성격이 다른 구역 사이는 구역 안보다 넓게 띄운다 */
-.partStart {
-	margin-top: var(--gap-md);
-}
-
-/* 기준선 정렬이면 아이콘 아래로 빈 줄 높이가 생겨 버튼이 높아진다 */
-/* 나란히 두면 폰 폭에서 문구가 두 줄로 넘어가 늘 위아래로 쌓는다 */
-.goalActions {
-	display: flex;
-	flex-direction: column;
-	gap: var(--gap-sm);
-}
-
-.check {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-
-.labelHint {
-	font-weight: 500;
-	color: var(--text-sub);
-}
-
-/* 카드, 기록판처럼 제목을 위에 단 구역 */
-.section {
-	display: flex;
-	flex-direction: column;
-	gap: var(--gap-sm);
-}
-
-.sectionTitle {
-	font-size: var(--fs-body-sm);
+.betAsk {
+	width: 100%;
+	min-height: 44px;
+	padding: 11px 14px;
+	border: 0;
+	border-radius: 12px;
+	background-color: var(--ink);
+	color: var(--white);
+	font-family: var(--font-body);
+	font-size: 14px;
 	font-weight: 700;
+	cursor: pointer;
 }
 
-.recordSince {
-	font-weight: 500;
-	color: var(--text-muted);
-}
-
-.sectionHead {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-	gap: var(--gap-sm);
-}
-
-.progress {
-	font-size: var(--fs-caption);
-	font-weight: 700;
-	color: var(--text-sub);
+.betAsk:active {
+	transform: translateY(1px);
 }
 
 .notice {
-	text-align: center;
-	font-size: var(--fs-body-sm);
+	margin-bottom: 10px;
+	font-size: 13px;
 	line-height: var(--lh-body);
-	color: var(--orange);
+	color: var(--warn);
 }
 
-.shareNotice {
-	text-align: center;
-	font-size: var(--fs-caption);
-	line-height: var(--lh-body);
+/* 시안의 "컬러 시스템 보기" 같은 밑줄 글자 링크 */
+.links {
+	width: 100%;
+	max-width: 380px;
+	margin-top: 10px;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	column-gap: 14px;
+}
+
+.link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	font-family: var(--font-body);
+	font-size: 12px;
+	font-weight: 700;
 	color: var(--text-muted);
+	background: none;
+	border: none;
+	padding: 0;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.toast {
+	position: fixed;
+	bottom: 28px;
+	left: 50%;
+	transform: translateX(-50%);
+	max-width: calc(100vw - 32px);
+	background-color: var(--text);
+	color: var(--white);
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1.4;
+	text-align: center;
 	overflow-wrap: anywhere;
+	padding: 11px 18px;
+	border-radius: 999px;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+	z-index: 90;
+	animation: toastIn 0.22s ease, toastOut 0.22s ease 3s forwards;
+	pointer-events: none;
+}
+
+@keyframes toastIn {
+	from {
+		opacity: 0;
+		transform: translateX(-50%) translateY(16px);
+	}
+}
+
+@keyframes toastOut {
+	to {
+		opacity: 0;
+		transform: translateX(-50%) translateY(16px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.toast {
+		animation: toastOut 0s linear 3s forwards;
+	}
 }

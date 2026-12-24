@@ -13,6 +13,7 @@
 
 .goal {
 	font-family: var(--font-display);
+	font-weight: var(--fw-display);
 	font-size: 32px;
 	line-height: 1.15;
 }
@@ -27,7 +28,7 @@
 
 .left {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: var(--fw-display);
 	font-size: 20px;
 	color: var(--ink);
 }
@@ -56,7 +57,7 @@
 
 .betTitle {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: var(--fw-display);
 	font-size: var(--fs-h2);
 }
 
@@ -74,9 +75,9 @@
 .choice {
 	height: 104px;
 	color: var(--ink);
-	border: var(--border);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-sm);
+	border: 2.5px solid var(--ink);
+	border-radius: 14px;
+	box-shadow: 0 4px 0 var(--ink);
 	cursor: pointer;
 	display: flex;
 	flex-direction: column;
@@ -90,7 +91,7 @@
 }
 
 .choiceFail {
-	background: var(--orange);
+	background: var(--accent);
 }
 
 .selected {
@@ -103,6 +104,7 @@
 
 .choiceLabel {
 	font-family: var(--font-display);
+	font-weight: var(--fw-display);
 	font-size: var(--fs-h1);
 }
 
@@ -117,7 +119,7 @@
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	font-weight: 700;
-	color: var(--lime);
+	color: var(--accent);
 }
 
 .tryLink {
@@ -125,7 +127,7 @@
 	text-align: center;
 	font-size: 15px;
 	font-weight: 900;
-	border: 3px solid var(--lime);
+	border: 1px solid var(--accent);
 	border-radius: var(--radius-md);
 	padding: 13px;
 }
@@ -134,21 +136,6 @@
 	text-align: center;
 	font-size: var(--fs-note);
 	color: var(--text-faint);
-}
-
-.counts {
-	display: flex;
-	justify-content: space-between;
-	font-family: var(--font-display);
-	font-size: var(--fs-h3);
-}
-
-.countSuccess {
-	color: var(--pink);
-}
-
-.countFail {
-	color: var(--orange);
 }
 
 .later {
@@ -166,12 +153,12 @@
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
-	color: var(--orange);
+	color: var(--warn);
 }
 
 .goalChanged {
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
-	color: var(--orange);
+	color: var(--warn);
 }
