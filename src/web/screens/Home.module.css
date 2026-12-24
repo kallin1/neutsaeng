@@ -229,6 +229,23 @@
 	outline: none;
 }
 
+.noteToggle {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	margin: -6px 0 6px;
+	padding: 0 8px;
+	border: none;
+	background: none;
+	font-family: var(--font-body);
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--text-muted);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
 .noteInput:focus {
 	border-color: var(--accent);
 }

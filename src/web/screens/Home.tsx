@@ -48,6 +48,7 @@ export function Home() {
 	const [todayCopy, setTodayCopy] = useState<CopyView | null>(null);
 	const [yesterdayCopy, setYesterdayCopy] = useState<CopyView | null>(null);
 	const [note, setNote] = useState("");
+	const [noteOpen, setNoteOpen] = useState(false);
 	const [loadingToday, setLoadingToday] = useState(false);
 	const [loadingYesterday, setLoadingYesterday] = useState(false);
 	const [saving, setSaving] = useState(false);
@@ -241,16 +242,24 @@ export function Home() {
 					))}
 				</ol>
 
-				{!seasonOver && !today.done && (
-					<input
-						className={styles.noteInput}
-						value={note}
-						onChange={(e) => setNote(e.target.value)}
-						maxLength={40}
-						placeholder="오늘 한 줄 기록 (선택 · 40자)"
-						aria-label="오늘 한 줄 기록 (선택, 40자)"
-					/>
-				)}
+				{/* 한 줄 기록은 체크와 같이 보내야 해서(체크 뒤엔 못 붙임) 버튼 위에 두되, 평소엔 접어 둔다 */}
+				{!seasonOver &&
+					!today.done &&
+					(noteOpen ? (
+						<input
+							className={styles.noteInput}
+							value={note}
+							onChange={(e) => setNote(e.target.value)}
+							maxLength={40}
+							placeholder="예: 공원 3바퀴 뛰고 옴 (40자)"
+							aria-label="오늘 한 줄 기록 (선택, 40자)"
+							autoFocus
+						/>
+					) : (
+						<button type="button" className={styles.noteToggle} onClick={() => setNoteOpen(true)}>
+							✏️ 한 줄 기록 남기기 (선택)
+						</button>
+					))}
 				{notice && (
 					<p className={styles.notice} role="alert">
 						{notice}
