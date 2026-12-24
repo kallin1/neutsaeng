@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { SeasonResult } from "../../shared/result.ts";
+import { preloadCapture } from "../cardImage.ts";
 import { ShareImageActions } from "../components/ShareImageActions.tsx";
 import { monthDay } from "../format.ts";
 import { correctBetsText, fetchResult } from "../result.ts";
@@ -23,6 +24,7 @@ export function ResultCard() {
 
 	useEffect(() => {
 		let alive = true;
+		preloadCapture();
 		void fetchResult().then((r) => {
 			if (!alive) return;
 			if (!r.ok) {

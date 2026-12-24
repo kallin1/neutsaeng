@@ -60,7 +60,8 @@ export function ShareImageActions({ target, fileName, alt }: Props) {
 					이미지를 만들지 못했어요. 새로고침해 주세요.
 				</p>
 			) : (
-				<PrimaryButton onClick={share} disabled={image.kind !== "ready"}>
+				// 속성만 바꾸면 다시 그려지지 않는 웹뷰가 있을 수 있어, 준비되면 새 버튼으로 바꾼다
+				<PrimaryButton key={image.kind} onClick={share} disabled={image.kind !== "ready"}>
 					{image.kind === "ready" ? "이미지로 공유하기" : "이미지 만드는 중…"}
 				</PrimaryButton>
 			)}
