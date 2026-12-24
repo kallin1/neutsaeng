@@ -6,3 +6,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000
+
+# 없는 파일도 index.html(200)로 답하므로, 배포 중 잘못 받은 응답이 오래 남지 않게 하루만 두고 그 뒤엔 쓰면서 다시 확인한다
+/fonts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=31536000
