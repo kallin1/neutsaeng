@@ -34,8 +34,12 @@
 	font-weight: 900;
 	letter-spacing: -0.02em;
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 	gap: 6px;
+}
+
+.logo {
+	font-size: 22px;
 }
 
 .brandSub {

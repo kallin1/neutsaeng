@@ -3,6 +3,7 @@ import { Candle } from "../components/Candle.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { seasonDday } from "../format.ts";
+import { Logo } from "../components/Logo.tsx";
 import styles from "./Landing.module.css";
 
 export function Landing() {
@@ -14,7 +15,7 @@ export function Landing() {
 	return (
 		<Screen label="랜딩">
 			<header className={styles.header}>
-				<span className={styles.brand}>늦생</span>
+				<Logo className={styles.brand} />
 				<span className={styles.dday}>{seasonDday(judgeDateOf(now))}</span>
 			</header>
 			<div className={styles.hero}>

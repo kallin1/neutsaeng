@@ -20,6 +20,7 @@ import { homeCardOf, type HomeCard } from "../homeCard.ts";
 import { fetchResult } from "../result.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
 import { primeRevealSound } from "../sound.ts";
+import { Logo } from "../components/Logo.tsx";
 import styles from "./Home.module.css";
 
 /** 마감 4시간 전(= 한국 시간 밤 12시)부터는 재촉 문구를 보여준다. */
@@ -191,7 +192,7 @@ export function Home() {
 			<section className={styles.card} aria-label="내 목표">
 				<header className={styles.cardHeader}>
 					<div className={styles.brand}>
-						<span>늦생</span>
+						<Logo className={styles.logo} />
 						<span className={styles.brandSub}>{seasonDday(todayDate)}</span>
 					</div>
 					<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>

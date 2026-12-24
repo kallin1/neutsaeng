@@ -5,13 +5,11 @@
 }
 
 .logo {
-	font-family: var(--font-display);
-	font-size: var(--fs-h2);
-	color: var(--accent);
+	font-size: 26px;
 }
 
 .sm {
-	font-size: 24px;
+	font-size: 22px;
 }
 
 .text {

@@ -1,13 +1,12 @@
 .header {
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 	gap: 6px;
 }
 
 .brand {
-	font-size: 17px;
-	font-weight: 900;
-	letter-spacing: -0.02em;
+	font-size: 22px;
+	align-self: center;
 }
 
 .dday {
