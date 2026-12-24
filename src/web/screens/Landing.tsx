@@ -29,7 +29,7 @@ export function Landing() {
 				<p className={styles.lead}>
 					어차피 장기는 못 하잖아.
 					<br />
-					2026년 남은 열흘, 지금 들어와도 안 늦음.
+					2026년 남은 {left}일, 지금 들어와도 안 늦음.
 				</p>
 			</div>
 			<ScreenFooter>
