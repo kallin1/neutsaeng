@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { useNavigate } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
 import { daysBetween } from "../../shared/day.ts";
@@ -215,6 +215,7 @@ export function History() {
 										>
 											<CopyCard
 												kind={c.kind}
+												judgeDate={c.judgeDate}
 												goal={goalText}
 												meme={c.copy ? memeOf(c.copy) : undefined}
 												// 문구를 못 받으면(네트워크 오류) 공용 문구
@@ -288,23 +289,19 @@ function stepOf(track: HTMLElement): number {
 	return track.clientWidth + (parseFloat(getComputedStyle(track).columnGap) || 0);
 }
 
-/** 동그라미에서 화살표 모양을 뚫어 뒤가 비쳐 보인다 */
+/** 카드의 검정 그림자 위에 걸쳐도 보이게 화살표를 흰색으로 그린다 */
 function ChevronIcon({ direction }: { direction: "prev" | "next" }) {
-	const maskId = useId();
 	return (
 		<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-			<mask id={maskId}>
-				<circle cx="14" cy="14" r="14" fill="#fff" />
-				<path
-					d={direction === "prev" ? "M16 8.5 10.5 14l5.5 5.5" : "M12 8.5l5.5 5.5-5.5 5.5"}
-					fill="none"
-					stroke="#000"
-					strokeWidth="2.5"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-				/>
-			</mask>
-			<circle cx="14" cy="14" r="14" fill="currentColor" mask={`url(#${maskId})`} />
+			<circle cx="14" cy="14" r="14" fill="currentColor" />
+			<path
+				d={direction === "prev" ? "M16 8.5 10.5 14l5.5 5.5" : "M12 8.5l5.5 5.5-5.5 5.5"}
+				fill="none"
+				stroke="var(--white)"
+				strokeWidth="2.5"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
 		</svg>
 	);
 }

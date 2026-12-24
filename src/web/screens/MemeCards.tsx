@@ -11,8 +11,8 @@ export function MemeCards() {
 	return (
 		<CardPreview label="짤 붙은 카드 미리보기">
 			{memeCards.map((c) => (
-				<ShareCardFrame key={c.judgeDate} label={`${monthDay(c.judgeDate)} | DAY ${daysBetween(startDate, c.judgeDate) + 1}`}>
-					<CopyCard kind={c.kind} goal={text} meme={c.meme} text={c.text} fill note={c.note} />
+				<ShareCardFrame key={c.judgeDate} label={`${monthDay(c.judgeDate)} | DAY ${daysBetween(startDate, c.judgeDate) + 1}`} fit>
+					<CopyCard kind={c.kind} judgeDate={c.judgeDate} goal={text} meme={c.meme} text={c.text} note={c.note} />
 				</ShareCardFrame>
 			))}
 		</CardPreview>
