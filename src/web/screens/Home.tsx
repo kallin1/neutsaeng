@@ -18,6 +18,7 @@ import { fetchHome } from "../home.ts";
 import { homeCardOf, type HomeCard } from "../homeCard.ts";
 import { fetchResult } from "../result.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
+import { primeRevealSound } from "../sound.ts";
 import styles from "./Home.module.css";
 
 /** 마감 4시간 전(= 한국 시간 밤 12시)부터는 재촉 문구를 보여준다. */
@@ -125,17 +126,19 @@ export function Home() {
 		if (msLeft <= 0) window.location.reload();
 	}, [msLeft]);
 
-	// 이 기기에서 아직 안 본 카드(어제 돌려까기 등)는 문구가 오면 팝업으로 한 번 띄운다. 누른 게 아니라 소리는 없다
+	// 이 기기에서 아직 안 본 카드(어제 돌려까기 등)는 들어오자마자 팝업으로 한 번 띄운다(문구가 오기 전엔 두구두구). 누른 게 아니라 소리는 없다
 	const cardKind = card?.kind;
 	const cardDate = card?.judgeDate;
 	useEffect(() => {
-		if (!cardKind || !cardDate || cardLoading || popup || isRevealed(cardKind, cardDate)) return;
+		if (!cardKind || !cardDate || popup || isRevealed(cardKind, cardDate)) return;
 		markRevealed(cardKind, cardDate);
 		setPopup({ pressed: false });
-	}, [cardKind, cardDate, cardLoading, popup]);
+	}, [cardKind, cardDate, popup]);
 
 	async function complete() {
 		if (saving) return;
+		// 문구는 몇 초 뒤에 오므로 누른 지금 소리를 깨워 둔다
+		primeRevealSound("praise");
 		setSaving(true);
 		setNotice(null);
 		const result = await saveCheck(note.trim());
@@ -147,11 +150,11 @@ export function Home() {
 		const judgeDate = ready?.home.today;
 		setToday({ done: true, note: result.check.note ?? "" });
 		setPop((n) => n + 1);
-		// 누른 직후라 소리를 낼 수 있다. 문구는 팝업 안에서 "만드는 중…"으로 기다린다
+		// 문구가 올 때까지 팝업은 두구두구로 기다렸다가 한 번에 공개한다
 		if (judgeDate) markRevealed("praise", judgeDate);
 		setLoadingToday(true);
 		setPopup({ pressed: true });
-		// 체크 저장과 별도 요청. 실패하면 공용 문구.
+		// 체크 저장과 별도 요청. 실패하거나 10초(COPY_WAIT_MS)를 넘기면 공용 문구.
 		const copy = await fetchTodayCopy();
 		setLoadingToday(false);
 		setTodayCopy(copy);
@@ -290,7 +293,14 @@ export function Home() {
 
 			<nav className={styles.links} aria-label="더 보기">
 				{card && !popup && (
-					<button type="button" className={styles.link} onClick={() => setPopup({ pressed: true })}>
+					<button
+						type="button"
+						className={styles.link}
+						onClick={() => {
+							primeRevealSound(card.kind);
+							setPopup({ pressed: true });
+						}}
+					>
 						{card.title === "오늘의 카드" ? "오늘" : "어제"}의 {card.kind === "praise" ? "칭찬" : "돌려까기"} 다시 보기
 					</button>
 				)}

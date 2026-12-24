@@ -14,6 +14,29 @@ export interface CopyView {
 	style?: "note" | "meme";
 }
 
+/**
+ * 화면이 문구를 기다리는 최대 시간. 서버는 AI 를 5초에 끊고(REALTIME_TIMEOUT_MS) 사전 생성·공용 문구로 바꿔 주며,
+ * 동시 요청은 최대 6초 기다린다. 이보다 늦으면 서버나 네트워크가 멈춘 것이라 공용 문구로 공개한다.
+ */
+export const COPY_WAIT_MS = 10_000;
+
+/** 늦으면 null(화면은 공용 문구). 요청 자체는 끊지 않는다(서버가 저장까지 마치게) */
+export function withinWait<T>(promise: Promise<T | null>, ms = COPY_WAIT_MS): Promise<T | null> {
+	return new Promise((resolve) => {
+		const timer = setTimeout(() => resolve(null), ms);
+		promise.then(
+			(v) => {
+				clearTimeout(timer);
+				resolve(v);
+			},
+			() => {
+				clearTimeout(timer);
+				resolve(null);
+			},
+		);
+	});
+}
+
 async function post<T>(path: string, body: unknown): Promise<T | null> {
 	try {
 		// 액세스 토큰이 만료됐으면 세션을 갱신하고 다시 보낸다.
@@ -31,13 +54,13 @@ async function post<T>(path: string, body: unknown): Promise<T | null> {
 
 /** 오늘 칭찬 */
 export async function fetchTodayCopy(): Promise<CopyView | null> {
-	const r = await post<{ copy: CopyView | null }>("/api/copy", {});
+	const r = await withinWait(post<{ copy: CopyView | null }>("/api/copy", {}));
 	return r?.copy ?? null;
 }
 
 /** 어제 돌려까기. 판정일은 서버가 준 어제 값을 넘긴다(서버가 다시 확인한다) */
 export async function fetchYesterdayCopy(judgeDate: string): Promise<CopyView | null> {
-	const r = await post<{ copy: CopyView | null }>("/api/copy", { judgeDate });
+	const r = await withinWait(post<{ copy: CopyView | null }>("/api/copy", { judgeDate }));
 	return r?.copy ?? null;
 }
 
