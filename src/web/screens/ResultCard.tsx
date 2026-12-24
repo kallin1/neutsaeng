@@ -15,7 +15,7 @@ type Source =
 	| { kind: "noGoal" }
 	| { kind: "error" };
 
-/** 결과 카드(1/1, 9:16) — 시즌 결산. 라우터의 로그인 확인 밖이라 직접 세션을 확인한다. */
+/** 결과 카드(1/1, 9:16, 기록이 길면 더 길게) — 시즌 결산. 라우터의 로그인 확인 밖이라 직접 세션을 확인한다. */
 export function ResultCard() {
 	const navigate = useNavigate();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
