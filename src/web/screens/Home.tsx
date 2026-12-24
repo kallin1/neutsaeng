@@ -48,7 +48,6 @@ export function Home() {
 	const [todayCopy, setTodayCopy] = useState<CopyView | null>(null);
 	const [yesterdayCopy, setYesterdayCopy] = useState<CopyView | null>(null);
 	const [note, setNote] = useState("");
-	const [noteOpen, setNoteOpen] = useState(false);
 	const [loadingToday, setLoadingToday] = useState(false);
 	const [loadingYesterday, setLoadingYesterday] = useState(false);
 	const [saving, setSaving] = useState(false);
@@ -215,17 +214,6 @@ export function Home() {
 					)}
 				</div>
 
-				<div
-					className={styles.progressWrap}
-					role="progressbar"
-					aria-valuemin={0}
-					aria-valuemax={100}
-					aria-valuenow={flame.percent}
-					aria-label="성공한 날 비율"
-				>
-					<div className={styles.progressBar} style={{ width: `${flame.percent}%` }} />
-				</div>
-
 				{/* 그 사람 참여 기간만큼. 지난 날은 고칠 수 없어(소급 체크 없음) 누르는 칸이 아니다 */}
 				<ol
 					// 7칸이 넘으면(베타 가입자는 최대 9칸) 한 줄을 지키려고 글자와 간격을 줄인다
@@ -247,23 +235,19 @@ export function Home() {
 					))}
 				</ol>
 
-				{/* 한 줄 기록은 체크와 같이 보내야 해서(체크 뒤엔 못 붙임) 버튼 위에 두되, 평소엔 접어 둔다 */}
+				{/* 한 줄 기록은 체크와 같이 보내야 해서(체크 뒤엔 못 붙임) 버튼 위에 늘 둔다. 체크 뒤엔 그 자리에 쓴 기록 */}
 				{!seasonOver &&
-					!today.done &&
-					(noteOpen ? (
+					(today.done ? (
+						today.note && <p className={styles.noteDone}>“{today.note}”</p>
+					) : (
 						<input
 							className={styles.noteInput}
 							value={note}
 							onChange={(e) => setNote(e.target.value)}
 							maxLength={40}
-							placeholder="예: 공원 3바퀴 뛰고 옴 (40자)"
+							placeholder="오늘 한 줄 기록 (선택 · 40자)"
 							aria-label="오늘 한 줄 기록 (선택, 40자)"
-							autoFocus
 						/>
-					) : (
-						<button type="button" className={styles.noteToggle} onClick={() => setNoteOpen(true)}>
-							✏️ 한 줄 기록 남기기 (선택)
-						</button>
 					))}
 				{notice && (
 					<p className={styles.notice} role="alert">
