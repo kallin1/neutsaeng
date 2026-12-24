@@ -1,10 +1,9 @@
-import { daysLeft, isServiceOpen, SEASON_LAST_DAY } from "../../shared/day.ts";
+import { daysLeft, isServiceOpen, judgeDateOf } from "../../shared/day.ts";
+import { Candle } from "../components/Candle.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
-import { TopBar, TopBarText } from "../components/TopBar.tsx";
-import { monthDay } from "../format.ts";
+import { seasonDday } from "../format.ts";
 import styles from "./Landing.module.css";
-
 
 export function Landing() {
 	// 로그인 전이라 서버 판정일이 없다. 기기 시각으로 세되 날짜 계산은 day.ts 로 한다.
@@ -14,15 +13,17 @@ export function Landing() {
 	const open = isServiceOpen(now);
 	return (
 		<Screen label="랜딩">
-			<TopBar right={<TopBarText>~ {monthDay(SEASON_LAST_DAY)}</TopBarText>} />
+			<header className={styles.header}>
+				<span className={styles.brand}>늦생</span>
+				<span className={styles.dday}>{seasonDday(judgeDateOf(now))}</span>
+			</header>
 			<div className={styles.hero}>
+				<Candle level={2} pop={0} />
 				<div className={styles.badge}>2026년 남은 {left}일</div>
 				<h1 className={styles.title}>
 					다 울었니?
 					<br />
-					이제 할 일을
-					<br />
-					하자
+					이제 <span className={styles.em}>할 일</span>을 하자
 				</h1>
 				<p className={styles.lead}>
 					어차피 장기는 못 하잖아.
