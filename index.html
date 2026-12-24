@@ -5,6 +5,12 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="theme-color" content="#1B1F3B" />
 		<title>늦생</title>
+		<!-- 정적 화면은 Worker 를 거치지 않아 여기서 https 로 보낸다(쿠키가 Secure 라 http 에서는 로그인이 풀려 보임). 로컬은 그대로. -->
+		<script>
+			if (location.protocol === "http:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+				location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+			}
+		</script>
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link

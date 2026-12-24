@@ -1,5 +1,5 @@
 import type { AppEnv } from "./env.ts";
-import { notFound, withSecurityHeaders } from "./http.ts";
+import { httpsRedirect, notFound, withSecurityHeaders } from "./http.ts";
 import { recordRequest } from "./metrics.ts";
 import { checkRateLimit, logRateLimited, tooManyRequests } from "./rate-limit.ts";
 import { handleApi } from "./routes/api.ts";
@@ -34,6 +34,8 @@ export default {
 
 async function route(request: Request, env: AppEnv, url: URL): Promise<Response> {
 	const { pathname } = url;
+	const toHttps = httpsRedirect(url, env.APP_ORIGIN);
+	if (toHttps) return toHttps;
 	// 요청 수 제한(IP → 계정 → 체크·베팅). 핸들러보다 먼저 봐서 걸리면 DB 를 건드리지 않는다.
 	const limited = await checkRateLimit(env, { method: request.method, pathname, ip: request.headers.get("cf-connecting-ip") }, () =>
 		getSessionUserId(request, env),

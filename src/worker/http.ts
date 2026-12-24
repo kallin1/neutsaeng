@@ -14,6 +14,17 @@ export function redirect(location: string, setCookies: readonly string[] = []): 
 }
 
 /**
+ * http:// 로 들어온 요청을 https 로 보낸다. 운영 주소(APP_ORIGIN)가 https 일 때만(로컬 개발은 http 그대로).
+ * 쿠키는 Secure 라 http 에서는 실리지 않아 로그인이 풀린 것처럼 보이기 때문이다.
+ * 308 이라 POST 도 방식과 본문을 유지한 채 다시 보낸다. 정적 화면은 index.html 이 같은 일을 한다.
+ */
+export function httpsRedirect(url: URL, appOrigin: string): Response | null {
+	if (url.protocol !== "http:" || !appOrigin.startsWith("https://")) return null;
+	const location = new URL(url.pathname + url.search, appOrigin).toString();
+	return new Response(null, { status: 308, headers: { location, "cache-control": "no-store" } });
+}
+
+/**
  * 모든 응답에 붙이는 보안 헤더. 정적 파일은 public/_headers 가 같은 값을 붙인다.
  * - iframe 금지(클릭재킹): X-Frame-Options, CSP frame-ancestors. CSP 는 frame-ancestors 만 둔다(스크립트·글꼴 출처를 막지 않게).
  * - 내용 형식 추측 금지: X-Content-Type-Options.
