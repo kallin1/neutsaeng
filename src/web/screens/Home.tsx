@@ -185,7 +185,7 @@ export function Home() {
 	const days = boardCells({ seasonStart: boardStartOf(startDate), startDate, today: todayDate, results: home.results, todayDone: today.done }).filter(
 		(c) => c.state !== "before",
 	);
-	const flame = flameOf(days.filter((d) => d.state === "success").length, joinedDays);
+	const flame = flameOf(days.filter((d) => d.state === "success").length, joinedDays, seasonOver);
 	const betTotal = home.betCounts.success + home.betCounts.fail;
 	const betPct = betPercents(home.betCounts);
 	const betOpen = isBetOpen(todayDate, goal.betDeadlineDate);

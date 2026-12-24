@@ -20,11 +20,21 @@ const COPY: Record<FlameLevel, string> = {
 	4: "올클리어! 촛불이 태양급으로 타오릅니다 🔥",
 };
 
-export function flameOf(successDays: number, joinedDays: number): FlameView {
+/** 시즌이 끝난 뒤(1/1 04:00부터)의 문구 */
+const OVER_COPY: Record<FlameLevel, string> = {
+	0: "이번엔 불을 못 켰어요.",
+	1: "작아도 불씨는 켰어요.",
+	2: "불꽃은 확실히 피웠어요.",
+	3: "활활 타오른 연말이었어요.",
+	4: "올클리어! 하루도 안 꺼뜨렸어요 🔥",
+};
+
+export function flameOf(successDays: number, joinedDays: number, seasonOver = false): FlameView {
 	const total = Math.max(1, joinedDays);
 	const success = Math.min(Math.max(0, successDays), total);
 	const ratio = success / total;
 	const level: FlameLevel = success === 0 ? 0 : success === total ? 4 : ratio <= 2 / 7 ? 1 : ratio <= 4 / 7 ? 2 : 3;
 	const percent = Math.round(ratio * 100);
-	return { level, percent, badge: percent === 100 ? "100% 올클리어!" : `${percent}% 타오르는 중`, copy: COPY[level] };
+	const badge = percent === 100 ? "100% 올클리어!" : `${percent}% ${seasonOver ? "달성" : "타오르는 중"}`;
+	return { level, percent, badge, copy: (seasonOver ? OVER_COPY : COPY)[level] };
 }

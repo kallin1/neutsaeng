@@ -10,6 +10,7 @@ export function Landing() {
 	// 로그인 전이라 서버 판정일이 없다. 기기 시각으로 세되 날짜 계산은 day.ts 로 한다.
 	const now = new Date();
 	const left = daysLeft(now);
+	const over = left === 0;
 	// 안내만 기기 시각으로 바꾼다. 가입을 실제로 막는 건 서버다(src/worker/beta.ts).
 	const open = isServiceOpen(now);
 	return (
@@ -20,7 +21,7 @@ export function Landing() {
 			</header>
 			<div className={styles.hero}>
 				<Candle level={2} pop={0} />
-				<div className={styles.badge}>2026년 남은 {left}일</div>
+				<div className={styles.badge}>{over ? "올해 챌린지 끝" : `2026년 남은 ${left}일`}</div>
 				<h1 className={styles.title}>
 					다 울었니?
 					<br />
@@ -28,8 +29,12 @@ export function Landing() {
 				</h1>
 				<p className={styles.lead}>
 					어차피 장기는 못 하잖아.
-					<br />
-					2026년 남은 {left}일, 지금 들어와도 안 늦음.
+					{!over && (
+						<>
+							<br />
+							2026년 남은 {left}일, 지금 들어와도 안 늦음.
+						</>
+					)}
 				</p>
 			</div>
 			<ScreenFooter>

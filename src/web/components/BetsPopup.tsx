@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { BetsOnMe } from "../../shared/bet.ts";
+import { SEASON_LAST_DAY } from "../../shared/day.ts";
 import { betDeadlineNotice, fetchBetsOnMe, isBetOpen } from "../bet.ts";
 import { AskFriendsButton } from "./AskFriendsButton.tsx";
 import { BetDeadlineBox, BetPickChip, BetStats } from "./BetParts.tsx";
@@ -57,6 +58,7 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 	const betOpen = isBetOpen(today, betDeadlineDate);
 	// 마감 뒤에는 더 걸 수 없어 묻지 않는다
 	const canAsk = onAsk !== null && betOpen;
+	const seasonOver = today > SEASON_LAST_DAY;
 	const nobody = source.kind === "ready" && bets.length === 0;
 
 	function ask() {
@@ -86,7 +88,7 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 					<BetStats counts={counts} />
 				</div>
 
-				{(betOpen || !nobody) && (
+				{!seasonOver && (betOpen || !nobody) && (
 					<p className={styles.revealText}>
 						{counts.fail > 0 && `실패에 건 ${counts.fail}명이 틀렸다는 걸 보여주세요. `}결과는 1/1 새벽 4시에 공개돼요.
 					</p>
