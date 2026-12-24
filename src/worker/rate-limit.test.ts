@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkRateLimit, isStrict, type Limiter, tooManyRequests } from "./rate-limit.ts";
+import { checkRateLimit, isStrict, type Limiter, LocalLimiter, tooManyRequests } from "./rate-limit.ts";
+import { RATE_LIMITS } from "./rate-limits.ts";
 
 /** 키마다 limit 번까지만 통과시키는 가짜 제한기 */
 function fakeLimiter(limit: number) {
@@ -112,5 +113,58 @@ describe("tooManyRequests", () => {
 		expect(res.status).toBe(429);
 		expect(res.headers.get("retry-after")).toBe("60");
 		expect(await res.json()).toEqual({ ok: false, error: "rate_limited" });
+	});
+});
+
+describe("메모리 카운터(바인딩이 막지 못할 때)", () => {
+	/** 언제나 통과시키는 바인딩(운영에서 본 모습) */
+	const open: Limiter = { limit: async () => ({ success: true }) };
+	const T0 = 1_000_000;
+
+	it("바인딩이 통과시켜도 IP 기준을 넘으면 ip", async () => {
+		const local = new LocalLimiter();
+		const env = { RL_IP: open, RL_USER: open, RL_STRICT: open };
+		for (let i = 0; i < RATE_LIMITS.ip.limit; i++) {
+			expect(await checkRateLimit(env, req("GET", "/auth/kakao"), user(null), local, T0 + i)).toBeNull();
+		}
+		expect(await checkRateLimit(env, req("GET", "/auth/kakao"), user(null), local, T0 + 1000)).toBe("ip");
+		// 다른 IP 는 따로
+		expect(await checkRateLimit(env, req("GET", "/auth/kakao", "2.2.2.2"), user(null), local, T0 + 1000)).toBeNull();
+	});
+
+	it("창(60초)이 지나면 다시 센다", async () => {
+		const local = new LocalLimiter();
+		for (let i = 0; i <= RATE_LIMITS.ip.limit; i++) local.hit("ip", "ip:x", T0);
+		expect(local.hit("ip", "ip:x", T0 + 59_999)).toBe(false);
+		expect(local.hit("ip", "ip:x", T0 + 60_000)).toBe(true);
+	});
+
+	it("바인딩이 없어도 계정·체크 기준을 센다", async () => {
+		const local = new LocalLimiter();
+		const post = () => checkRateLimit({}, req("POST", "/api/check"), user("u1"), local, T0);
+		for (let i = 0; i < RATE_LIMITS.strict.limit; i++) expect(await post()).toBeNull();
+		expect(await post()).toBe("strict");
+	});
+
+	it("바인딩이 오류를 내도 메모리 카운터는 막는다", async () => {
+		const local = new LocalLimiter();
+		const broken: Limiter = { limit: async () => { throw new Error("boom"); } };
+		const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		for (let i = 0; i < RATE_LIMITS.ip.limit; i++) await checkRateLimit({ RL_IP: broken }, req("GET", "/s/abc"), user(null), local, T0);
+		expect(await checkRateLimit({ RL_IP: broken }, req("GET", "/s/abc"), user(null), local, T0)).toBe("ip");
+		spy.mockRestore();
+	});
+
+	it("키가 너무 많아지면 끝난 창부터 지워 크기를 묶는다", () => {
+		const local = new LocalLimiter();
+		for (let i = 0; i < 10_000; i++) local.hit("ip", `ip:${i}`, T0);
+		expect(local.size).toBe(10_000);
+		// 60초 뒤 새 키: 전부 끝난 창이라 지워지고 새 키만 남는다
+		local.hit("ip", "ip:new", T0 + 60_000);
+		expect(local.size).toBe(1);
+		// 아직 세는 중인 키로 꽉 차면 비운다
+		for (let i = 0; i < 9_999; i++) local.hit("ip", `ip:b${i}`, T0 + 60_000);
+		local.hit("ip", "ip:overflow", T0 + 60_001);
+		expect(local.size).toBe(1);
 	});
 });

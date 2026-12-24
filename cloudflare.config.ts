@@ -2,6 +2,7 @@
 // @cloudflare/vite-plugin 2.x 는 wrangler.jsonc 를 읽지 않으므로 이 파일이 유일한 Worker 설정이다.
 import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
+import { RATE_LIMITS } from "./src/worker/rate-limits.ts";
 
 // 판정 확정: 매일 UTC 19:05~20:50 15분마다 = 한국 04:05~05:50, 하루 8번. 직전 판정일을 확정한다.
 // 첫 실행이 실패해도(D1 장애 등) 뒤 실행이 다시 확정한다. 완료 기록(cron_runs)이 있으면 뒤 실행은 건너뛴다.
@@ -55,11 +56,11 @@ export default defineConfig((ctx) => ({
 			ANALYTICS: bindings.analyticsSql(),
 			// 지금 배포된 버전 ID·배포 시각. 이벤트와 알림에 붙여 "배포 직후인지"를 바로 본다.
 			CF_VERSION_METADATA: bindings.versionMetadata(),
-			// 요청 수 제한(src/worker/rate-limit.ts). 60초 동안 데이터센터별로 센다. namespace 는 Cloudflare 계정 안에서 겹치지 않는 정수.
+			// 요청 수 제한(src/worker/rate-limit.ts). 기준 수치는 src/worker/rate-limits.ts. 데이터센터별 근사치라 메모리 카운터와 같이 쓴다. namespace 는 Cloudflare 계정 안에서 겹치지 않는 정수.
 			// IP: 통신사 NAT 로 여러 사람이 한 IP 를 쓰므로 넉넉하게. 계정: 로그인한 사람의 /api. 엄격: 체크·베팅(계정당).
-			RL_IP: bindings.rateLimit({ namespace: "2612301", simple: { limit: 300, period: 60 } }),
-			RL_USER: bindings.rateLimit({ namespace: "2612302", simple: { limit: 120, period: 60 } }),
-			RL_STRICT: bindings.rateLimit({ namespace: "2612303", simple: { limit: 10, period: 60 } }),
+			RL_IP: bindings.rateLimit({ namespace: "2612301", simple: RATE_LIMITS.ip }),
+			RL_USER: bindings.rateLimit({ namespace: "2612302", simple: RATE_LIMITS.user }),
+			RL_STRICT: bindings.rateLimit({ namespace: "2612303", simple: RATE_LIMITS.strict }),
 
 			// 일반 변수
 			APP_ORIGIN: bindings.text(
