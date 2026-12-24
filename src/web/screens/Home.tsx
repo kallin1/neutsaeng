@@ -321,7 +321,9 @@ export function Home() {
 								</span>
 							</span>
 							{betTotal === 0 ? (
-								<span className={styles.betEmpty}>아직 아무도 안 걸었어요. 내가 해낼지 친구한테 걸어 보라고 해요.</span>
+								<span className={styles.betEmpty}>
+									{betOpen ? "아직 아무도 안 걸었어요. 내가 해낼지 친구한테 걸어 보라고 해요." : "아무도 안 걸었어요. 베팅은 마감됐어요."}
+								</span>
 							) : (
 								<>
 									<span className={styles.betBar} aria-hidden="true">
