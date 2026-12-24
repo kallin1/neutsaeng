@@ -7,12 +7,10 @@ type Props = {
 	/** 스크린리더용 이름(예: "로그인") */
 	label: string;
 	children: ReactNode;
-	/** 4px 테두리(탈퇴 확인). 기본 3px(로그인 시트) */
-	thick?: boolean;
 };
 
 /** 바텀 시트: 어두운 막 위에 아래쪽 크림 상자. 막을 누르거나 Esc 로 닫는다. */
-export function BottomSheet({ open, onClose, label, children, thick = false }: Props) {
+export function BottomSheet({ open, onClose, label, children }: Props) {
 	const panelRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
@@ -35,7 +33,7 @@ export function BottomSheet({ open, onClose, label, children, thick = false }: P
 				aria-modal="true"
 				aria-label={label}
 				tabIndex={-1}
-				className={`${styles.panel} ${thick ? styles.thick : ""}`}
+				className={styles.panel}
 				onClick={(e) => e.stopPropagation()}
 			>
 				{children}

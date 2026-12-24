@@ -38,10 +38,6 @@
 	color: var(--text-on-cream);
 }
 
-.thick {
-	border: var(--border-thick);
-}
-
 .titleLg {
 	font-size: var(--fs-button);
 }

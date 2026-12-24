@@ -50,7 +50,7 @@
 
 .chip {
 	flex: none;
-	border: var(--border-thin);
+	border: var(--border);
 	border-radius: var(--radius-pill);
 	padding: 1px 8px;
 	font-size: 11px;
@@ -62,10 +62,12 @@
 }
 
 .pink {
+	border-color: var(--pink);
 	background: var(--pink);
 }
 
 .orange {
+	border-color: var(--orange);
 	background: var(--orange);
 }
 
@@ -95,18 +97,21 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 3px;
-	border: var(--border-thin);
+	border: var(--border);
 }
 
 .dot.success {
+	border-color: var(--pink);
 	background: var(--pink);
 }
 
 .dot.fail {
+	border-color: var(--orange);
 	background: var(--orange);
 }
 
 .dot.today {
+	border-color: var(--accent);
 	background: var(--accent);
 }
 
@@ -115,6 +120,7 @@
 }
 
 .dot.before {
+	border-color: var(--dashed-cream);
 	background: var(--dashed-cream);
 }
 
@@ -125,7 +131,6 @@
 	justify-content: center;
 	font-family: var(--font-body);
 	color: var(--ink);
-	border: var(--border-thin);
 	border-radius: 10px;
 	font-size: var(--fs-body-sm);
 	font-weight: 900;
@@ -187,7 +192,7 @@
 	align-items: center;
 	gap: var(--gap-sm);
 	min-height: 44px;
-	border-bottom: 2px solid var(--line-cream);
+	border-bottom: var(--border);
 	cursor: pointer;
 }
 

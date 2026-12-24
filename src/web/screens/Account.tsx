@@ -128,7 +128,7 @@ export function Account() {
 				</button>
 			</BottomSheet>
 
-			<BottomSheet open={leaving} onClose={() => setLeaving(false)} label="탈퇴 확인" thick>
+			<BottomSheet open={leaving} onClose={() => setLeaving(false)} label="탈퇴 확인">
 				<SheetTitle size="lg">진짜 탈퇴할까요?</SheetTitle>
 				<SheetText tone="ink">
 					기록, 한 줄 기록, 결과 카드가 모두 지워지고 되돌릴 수 없어요.

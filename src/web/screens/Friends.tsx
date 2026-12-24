@@ -111,7 +111,7 @@ function FriendCard({ friend: f, today }: { friend: FriendView; today: string })
 		: [];
 
 	return (
-		<Card shadow="sm" padding="12px 14px" gap={10}>
+		<Card padding="12px 14px" gap={10}>
 			<div className={styles.row}>
 				<Avatar name={f.displayName} size="md" />
 				<div className={styles.info}>

@@ -10,25 +10,22 @@
 }
 
 .sm {
-	/* 시안: 40px + 테두리(content-box) = 46px */
 	width: 46px;
 	height: 46px;
 	background: var(--surface);
-	box-shadow: 2px 2px 0 var(--accent);
 	font-size: var(--fs-body);
 }
 
 .lg {
-	/* 시안: 56px + 테두리 = 62px */
 	width: 62px;
 	height: 62px;
+	border-color: var(--accent);
 	background: var(--accent);
 	color: var(--on-accent);
 	font-size: var(--fs-h3);
 }
 
 .xs {
-	/* 시안: 36px + 테두리 2px(content-box) = 40px */
 	width: 40px;
 	height: 40px;
 	border: var(--border-thin);
@@ -37,9 +34,9 @@
 }
 
 .md {
-	/* 시안: 40px + 테두리(content-box) = 46px */
 	width: 46px;
 	height: 46px;
+	border-color: var(--accent);
 	background: var(--accent);
 	color: var(--on-accent);
 	font-size: var(--fs-body);
