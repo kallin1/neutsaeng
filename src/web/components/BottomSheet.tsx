@@ -14,8 +14,11 @@ export function BottomSheet({ open, onClose, label, children }: Props) {
 	const panelRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
+		if (open) panelRef.current?.focus();
+	}, [open]);
+
+	useEffect(() => {
 		if (!open) return;
-		panelRef.current?.focus();
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === "Escape") onClose();
 		};
