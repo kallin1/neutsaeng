@@ -10,7 +10,7 @@ import { boardCells } from "../board.ts";
 import { AiPopup } from "../components/AiPopup.tsx";
 import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
-import { hms, monthDay } from "../format.ts";
+import { hms, monthDay, seasonDday } from "../format.ts";
 import { checkErrorMessage, saveCheck } from "../check.ts";
 import { fetchTodayCopy, fetchYesterdayCopy, type CopyView } from "../copyApi.ts";
 import { flameOf } from "../flame.ts";
@@ -189,7 +189,7 @@ export function Home() {
 				<header className={styles.cardHeader}>
 					<div className={styles.brand}>
 						<span>늦생</span>
-						<span className={styles.brandSub}>~12/31</span>
+						<span className={styles.brandSub}>{seasonDday(todayDate)}</span>
 					</div>
 					<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
 				</header>
