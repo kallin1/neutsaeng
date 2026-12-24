@@ -8,6 +8,7 @@ import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
 import { AiPopup } from "../components/AiPopup.tsx";
+import { betDeadlineText, betPercents, isBetOpen } from "../bet.ts";
 import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
 import { hms, monthDay, seasonDday } from "../format.ts";
@@ -182,6 +183,8 @@ export function Home() {
 	);
 	const flame = flameOf(days.filter((d) => d.state === "success").length, joinedDays);
 	const betTotal = home.betCounts.success + home.betCounts.fail;
+	const betPct = betPercents(home.betCounts);
+	const betOpen = isBetOpen(todayDate, goal.betDeadlineDate);
 
 	return (
 		<main className={styles.page} aria-label="홈">
@@ -200,13 +203,6 @@ export function Home() {
 				</p>
 
 				<div className={styles.goalBox}>
-					{/* 참여 1일이면 베팅을 받지 않는다 */}
-					{goal.betDeadlineDate !== null && (
-						<button type="button" className={styles.goalBetBtn} onClick={() => setBetsOpen(true)} aria-label={`베팅 현황 보기, ${betTotal}명`}>
-							<span aria-hidden="true">🎲</span>
-							<span aria-hidden="true">{betTotal}</span>
-						</button>
-					)}
 					<div className={styles.goalLabel}>ONE GOAL</div>
 					<div className={styles.goalTitle}>{goal.text}</div>
 					{/* 고칠 수 있는 날(베팅 마감일까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
@@ -289,6 +285,40 @@ export function Home() {
 						</>
 					)}
 				</p>
+
+				{/* 친구 베팅: AI 칭찬과 같이 미는 핵심 기능이라 카드 안에 크게 둔다. 참여 1일이면 베팅이 없다 */}
+				{goal.betDeadlineDate !== null && (
+					<div className={styles.betPanel}>
+						<button type="button" className={styles.betSummary} onClick={() => setBetsOpen(true)}>
+							<span className={styles.betHead}>
+								<span className={styles.betTitle}>
+									<span aria-hidden="true">🎲</span> 친구들의 베팅
+								</span>
+								<span className={styles.betMeta}>
+									{betOpen ? `${betDeadlineText(goal.betDeadlineDate)} 마감` : "마감됨"} ›
+								</span>
+							</span>
+							{betTotal === 0 ? (
+								<span className={styles.betEmpty}>아직 아무도 안 걸었어요. 내가 해낼지 친구한테 걸어 보라고 해요.</span>
+							) : (
+								<>
+									<span className={styles.betBar} aria-hidden="true">
+										<span className={styles.betBarSuccess} style={{ width: `${betPct.success}%` }} />
+									</span>
+									<span className={styles.betCounts}>
+										<span className={styles.betSuccess}>✓ 성공 {home.betCounts.success}명</span>
+										<span className={styles.betFail}>✕ 실패 {home.betCounts.fail}명</span>
+									</span>
+								</>
+							)}
+						</button>
+						{betOpen && askFriends.ask && (
+							<button type="button" className={styles.betAsk} onClick={askFriends.ask}>
+								↗ 친구에게 걸어 보라고 하기
+							</button>
+						)}
+					</div>
+				)}
 			</section>
 
 			<nav className={styles.links} aria-label="더 보기">

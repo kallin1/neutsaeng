@@ -21,7 +21,7 @@ type Source = { kind: "loading" } | { kind: "ready"; bets: BetsOnMe } | { kind: 
 
 const PICK_LABEL = { success: "성공에 걺", fail: "실패에 걺" } as const;
 
-/** 홈의 🎲 를 누르면 뜨는 "나한테 이렇게 걸었어요"(시안). 열 때 GET /api/bets/mine 으로 받는다 */
+/** 홈 카드의 친구 베팅 패널을 누르면 뜨는 "나한테 이렇게 걸었어요"(시안). 열 때 GET /api/bets/mine 으로 받는다 */
 export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk, onClose, onUnauthorized }: Props) {
 	const closeRef = useRef<HTMLButtonElement>(null);
 	const [source, setSource] = useState<Source>({ kind: "loading" });

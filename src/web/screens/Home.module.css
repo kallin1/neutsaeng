@@ -80,43 +80,6 @@
 	margin-bottom: 18px;
 }
 
-.goalBetBtn {
-	position: absolute;
-	top: 9px;
-	right: 9px;
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	padding: 4px 9px;
-	border-radius: 999px;
-	border: 1.8px solid var(--ink);
-	background-color: var(--surface);
-	color: var(--text);
-	font-family: var(--font-mono);
-	font-size: 11px;
-	font-weight: 800;
-	box-shadow: 2px 2px 0 var(--ink);
-	cursor: pointer;
-	transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
-}
-
-/* 보이는 알약은 작게, 누르는 자리는 44px 높이 */
-.goalBetBtn::after {
-	content: "";
-	position: absolute;
-	inset: -10px -4px;
-}
-
-.goalBetBtn:hover {
-	background-color: var(--accent-soft);
-	transform: translateY(-1px);
-}
-
-.goalBetBtn:active {
-	transform: translateY(1px);
-	box-shadow: 0 0 0 var(--ink);
-}
-
 .goalLabel {
 	font-family: var(--font-mono);
 	font-size: 10px;
@@ -299,6 +262,109 @@
 
 .hintLate {
 	color: var(--warn);
+}
+
+/* 친구 베팅 패널: AI 칭찬과 함께 미는 기능이라 카드 아래에 크게 */
+.betPanel {
+	margin-top: 18px;
+	padding: 14px;
+	border-radius: 16px;
+	background-color: var(--accent-soft);
+	text-align: left;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.betSummary {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: 100%;
+	min-height: 44px;
+	padding: 0;
+	background: none;
+	border: 0;
+	color: var(--text);
+	font-family: var(--font-body);
+	text-align: left;
+	cursor: pointer;
+}
+
+.betHead {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.betTitle {
+	font-size: 15px;
+	font-weight: 800;
+	letter-spacing: -0.01em;
+}
+
+.betMeta {
+	flex: none;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+.betEmpty {
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.45;
+	color: var(--text-sub);
+	word-break: keep-all;
+}
+
+.betBar {
+	display: block;
+	height: 8px;
+	border-radius: 999px;
+	background-color: var(--orange);
+	overflow: hidden;
+}
+
+.betBarSuccess {
+	display: block;
+	height: 100%;
+	background-color: var(--pink);
+	border-radius: 999px;
+}
+
+.betCounts {
+	display: flex;
+	justify-content: space-between;
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.betSuccess {
+	color: var(--pink-deep);
+}
+
+.betFail {
+	color: var(--orange-deep);
+}
+
+.betAsk {
+	width: 100%;
+	min-height: 44px;
+	padding: 11px 14px;
+	border: 0;
+	border-radius: 12px;
+	background-color: var(--ink);
+	color: var(--white);
+	font-family: var(--font-body);
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.betAsk:active {
+	transform: translateY(1px);
 }
 
 .notice {
