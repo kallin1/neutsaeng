@@ -1,0 +1,30 @@
+/**
+ * 홈 양초 불꽃 단계. 그 사람 참여 기간 중 성공한 날이 많을수록 커진다(화면 표시용, 판정은 서버 cron).
+ * 시안은 7일 기준(0, 1~2, 3~4, 5~6, 7)이라 참여 일수에 대한 비율로 옮겼다.
+ */
+export type FlameLevel = 0 | 1 | 2 | 3 | 4;
+
+export interface FlameView {
+	level: FlameLevel;
+	/** 0~100, 성공한 날 / 참여 일수 */
+	percent: number;
+	badge: string;
+	copy: string;
+}
+
+const COPY: Record<FlameLevel, string> = {
+	0: "아직 불씨가 없어요. 첫 불꽃을 켜볼까요?",
+	1: "작은 불씨 착화! 웜 앰버 온기가 올라와요.",
+	2: "기세 좋아요! 불꽃이 점점 거세지는 중.",
+	3: "화력 미쳤다! 거의 100% 달성 직전.",
+	4: "올클리어! 촛불이 태양급으로 타오릅니다 🔥",
+};
+
+export function flameOf(successDays: number, joinedDays: number): FlameView {
+	const total = Math.max(1, joinedDays);
+	const success = Math.min(Math.max(0, successDays), total);
+	const ratio = success / total;
+	const level: FlameLevel = success === 0 ? 0 : success === total ? 4 : ratio <= 2 / 7 ? 1 : ratio <= 4 / 7 ? 2 : 3;
+	const percent = Math.round(ratio * 100);
+	return { level, percent, badge: percent === 100 ? "100% 올클리어!" : `${percent}% 타오르는 중`, copy: COPY[level] };
+}

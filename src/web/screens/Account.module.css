@@ -73,7 +73,7 @@
 	font-family: var(--font-body);
 	background: transparent;
 	border: 0;
-	color: var(--orange);
+	color: var(--warn);
 	font-size: var(--fs-body-sm);
 	font-weight: 700;
 	text-decoration: underline;
@@ -123,5 +123,5 @@
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
-	color: var(--orange);
+	color: var(--warn);
 }

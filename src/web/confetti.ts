@@ -4,7 +4,7 @@
  */
 const load = () => import("canvas-confetti").then((m) => m.default);
 
-const TOKEN_COLORS = ["--accent", "--pink", "--orange", "--flame"];
+const TOKEN_COLORS = ["--accent", "--pink", "--orange", "--sub"];
 
 /** 카드가 열릴 수 있게 되면 미리 받아 둔다(누른 순간 바로 터지게) */
 export function preloadConfetti(): void {

@@ -39,7 +39,7 @@
 }
 
 .failText {
-	color: var(--orange);
+	color: var(--orange-deep);
 }
 
 .note {
@@ -129,7 +129,7 @@
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
-	color: var(--orange);
+	color: var(--warn);
 }
 
 .shareNotice {

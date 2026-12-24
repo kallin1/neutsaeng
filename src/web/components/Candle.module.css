@@ -1,81 +1,106 @@
 .stage {
-	height: 140px;
+	height: 152px;
 	display: flex;
 	align-items: flex-end;
 	justify-content: center;
+	margin: 4px 0 6px;
 }
 
 .svg {
-	width: 140px;
-	height: 140px;
+	width: 156px;
+	height: 148px;
 	overflow: visible;
 }
 
-.ink {
-	fill: var(--ink);
+.sway {
+	transform-box: fill-box;
+	transform-origin: center bottom;
+	animation: flameFlicker 1.4s ease-in-out infinite;
 }
 
-.wax {
-	fill: var(--candle);
-	stroke: var(--ink);
+.blaze {
+	transform-box: fill-box;
+	transform-origin: center bottom;
+	animation: flameBlaze 0.72s ease-in-out infinite;
 }
 
-.line {
-	stroke: var(--ink);
+.smoke1 {
+	animation: smokeRise 2.2s ease-out infinite;
 }
 
-.fire {
-	fill: var(--flame);
-	stroke: var(--ink);
+.smoke2 {
+	animation: smokeRise 2.2s ease-out 1s infinite;
 }
 
-.core {
-	fill: var(--flame-core);
+.pop {
+	animation: popBounce 0.35s ease;
 }
 
-.smoke {
-	stroke: var(--text-muted);
-}
-
-.flame {
-	animation: flicker 1.4s infinite ease-in-out;
-}
-
-@keyframes flicker {
+@keyframes flameFlicker {
 	0%,
 	100% {
-		transform: scale(1) rotate(-1deg);
+		transform: scaleY(1) rotate(-2deg);
 	}
 	50% {
-		transform: scale(1.06, 0.96) rotate(2deg);
+		transform: scaleY(1.07) rotate(2deg);
 	}
 }
 
-.wiggle {
-	animation: wiggle 0.45s ease;
-}
-
-@keyframes wiggle {
-	0% {
-		transform: rotate(0deg);
+@keyframes flameBlaze {
+	0%,
+	100% {
+		transform: scale(1) rotate(-2.5deg);
 	}
 	25% {
-		transform: rotate(-6deg) scale(1.05);
+		transform: scale(1.07, 1.09) rotate(3deg);
 	}
 	50% {
-		transform: rotate(5deg) scale(1.05);
+		transform: scale(0.97, 1.04) rotate(-3deg);
 	}
 	75% {
-		transform: rotate(-3deg);
-	}
-	100% {
-		transform: rotate(0deg);
+		transform: scale(1.08, 1.1) rotate(2deg);
 	}
 }
 
+@keyframes smokeRise {
+	0% {
+		transform: translateY(3px);
+		opacity: 0;
+	}
+	30% {
+		opacity: 0.85;
+	}
+	100% {
+		transform: translateY(-16px);
+		opacity: 0;
+	}
+}
+
+@keyframes popBounce {
+	0% {
+		transform: scale(1);
+	}
+	35% {
+		transform: scale(1.08);
+	}
+	70% {
+		transform: scale(0.96);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+/* 움직임 줄이기: 흔들림 없이 멈춘 그림 */
 @media (prefers-reduced-motion: reduce) {
-	.flame,
-	.wiggle {
+	.sway,
+	.blaze,
+	.pop {
 		animation: none;
+	}
+	.smoke1,
+	.smoke2 {
+		animation: none;
+		opacity: 0.6;
 	}
 }

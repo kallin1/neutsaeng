@@ -36,11 +36,11 @@ const LABEL: Record<CopyKind, string> = { praise: "칭찬 도착", roast: "돌�
 /** 돌려까기는 축하가 아니라서 이름을 달리한다 */
 const REPLAY: Record<CopyKind, string> = { praise: "다시 축하받기", roast: "다시 보기" };
 const SPARKLES = 10;
-const SPARKLE_COLORS = ["var(--accent)", "var(--pink)", "var(--flame)"];
+const SPARKLE_COLORS = ["var(--accent)", "var(--pink)", "var(--sub)"];
 const EDGE_BAND_PX = 16;
 const STILL_PAPERS = 50;
 const STILL_CLAPS = 12;
-const PAPER_COLORS = ["var(--accent)", "var(--pink)", "var(--orange)", "var(--flame)"];
+const PAPER_COLORS = ["var(--accent)", "var(--pink)", "var(--orange)", "var(--sub)"];
 /** 가장 늦은 제자리 조각(지연 500ms + 1.8초)이 사라진 뒤 지운다 */
 const STILL_LIFETIME_MS = 2500;
 /** 뒤집기가 반쯤 지나 앞면이 보일 때 효과를 낸다 */
