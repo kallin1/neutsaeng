@@ -14,16 +14,46 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+		<!--
+			글꼴 CSS(한글 조각이 많아 100KB 남짓)가 첫 화면 그리기를 막지 않게 비동기로 받는다(QA TC-N01, LCP).
+			받기 전에는 기본 글꼴로 보이고, 받으면 바뀐다. rel·href 는 공유 카드 이미지(cardImage.ts)가 이 링크를 찾는 기준이라 유지한다.
+		-->
+		<link
+			rel="preload"
+			as="style"
+			href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&family=JetBrains+Mono:wght@500;700;800&display=swap"
+		/>
 		<link
 			rel="stylesheet"
 			href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&family=JetBrains+Mono:wght@500;700;800&display=swap"
+			media="print"
+			onload="this.media='all'"
 		/>
 		<!-- 한글은 글자 범위별로 나눠 받는 판(쓰인 글자 조각만 받는다) -->
+		<link
+			rel="preload"
+			as="style"
+			crossorigin
+			href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+		/>
 		<link
 			rel="stylesheet"
 			crossorigin
 			href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+			media="print"
+			onload="this.media='all'"
 		/>
+		<noscript>
+			<link
+				rel="stylesheet"
+				href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&family=JetBrains+Mono:wght@500;700;800&display=swap"
+			/>
+			<link
+				rel="stylesheet"
+				crossorigin
+				href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+			/>
+		</noscript>
 	</head>
 	<body>
 		<div id="root"></div>
