@@ -76,3 +76,14 @@ export function betPercents(counts: BetCounts): BetCounts {
 	const success = Math.round((counts.success / total) * 100);
 	return { success, fail: 100 - success };
 }
+
+/** 베팅 마감 안내(나한테 건 베팅 화면·홈 베팅 팝업). 마감 판단은 서버가 준 오늘 판정일로 한다. */
+export function betDeadlineNotice(today: string, startDate: string, betDeadlineDate: string | null): { title: string; text: string } {
+	if (betDeadlineDate === null) return { title: "베팅이 없어요", text: "참여 기간이 하루라 베팅을 받지 않아요." };
+	const day = betDeadlineDayNumber(startDate, betDeadlineDate);
+	const at = betDeadlineText(betDeadlineDate);
+	if (isBetOpen(today, betDeadlineDate)) {
+		return { title: `베팅은 ${at}에 마감돼요`, text: `내 ${day}일째 판정까지 친구들이 걸거나 바꿀 수 있어요.` };
+	}
+	return { title: "베팅은 마감됐어요", text: `내 ${day}일째 판정(${at})까지만 걸 수 있었어요.` };
+}

@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
+import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
 import { AiPopup } from "../components/AiPopup.tsx";
+import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
 import { hms, monthDay } from "../format.ts";
 import { checkErrorMessage, saveCheck } from "../check.ts";
@@ -38,6 +40,7 @@ const DAY_STATE: Record<string, string> = { success: "성공", fail: "실패", t
 
 export function Home() {
 	const navigate = useNavigate();
+	const name = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 	const seasonOver = source.kind === "ready" && source.home.today > SEASON_LAST_DAY;
 	const now = useNow(!seasonOver);
@@ -51,6 +54,8 @@ export function Home() {
 	const [notice, setNotice] = useState<string | null>(null);
 	const [pop, setPop] = useState(0);
 	const [popup, setPopup] = useState<Popup>(null);
+	const [betsOpen, setBetsOpen] = useState(false);
+	const toLogin = useCallback(() => void navigate("/login"), [navigate]);
 	const askFriends = useAskFriends(source.kind === "ready" ? source.goal.text : "", source.kind === "ready" ? source.home.shareId : null);
 	const [resultStatus, setResultStatus] = useState<ResultStatus>("loading");
 
@@ -192,6 +197,13 @@ export function Home() {
 				</p>
 
 				<div className={styles.goalBox}>
+					{/* 참여 1일이면 베팅을 받지 않는다 */}
+					{goal.betDeadlineDate !== null && (
+						<button type="button" className={styles.goalBetBtn} onClick={() => setBetsOpen(true)} aria-label={`베팅 현황 보기, ${betTotal}명`}>
+							<span aria-hidden="true">🎲</span>
+							<span aria-hidden="true">{betTotal}</span>
+						</button>
+					)}
 					<div className={styles.goalLabel}>ONE GOAL</div>
 					<div className={styles.goalTitle}>{goal.text}</div>
 					{/* 고칠 수 있는 날(베팅 마감일까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
@@ -284,17 +296,6 @@ export function Home() {
 						{card.title === "오늘의 카드" ? "오늘" : "어제"}의 {card.kind === "praise" ? "칭찬" : "돌려까기"} 다시 보기
 					</button>
 				)}
-				{/* 참여 1일이면 베팅을 받지 않는다 */}
-				{goal.betDeadlineDate !== null && (
-					<Link to="/bets" className={styles.link}>
-						친구들의 예측 보기{betTotal > 0 ? ` (성공 ${home.betCounts.success} · 실패 ${home.betCounts.fail})` : ""}
-					</Link>
-				)}
-				{askFriends.ask && (
-					<button type="button" className={styles.link} onClick={askFriends.ask}>
-						내가 성공할지 물어보기
-					</button>
-				)}
 				<Link to="/history" className={styles.link}>
 					이전 기록 보기
 				</Link>
@@ -302,10 +303,24 @@ export function Home() {
 					내 계정
 				</Link>
 			</nav>
+			{/* 공유 결과 안내(복사함, 직접 복사할 주소)는 화면 아래 토스트로 */}
 			{askFriends.notice && (
-				<p className={styles.shareNotice} role="status">
+				<p key={askFriends.notice} className={styles.toast} role="status">
 					{askFriends.notice}
 				</p>
+			)}
+
+			{betsOpen && (
+				<BetsPopup
+					name={name}
+					goal={goal.text}
+					today={todayDate}
+					startDate={startDate}
+					betDeadlineDate={goal.betDeadlineDate}
+					onAsk={askFriends.ask}
+					onClose={() => setBetsOpen(false)}
+					onUnauthorized={toLogin}
+				/>
 			)}
 
 			{card && popup && (
