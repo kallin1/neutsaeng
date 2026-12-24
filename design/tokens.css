@@ -69,12 +69,10 @@
   --lh-body: 1.6;
 
   /* ── 테두리 ─────────────────────────────── */
-  --border-thin: 2px solid var(--ink);   /* 작은 칩, 기록판 칸 */
   --border: 1px solid var(--line-dark);  /* 카드, 버튼, 입력창, 칩 */
   --border-card: 3px solid var(--ink);   /* 칭찬, 실패, 결과 카드 */
 
   /* ── 그림자 ─────────────────────────────── */
-  --shadow-sm: 4px 4px 0 var(--ink);
   --shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 12px 32px rgba(24, 24, 27, 0.06); /* 카드 */
   --shadow-card: 8px 8px 0 var(--ink);         /* 칭찬, 실패, 결과 카드 */
   --shadow-selected: 0 0 0 4px var(--accent);  /* 선택된 베팅 버튼 */
@@ -110,5 +108,4 @@
   --meme-slot-bg: #D9D2C3;    /* 짤 이미지 자리 배경 */
   --meme-slot-text: #6E6658;  /* 짤 이미지 자리 글자 */
   --text-on-lime-muted: #71717A; /* 결과 카드(강조 옅은 배경) 위 흐린 글자(결과 카드 "기록 없음") */
-  --chip-muted: #E9E2D3;      /* 친구 카드 "성공에 걺 ›" 버튼 배경 */
 }

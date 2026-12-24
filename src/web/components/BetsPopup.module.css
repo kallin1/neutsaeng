@@ -91,51 +91,8 @@
 	margin-bottom: 18px;
 }
 
-.counters {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	margin-bottom: 10px;
-}
-
-.countItem {
-	font-size: 24px;
-	font-weight: 900;
-	letter-spacing: -0.02em;
-}
-
-.mono {
-	font-family: var(--font-mono);
-}
-
-.countSuccess {
-	color: var(--pink);
-}
-
-/* 시안: 베팅의 실패 쪽은 회색이 아니라 메인 오렌지 */
-.countFail {
-	color: var(--accent);
-}
-
-.ratioBar {
-	width: 100%;
-	height: 16px;
-	border-radius: 999px;
-	border: 2px solid var(--ink);
-	overflow: hidden;
-	display: flex;
-	background-color: var(--track);
+.stats {
 	margin-bottom: 12px;
-}
-
-.ratioSuccess {
-	height: 100%;
-	background-color: var(--pink);
-}
-
-.ratioFail {
-	height: 100%;
-	background-color: var(--accent);
 }
 
 .revealText {
@@ -184,72 +141,8 @@
 	color: var(--warn);
 }
 
-.pick {
-	flex: none;
-	font-family: var(--font-mono);
-	font-size: 11px;
-	font-weight: 800;
-	padding: 3px 8px;
-	border-radius: 999px;
-	border: 1.8px solid currentColor;
-}
-
-.pickSuccess {
-	color: var(--pink);
-}
-
-.pickFail {
-	color: var(--accent);
-}
-
-.infoBox {
-	background-color: var(--bg);
-	border: 2px solid var(--ink);
-	border-radius: 14px;
-	padding: 14px 16px;
+.deadline {
 	margin-bottom: 14px;
-}
-
-.infoTitle {
-	font-size: 13px;
-	font-weight: 800;
-	margin-bottom: 4px;
-}
-
-.infoSub {
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--text-muted);
-	line-height: 1.4;
-}
-
-.shareBtn {
-	width: 100%;
-	min-height: 44px;
-	padding: 14px 16px;
-	border-radius: 14px;
-	border: 2.5px solid var(--ink);
-	background-color: var(--surface);
-	color: var(--text);
-	font-family: var(--font-body);
-	font-size: 15px;
-	font-weight: 800;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	box-shadow: 0 4px 0 var(--ink);
-	cursor: pointer;
-	transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
-}
-
-.shareBtn:hover {
-	background-color: var(--accent-soft);
-}
-
-.shareBtn:active {
-	transform: translateY(3px);
-	box-shadow: 0 1px 0 var(--ink);
 }
 
 .manualCopy {

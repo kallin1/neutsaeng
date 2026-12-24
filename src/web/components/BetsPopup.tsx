@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { BetsOnMe } from "../../shared/bet.ts";
-import { betDeadlineNotice, betPercents, fetchBetsOnMe, isBetOpen } from "../bet.ts";
+import { betDeadlineNotice, fetchBetsOnMe, isBetOpen } from "../bet.ts";
+import { AskFriendsButton } from "./AskFriendsButton.tsx";
+import { BetDeadlineBox, BetPickChip, BetStats } from "./BetParts.tsx";
 import { ManualCopy } from "./ManualCopy.tsx";
 import styles from "./BetsPopup.module.css";
 
@@ -21,8 +23,6 @@ type Props = {
 };
 
 type Source = { kind: "loading" } | { kind: "ready"; bets: BetsOnMe } | { kind: "error" };
-
-const PICK_LABEL = { success: "성공에 걺", fail: "실패에 걺" } as const;
 
 /** 홈 카드의 친구 베팅 패널을 누르면 뜨는 "나한테 이렇게 걸었어요"(시안). 열 때 GET /api/bets/mine 으로 받는다 */
 export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk, manualUrl, onClose, onUnauthorized }: Props) {
@@ -53,9 +53,6 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 
 	const counts = source.kind === "ready" ? source.bets.counts : { success: 0, fail: 0 };
 	const bets = source.kind === "ready" ? source.bets.bets : [];
-	const total = counts.success + counts.fail;
-	// 아무도 안 걸었으면 시안처럼 반반으로 둔다
-	const pct = total === 0 ? { success: 50, fail: 50 } : betPercents(counts);
 	const deadline = betDeadlineNotice(today, startDate, betDeadlineDate);
 	// 마감 뒤에는 더 걸 수 없어 묻지 않는다
 	const canAsk = onAsk !== null && isBetOpen(today, betDeadlineDate);
@@ -83,18 +80,8 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 					나한테 이렇게 걸었어요
 				</h2>
 
-				<div className={styles.counters}>
-					<span className={`${styles.countItem} ${styles.countSuccess}`}>
-						성공 <span className={styles.mono}>{counts.success}</span>
-					</span>
-					<span className={`${styles.countItem} ${styles.countFail}`}>
-						실패 <span className={styles.mono}>{counts.fail}</span>
-					</span>
-				</div>
-
-				<div className={styles.ratioBar} role="img" aria-label={`성공 대 실패 비율 ${pct.success} 대 ${pct.fail}`}>
-					<div className={styles.ratioSuccess} style={{ width: `${pct.success}%` }} />
-					<div className={styles.ratioFail} style={{ width: `${pct.fail}%` }} />
+				<div className={styles.stats}>
+					<BetStats counts={counts} />
 				</div>
 
 				<p className={styles.revealText}>
@@ -117,23 +104,17 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 									{/* 목표를 고치기 전에 건 베팅은 적중 계산에서 빠진다 */}
 									{b.goalChanged && <span className={styles.changed}>목표 바뀜</span>}
 								</span>
-								<span className={`${styles.pick} ${b.pick === "success" ? styles.pickSuccess : styles.pickFail}`}>{PICK_LABEL[b.pick]}</span>
+								<BetPickChip pick={b.pick} />
 							</li>
 						))}
 					</ul>
 				)}
 
-				<div className={styles.infoBox}>
-					<p className={styles.infoTitle}>{deadline.title}</p>
-					<p className={styles.infoSub}>{deadline.text}</p>
+				<div className={styles.deadline}>
+					<BetDeadlineBox {...deadline} />
 				</div>
 
-				{canAsk && (
-					<button type="button" className={styles.shareBtn} onClick={ask}>
-						<span aria-hidden="true">↗</span>
-						<span>내가 성공할지 물어보기</span>
-					</button>
-				)}
+				{canAsk && <AskFriendsButton onClick={ask} />}
 				{canAsk && asked && manualUrl && (
 					<div className={styles.manualCopy}>
 						<ManualCopy url={manualUrl} />

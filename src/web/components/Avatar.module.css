@@ -28,7 +28,7 @@
 .xs {
 	width: 40px;
 	height: 40px;
-	border: var(--border-thin);
+	border: 2px solid var(--ink);
 	background: var(--surface);
 	font-size: var(--fs-body-sm);
 }

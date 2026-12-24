@@ -143,7 +143,9 @@
 }
 
 .betDone {
-	background: var(--chip-muted);
+	gap: 6px;
+	border: var(--border);
+	background: var(--surface);
 }
 
 .hidden {
@@ -152,17 +154,13 @@
 }
 
 .theirBet {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 4px;
 	font-size: var(--fs-caption);
 	font-weight: 700;
 	color: var(--text-on-cream);
-}
-
-.pinkText {
-	color: var(--pink-deep);
-}
-
-.orangeText {
-	color: var(--orange-deep);
 }
 
 .notice {

@@ -74,9 +74,9 @@
 .choice {
 	height: 104px;
 	color: var(--ink);
-	border: var(--border);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-sm);
+	border: 2.5px solid var(--ink);
+	border-radius: 14px;
+	box-shadow: 0 4px 0 var(--ink);
 	cursor: pointer;
 	display: flex;
 	flex-direction: column;
@@ -90,7 +90,7 @@
 }
 
 .choiceFail {
-	background: var(--orange);
+	background: var(--accent);
 }
 
 .selected {
@@ -134,21 +134,6 @@
 	text-align: center;
 	font-size: var(--fs-note);
 	color: var(--text-faint);
-}
-
-.counts {
-	display: flex;
-	justify-content: space-between;
-	font-family: var(--font-display);
-	font-size: var(--fs-h3);
-}
-
-.countSuccess {
-	color: var(--pink);
-}
-
-.countFail {
-	color: var(--orange-deep);
 }
 
 .later {
