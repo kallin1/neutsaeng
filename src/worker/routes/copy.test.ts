@@ -47,4 +47,12 @@ describe("POST /api/copy", () => {
 		const body = (await res.json()) as { copy: { kind: string; source: string; reason: string } };
 		expect(body.copy).toMatchObject({ kind: "praise", source: "common", reason: "ai_off" });
 	});
+
+	it("settle 이면 AI 없이 정해 저장하고 다음 조회도 같은 문구", async () => {
+		const e = env();
+		const settled = (await (await handleCopy(await post({ settle: true }, e), e)).json()) as { copy: unknown };
+		const again = (await (await handleCopy(await post({}, e), e)).json()) as { copy: unknown };
+		expect(settled.copy).toMatchObject({ kind: "praise", source: "common" });
+		expect(again.copy).toEqual(settled.copy);
+	});
 });
