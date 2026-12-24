@@ -137,7 +137,6 @@
 }
 
 .save {
-	align-self: stretch;
 	min-height: 48px;
 	font-family: var(--font-body);
 	font-size: var(--fs-body);
@@ -145,7 +144,7 @@
 	background: var(--ink);
 	color: var(--surface);
 	border: 0;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-md);
 	cursor: pointer;
 }
 
