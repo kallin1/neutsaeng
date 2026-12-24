@@ -35,7 +35,7 @@
 
 .lineLast {
 	font-size: 64px;
-	color: var(--lime);
+	color: var(--accent);
 }
 
 @keyframes appear {

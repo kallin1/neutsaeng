@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickFontFaces } from "./cardImage.ts";
+import { absoluteUrls, pickFontFaces } from "./cardImage.ts";
 
 const korean = `@font-face {
   font-family: 'Noto Sans KR';
@@ -38,5 +38,15 @@ describe("pickFontFaces", () => {
 	it("굵기나 글자 범위가 다르면 고르지 않는다", () => {
 		expect(pickFontFaces(CSS, [{ family: "Noto Sans KR", weight: "400", style: "normal", unicodeRange: "U+0-FF, U+131" }])).toEqual([]);
 		expect(pickFontFaces(CSS, [{ family: "Noto Sans KR", weight: "700", style: "normal", unicodeRange: "U+0-FF, U+131" }])).toEqual([latin]);
+	});
+});
+
+describe("absoluteUrls", () => {
+	it("상대 경로 url() 을 스타일시트 주소 기준으로 바꾸고 절대 주소는 그대로 둔다", () => {
+		const base = "https://cdn.jsdelivr.net/gh/o/p@1/dist/web/variable/x.min.css";
+		expect(absoluteUrls("src:url(../../../packages/a.woff2) format('woff2')", base)).toBe(
+			"src:url(https://cdn.jsdelivr.net/gh/o/p@1/packages/a.woff2) format('woff2')",
+		);
+		expect(absoluteUrls("src: url('https://fonts.gstatic.com/a.woff2')", base)).toBe("src: url('https://fonts.gstatic.com/a.woff2')");
 	});
 });

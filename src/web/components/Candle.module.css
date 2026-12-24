@@ -1,0 +1,81 @@
+.stage {
+	height: 140px;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+}
+
+.svg {
+	width: 140px;
+	height: 140px;
+	overflow: visible;
+}
+
+.ink {
+	fill: var(--ink);
+}
+
+.wax {
+	fill: var(--candle);
+	stroke: var(--ink);
+}
+
+.line {
+	stroke: var(--ink);
+}
+
+.fire {
+	fill: var(--flame);
+	stroke: var(--ink);
+}
+
+.core {
+	fill: var(--flame-core);
+}
+
+.smoke {
+	stroke: var(--text-muted);
+}
+
+.flame {
+	animation: flicker 1.4s infinite ease-in-out;
+}
+
+@keyframes flicker {
+	0%,
+	100% {
+		transform: scale(1) rotate(-1deg);
+	}
+	50% {
+		transform: scale(1.06, 0.96) rotate(2deg);
+	}
+}
+
+.wiggle {
+	animation: wiggle 0.45s ease;
+}
+
+@keyframes wiggle {
+	0% {
+		transform: rotate(0deg);
+	}
+	25% {
+		transform: rotate(-6deg) scale(1.05);
+	}
+	50% {
+		transform: rotate(5deg) scale(1.05);
+	}
+	75% {
+		transform: rotate(-3deg);
+	}
+	100% {
+		transform: rotate(0deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.flame,
+	.wiggle {
+		animation: none;
+	}
+}

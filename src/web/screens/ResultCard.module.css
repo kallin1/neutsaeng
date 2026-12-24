@@ -2,7 +2,7 @@
 	flex: none;
 	width: 360px;
 	height: 640px;
-	background: var(--lime);
+	background: var(--accent-soft);
 	padding: 28px 26px;
 	color: var(--ink);
 	display: flex;
@@ -134,7 +134,7 @@
 	margin: 0;
 	font-family: var(--font-display);
 	font-size: var(--fs-h1);
-	color: var(--lime);
+	color: var(--accent);
 }
 
 .statusText {

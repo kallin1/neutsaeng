@@ -12,7 +12,7 @@ export interface DayCell {
 
 type Props = {
 	days: readonly DayCell[];
-	/** dark: 남색 배경 위(홈) · cream: 크림 카드 위(공유 페이지) */
+	/** dark: 앱 배경 위(홈) · cream: 크림 카드 위(공유 페이지) */
 	tone?: "dark" | "cream";
 	/** lg: 5칸×2줄, 42px, 상태 글자 표시(홈) · sm: 10칸×1줄, 26px(공유 페이지) */
 	size?: "lg" | "sm";

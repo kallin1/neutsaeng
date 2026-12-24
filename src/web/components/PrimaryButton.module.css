@@ -3,9 +3,9 @@
 	width: 100%;
 	text-align: center;
 	font-family: var(--font-display);
-	font-weight: 400;
-	background: var(--lime);
-	color: var(--ink);
+	font-weight: var(--fw-display);
+	background: var(--accent);
+	color: var(--on-accent);
 	cursor: pointer;
 }
 

@@ -1,6 +1,6 @@
 .title {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: var(--fw-display);
 	font-size: var(--fs-h1);
 	line-height: 1.2;
 }
@@ -20,7 +20,7 @@
 	flex: none;
 	width: 22px;
 	height: 22px;
-	accent-color: var(--lime);
+	accent-color: var(--accent);
 }
 
 .consent {

@@ -9,7 +9,7 @@ import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
 import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
 import { Avatar } from "../components/Avatar.tsx";
-import { Card } from "../components/Card.tsx";
+import { Candle } from "../components/Candle.tsx";
 import { CopyCard } from "../components/CopyCard.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
@@ -24,6 +24,7 @@ import { fetchTodayCopy, fetchYesterdayCopy, type CopyView } from "../copyApi.ts
 import { fetchHome } from "../home.ts";
 import { homeCardOf, type HomeCard } from "../homeCard.ts";
 import { fetchResult } from "../result.ts";
+import { phaseOf } from "../phase.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
 import styles from "./Home.module.css";
 
@@ -53,6 +54,8 @@ export function Home() {
 	const [loadingYesterday, setLoadingYesterday] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
+	// 체크 직후 양초를 한 번 흔들고 도장을 찍는다(들어왔을 때 이미 했으면 흔들지 않음)
+	const [shake, setShake] = useState(0);
 	const askFriends = useAskFriends(source.kind === "ready" ? source.goal.text : "", source.kind === "ready" ? source.home.shareId : null);
 	const [resultStatus, setResultStatus] = useState<ResultStatus>("loading");
 
@@ -123,6 +126,7 @@ export function Home() {
 			return setNotice(checkErrorMessage(result.error));
 		}
 		setToday({ done: true, note: result.check.note ?? "" });
+		setShake((n) => n + 1);
 		setLoadingToday(true);
 		// 체크 저장과 별도 요청. 실패하면 공용 문구.
 		const copy = await fetchTodayCopy();
@@ -153,6 +157,8 @@ export function Home() {
 	const lateStart = startDate !== seasonStart;
 	const cells = boardCells({ seasonStart, startDate, today: todayDate, results: home.results, todayDone: today.done });
 	const goalText = goal.text;
+	const phase = phaseOf(todayDate, startDate);
+	const stamped = today.done || seasonOver;
 	const card = homeCardOf({
 		today: todayDate,
 		todayDone: today.done,
@@ -162,7 +168,7 @@ export function Home() {
 	});
 
 	return (
-		<Screen label="홈">
+		<Screen label="홈" phase={phase.phase}>
 			<TopBar
 				right={
 					<div className={styles.topRight}>
@@ -175,9 +181,21 @@ export function Home() {
 			/>
 
 			<div className={styles.section}>
-				<div className={styles.sectionTitle}>내 목표</div>
-				<Card>
-					<div className={styles.goal}>{goalText}</div>
+				<section className={styles.poster} aria-label="내 목표">
+					<div className={styles.posterHead}>
+						<span className={styles.posterLabel}>~ 12/31 한정</span>
+						<span className={styles.badge}>{phase.badge}</span>
+					</div>
+					<Candle phase={phase.phase} wax={phase.wax} shake={shake} />
+					<p className={styles.mood}>{phase.mood}</p>
+					<div className={styles.goalBox}>
+						<span className={styles.goalLabel}>ONE &amp; ONLY GOAL</span>
+						<div className={styles.goal}>{goalText}</div>
+						{/* 체크했다는 표시는 버튼 글자("오늘의 챌린지 완료!")로도 읽힌다 */}
+						<div className={`${styles.stamp} ${stamped ? styles.stampOn : ""}`} aria-hidden="true">
+							{phase.stamp}
+						</div>
+					</div>
 					{/* 고칠 수 있는 날(베팅 마감일까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
 					{goal.editableToday && !seasonOver && (
 						<Link to="/goal/edit" className={styles.editGoal}>
@@ -211,7 +229,7 @@ export function Home() {
 							)}
 						</div>
 					)}
-				</Card>
+				</section>
 				<div className={styles.goalActions}>
 					{/* 0명이어도 들어가 볼 수 있게 늘 둔다 */}
 					{goal.betDeadlineDate !== null && <OutlineButton to="/bets">친구들의 예측 보기</OutlineButton>}
@@ -276,7 +294,7 @@ export function Home() {
 						</p>
 					)}
 					<PrimaryButton size="xl" onClick={() => void complete()} disabled={saving}>
-						{saving ? "저장 중…" : "완료"}
+						{saving ? "저장 중…" : "도장 쾅! 찍기"}
 					</PrimaryButton>
 				</div>
 			)}

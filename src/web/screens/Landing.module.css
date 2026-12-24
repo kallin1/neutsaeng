@@ -22,10 +22,10 @@
 
 .title {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: var(--fw-display);
 	font-size: var(--fs-hero);
 	line-height: 1.1;
-	color: var(--lime);
+	color: var(--accent);
 	text-shadow: 4px 4px 0 var(--ink);
 }
 
@@ -33,7 +33,7 @@
 	max-width: 300px;
 	font-size: var(--fs-lead);
 	line-height: 1.65;
-	color: var(--cream);
+	color: var(--text);
 }
 
 .note {

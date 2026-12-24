@@ -1,6 +1,6 @@
 .title {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: var(--fw-display);
 	font-size: var(--fs-h1);
 }
 
@@ -52,7 +52,7 @@
 	justify-content: space-between;
 	align-items: center;
 	background: transparent;
-	color: var(--cream);
+	color: var(--text);
 	border: 0;
 	padding: 16px;
 	font-family: var(--font-body);
