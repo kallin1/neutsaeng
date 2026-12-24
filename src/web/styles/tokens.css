@@ -49,7 +49,7 @@
   /* ── 글꼴 ───────────────────────────────── */
   --font-display: "Pretendard Variable", Pretendard, -apple-system, sans-serif; /* 제목, 숫자, 주 버튼 */
   --fw-display: 800;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace; /* 배지, 작은 라벨 */
+  --font-mono: "JetBrains Mono", "Pretendard Variable", Pretendard, ui-monospace, monospace; /* 한글은 Pretendard 로 */ /* 배지, 작은 라벨 */
   --font-body: "Pretendard Variable", Pretendard, -apple-system, sans-serif; /* 본문, 작은 버튼 */
 
   /* 글자 크기 (display = Pretendard 800) */

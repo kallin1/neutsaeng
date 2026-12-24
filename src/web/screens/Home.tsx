@@ -227,7 +227,12 @@ export function Home() {
 				</div>
 
 				{/* 그 사람 참여 기간만큼. 지난 날은 고칠 수 없어(소급 체크 없음) 누르는 칸이 아니다 */}
-				<ol className={styles.daysGrid} style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }} aria-label="기록">
+				<ol
+					// 7칸이 넘으면(베타 가입자는 최대 9칸) 한 줄을 지키려고 글자와 간격을 줄인다
+					className={`${styles.daysGrid} ${days.length > 7 ? styles.dense : ""}`}
+					style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
+					aria-label="기록"
+				>
 					{days.map((d, i) => (
 						<li
 							key={d.date}

@@ -208,6 +208,21 @@
 	box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
+.dense {
+	gap: 4px;
+}
+
+.dense .day {
+	border-width: 1.5px;
+	border-radius: 8px;
+	font-size: 9px;
+	letter-spacing: -0.04em;
+}
+
+.dense .dayIcon {
+	font-size: 11px;
+}
+
 .dayIcon {
 	font-size: 13px;
 	line-height: 1;
