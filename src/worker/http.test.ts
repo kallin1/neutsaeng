@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSameOrigin, json, redirect, withSecurityHeaders } from "./http.ts";
+import { httpsRedirect, isSameOrigin, json, redirect, withSecurityHeaders } from "./http.ts";
 
 describe("withSecurityHeaders", () => {
 	it("보안 헤더를 붙이고 상태·본문·다른 헤더는 그대로 둔다", async () => {
@@ -39,5 +39,28 @@ describe("isSameOrigin", () => {
 	it("다른 사이트에서 온 요청은 막는다", () => {
 		expect(isSameOrigin(req("https://evil.example"), APP)).toBe(false);
 		expect(isSameOrigin(req("null"), APP)).toBe(false);
+	});
+});
+
+describe("httpsRedirect", () => {
+	const PROD = "https://neutsaeng.conoz.workers.dev";
+
+	it("운영에서 http 로 오면 같은 경로·쿼리로 308", () => {
+		const res = httpsRedirect(new URL("http://neutsaeng.conoz.workers.dev/s/abc?x=1"), PROD);
+		expect(res?.status).toBe(308);
+		expect(res?.headers.get("location")).toBe("https://neutsaeng.conoz.workers.dev/s/abc?x=1");
+	});
+
+	it("https 요청은 그대로", () => {
+		expect(httpsRedirect(new URL("https://neutsaeng.conoz.workers.dev/api/home"), PROD)).toBeNull();
+	});
+
+	it("로컬 개발(APP_ORIGIN 이 http)은 그대로", () => {
+		expect(httpsRedirect(new URL("http://localhost:5173/api/home"), "http://localhost:5173")).toBeNull();
+	});
+
+	it("다른 호스트로 들어와도 운영 주소로 보낸다", () => {
+		const res = httpsRedirect(new URL("http://other.example/auth/kakao"), PROD);
+		expect(res?.headers.get("location")).toBe("https://neutsaeng.conoz.workers.dev/auth/kakao");
 	});
 });
