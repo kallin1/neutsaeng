@@ -93,6 +93,10 @@ export function Account() {
 					<span>친구에게 보일 이름</span>
 					<span className={styles.menuValue}>{name} ›</span>
 				</button>
+				<Link to="/friends" className={styles.menuItem}>
+					<span>친구 목록</span>
+					<span className={styles.menuValue}>›</span>
+				</Link>
 			</div>
 
 			<ScreenFooter>

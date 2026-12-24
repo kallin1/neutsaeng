@@ -93,6 +93,9 @@ export default defineConfig((ctx) => ({
 			CF_ANALYTICS_TOKEN: bindings.secret(),
 			// OpenAI Admin 키(비용 조회, 알림 9). 권한을 좁힐 수 없는 조직 관리자 키라 만료일을 짧게 잡아 만든다.
 			OPENAI_ADMIN_KEY: bindings.secret(),
+			// 베타 초대 코드. 정식 출시(12/26 04:00) 전에는 /auth/beta?code=<값> 링크를 연 사람만 가입한다(src/worker/beta.ts).
+			// 추측하기 어려운 무작위 값으로 등록한다. 0 이면 초대를 받지 않는다. 출시 뒤에는 쓰지 않지만 선언돼 있는 동안은 등록돼 있어야 배포된다.
+			BETA_INVITE_CODE: bindings.secret(),
 		},
 	},
 }));

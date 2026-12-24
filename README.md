@@ -52,6 +52,7 @@ npx cf workers secrets update OPENAI_API_KEY --worker neutsaeng --text "<값>"
 # SESSION_SIGNING_KEY, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET, KAKAO_ADMIN_KEY,
 # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PROVIDER_TOKEN_KEY, ALERT_WEBHOOK_URL 도 같은 방식
 # 감시 사용량 조회 CF_ANALYTICS_TOKEN, OPENAI_ADMIN_KEY 도 등록한다(안 쓰면 0). 만드는 법: docs/monitoring.md 6
+# 베타 초대 코드 BETA_INVITE_CODE 도 등록한다(무작위 값, 초대 링크는 /auth/beta?code=<값>)
 
 npm run db:migrate:remote
 npm run deploy
@@ -85,17 +86,19 @@ src/
   web/                     React 웹앱
     screens/               화면 (시안 design/*.dc.html 과 1:1, 가입 화면 Join·개인정보처리방침 Privacy 는 시안 없음)
     components/            공용 UI (카드 공개 RevealCard, 돌려까기 박수 ClapRain 포함)
-    me.ts home.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts result.ts session.ts login.ts
+    me.ts home.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts result.ts cards.ts session.ts login.ts
                            API 호출 (화면에서 fetch 를 직접 하지 않는다)
     reveal.ts sound.ts     카드를 연 판정일·소리 끄기 기기 저장, 효과음 재생 시작
     confetti.ts revealSound.ts
                            칭찬 컨페티·효과음 재생 (처음 쓸 때 받는다)
+    homeCard.ts dayCard.ts cardImage.ts askFriends.ts
+                           홈 카드 고르기, 공유할 일일 카드, 공유 카드 PNG(공유 화면에서만 받는다), 내 공유 링크 보내기
     assets/sounds/         효과음 파일과 출처(CREDITS.md)
-    mock.ts                시안 예시 데이터(카드 미리보기만)
+    mock.ts                시안 예시 데이터(짤 카드 미리보기만)
     styles/                tokens.css, global.css
   worker/
     index.ts               Worker 진입점 (fetch + scheduled), 모든 응답에 보안 헤더(http.ts SECURITY_HEADERS)
-    routes/                api.ts(/api/* 분기), auth, me, home, goal, check, copy, result, share, bets, friends, reveals, health, client-error
+    routes/                api.ts(/api/* 분기), auth, me, home, cards, goal, check, copy, result, share, bets, friends, reveals, health, client-error
     session.ts cookie.ts oauth.ts accounts.ts token-crypto.ts join-cookie.ts
     rate-limit.ts          요청 수 제한(IP·계정·체크·베팅, 기준 수치는 cloudflare.config.ts 의 RL_*)
                            카카오·구글 로그인, 세션, 가입(이름·나이 확인 전까지 가입 쿠키), 탈퇴 시 연결 해제
@@ -107,7 +110,7 @@ src/
     monitor/ metrics.ts alert.ts
                            감시 지표·알림 (docs/monitoring.md)
   copy/                    문구 생성 모듈 (플랫폼 코드 import 금지)
-  shared/                  웹·Worker 공용 순수 함수와 타입 (day.ts 판정일, season, goal, me, home, share, bet, friends, result)
+  shared/                  웹·Worker 공용 순수 함수와 타입 (day.ts 판정일, season, goal, me, home, cards, share, bet, friends, result)
 public/_headers            정적 파일(화면) 응답 보안 헤더: iframe 금지, nosniff, Referrer-Policy, HSTS
 migrations/                D1 스키마 (0001~)
 scripts/d1-migrate.mjs     D1 마이그레이션 래퍼

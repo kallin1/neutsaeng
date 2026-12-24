@@ -55,8 +55,8 @@ export function Friends() {
 
 	return (
 		<Screen label="친구들">
-			<TextButton to="/home" variant="back">
-				← 홈
+			<TextButton to="/account" variant="back">
+				← 내 계정
 			</TextButton>
 			<div className={styles.head}>
 				<h1 className={styles.title}>친구들</h1>

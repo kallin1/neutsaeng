@@ -7,7 +7,7 @@ import { createUser } from "../accounts.ts";
 import { createTestD1, type TestD1 } from "../ai/d1-sqlite.test-helper.ts";
 import type { AppEnv } from "../env.ts";
 import { issueSession } from "../session.ts";
-import { createShareLinkStmt, handleGetShare, handleMyShare, handleShare, handleShareView, shareMetaFor } from "./share.ts";
+import { createShareLinkStmt, handleGetShare, handleShare, handleShareView, shareMetaFor } from "./share.ts";
 
 const PROD = "https://neutsaeng.conoz.workers.dev";
 const kst = (s: string) => new Date(`${s}+09:00`);
@@ -49,11 +49,8 @@ async function cookieOf(userId: string): Promise<string> {
 	return (await issueSession(env(), userId, AT)).map((c) => c.split(";")[0]).join("; ");
 }
 
-async function myLink(userId: string | undefined, now = AT) {
-	const headers: Record<string, string> = {};
-	if (userId) headers.cookie = await cookieOf(userId);
-	const res = await handleMyShare(new Request(`${PROD}/api/share`, { headers }), env(), now);
-	return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+function linkOf(userId: string): string {
+	return (db.sql.prepare("SELECT id FROM share_links WHERE user_id = ?").get(userId) as { id: string }).id;
 }
 
 async function view(shareId: string, now = AT) {
@@ -78,57 +75,16 @@ function bet(ownerId: string, bettorId: string | null, pick: "success" | "fail",
 
 const editGoal = (userId: string) => db.sql.prepare("UPDATE goals SET text = '하루 1시간 운동', edited_at = 1 WHERE user_id = ?").run(userId);
 
-const shareEvents = () => writeDataPoint.mock.calls.map((c) => c[0]).filter((p) => p.indexes[0] === "share").map((p) => p.blobs[0]);
 const linkCount = () => (db.sql.prepare("SELECT COUNT(*) AS n FROM share_links").get() as { n: number }).n;
 
-describe("GET /api/share", () => {
-	it("목표를 등록할 때 만든 22자 링크를 돌려주고, 다시 불러도 같다", async () => {
-		const owner = await userWithGoal();
-		const first = await myLink(owner);
-		expect(first.status).toBe(200);
-		expect(first.body.shareId).toMatch(/^[A-Za-z0-9_-]{22}$/);
-		expect((await myLink(owner)).body).toEqual(first.body);
-		expect(linkCount()).toBe(1);
-	});
-
-	it("사람마다 다른 링크", async () => {
-		const a = await myLink(await userWithGoal("가람"));
-		const b = await myLink(await userWithGoal("나래"));
-		expect(a.body.shareId).not.toBe(b.body.shareId);
-	});
-
-	it("목표가 없으면 404 이고 링크를 만들지 않는다", async () => {
-		const res = await myLink(await user());
-		expect(res).toEqual({ status: 404, body: { ok: false, error: "no_goal" } });
-		expect(linkCount()).toBe(0);
-	});
-
-	it("목표는 있는데 링크가 빠졌으면 만들어 돌려준다", async () => {
-		const owner = await userWithGoal();
-		db.sql.prepare("DELETE FROM share_links WHERE user_id = ?").run(owner);
-		const res = await myLink(owner);
-		expect(res.status).toBe(200);
-		expect(res.body.shareId).toMatch(/^[A-Za-z0-9_-]{22}$/);
-		expect(linkCount()).toBe(1);
-		expect(shareEvents()).toEqual(["link_created"]);
-		expect((await myLink(owner)).body).toEqual(res.body);
-		expect(shareEvents()).toEqual(["link_created"]);
-	});
-
-	it("로그인 안 했으면 401", async () => {
-		expect((await myLink(undefined)).status).toBe(401);
-	});
-
-	it("탈퇴하면 링크도 사라진다", async () => {
-		const owner = await userWithGoal();
-		const { body } = await myLink(owner);
-		db.sql.prepare("DELETE FROM users WHERE id = ?").run(owner);
-		expect(linkCount()).toBe(0);
-		expect((await view(body.shareId as string)).status).toBe(404);
-	});
-});
-
 describe("createShareLinkStmt", () => {
+	it("22자 무작위 링크를 사람마다 다르게 만든다", async () => {
+		const a = linkOf(await userWithGoal("가람"));
+		const b = linkOf(await userWithGoal("나래"));
+		expect(a).toMatch(/^[A-Za-z0-9_-]{22}$/);
+		expect(a).not.toBe(b);
+	});
+
 	it("이미 링크가 있으면 새로 만들지 않는다", async () => {
 		const owner = await userWithGoal();
 		const r = await createShareLinkStmt(db.d1, owner, AT.getTime()).run();
@@ -139,6 +95,14 @@ describe("createShareLinkStmt", () => {
 	it("목표가 없으면 만들지 않는다", async () => {
 		await createShareLinkStmt(db.d1, await user(), AT.getTime()).run();
 		expect(linkCount()).toBe(0);
+	});
+
+	it("탈퇴하면 링크도 사라진다", async () => {
+		const owner = await userWithGoal();
+		const shareId = linkOf(owner);
+		db.sql.prepare("DELETE FROM users WHERE id = ?").run(owner);
+		expect(linkCount()).toBe(0);
+		expect((await view(shareId)).status).toBe(404);
 	});
 });
 
@@ -163,15 +127,41 @@ describe("0009 마이그레이션", () => {
 	});
 });
 
+describe("0015 마이그레이션", () => {
+	it("링크가 빠진 목표만 채우고, 다시 돌려도 그대로다", () => {
+		const sql = new DatabaseSync(":memory:");
+		const dir = fileURLToPath(new URL("../../../migrations/", import.meta.url).href);
+		const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+		const apply = (f: string) => sql.exec(readFileSync(join(dir, f), "utf8"));
+		files.filter((f) => f < "0015").forEach(apply);
+		for (const id of ["a", "b"]) {
+			sql.prepare("INSERT INTO users (id, display_name, created_at) VALUES (?, '이름', 0)").run(id);
+			sql.prepare("INSERT INTO goals (user_id, text, start_date, end_date, created_at, updated_at) VALUES (?, '운동', '2026-12-22', '2026-12-31', 0, 0)").run(id);
+		}
+		sql.prepare("INSERT INTO users (id, display_name, created_at) VALUES ('c', '목표 없음', 0)").run();
+		sql.prepare("INSERT INTO share_links (id, user_id, created_at) VALUES ('AlreadyAlreadyAlready0', 'a', 0)").run();
+		const all = () => sql.prepare("SELECT id, user_id FROM share_links ORDER BY user_id").all() as { id: string; user_id: string }[];
+
+		apply("0015_share_link_backfill.sql");
+		const links = all();
+		expect(links.map((l) => l.user_id)).toEqual(["a", "b"]);
+		expect(links[0]!.id).toBe("AlreadyAlreadyAlready0");
+		expect(links[1]!.id).toMatch(/^[A-Za-z0-9_-]{22}$/);
+
+		apply("0015_share_link_backfill.sql");
+		expect(all()).toEqual(links);
+	});
+});
+
 describe("GET /api/share/:id", () => {
 	it("이름·목표·기간·기록판·오늘 체크 여부·남은 날·베팅 마감·베팅 수만 내보낸다", async () => {
 		const owner = await userWithGoal("민지", "2026-12-22");
-		const { body } = await myLink(owner);
+		const shareId = linkOf(owner);
 		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at, note) VALUES (?, '2026-12-22', 1, '비밀 기록')").run(owner);
 		db.sql.prepare("INSERT INTO judgments (user_id, judge_date, success) VALUES (?, '2026-12-22', 1), (?, '2026-12-23', 0)").run(owner, owner);
 		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at, note) VALUES (?, '2026-12-24', 2, NULL)").run(owner);
 
-		const res = await view(body.shareId as string);
+		const res = await view(shareId);
 		expect(res).toEqual({
 			status: 200,
 			body: {
@@ -191,21 +181,20 @@ describe("GET /api/share/:id", () => {
 	it("베팅 수는 지금 목표에 건 것만 센다(건 사람이 탈퇴한 베팅 포함)", async () => {
 		const owner = await userWithGoal();
 		db.sql.prepare("UPDATE goals SET bet_deadline_date = '2026-12-26' WHERE user_id = ?").run(owner);
-		const { body } = await myLink(owner);
+		const shareId = linkOf(owner);
 		bet(owner, await user("가람"), "success");
 		editGoal(owner);
 		bet(owner, await user("나래"), "fail", 1);
 		bet(owner, await user("다솜"), "success", 1);
 		bet(owner, null, "fail", 1);
-		expect((await view(body.shareId as string)).body).toMatchObject({
+		expect((await view(shareId)).body).toMatchObject({
 			betDeadlineDate: "2026-12-26",
 			betCounts: { success: 1, fail: 2 },
 		});
 	});
 
 	it("오늘 아직 안 했으면 todayDone false", async () => {
-		const { body } = await myLink(await userWithGoal());
-		expect((await view(body.shareId as string)).body).toMatchObject({ todayDone: false });
+		expect((await view(linkOf(await userWithGoal()))).body).toMatchObject({ todayDone: false });
 	});
 
 	it("없는 ID 와 형식이 다른 ID 는 404", async () => {
@@ -217,8 +206,7 @@ describe("GET /api/share/:id", () => {
 describe("POST /api/share/:id/view", () => {
 	async function ownerLink(name = "민지") {
 		const owner = await userWithGoal(name);
-		const { body } = await myLink(owner);
-		return { owner, shareId: body.shareId as string };
+		return { owner, shareId: linkOf(owner) };
 	}
 
 	it("로그인한 사람이 남의 링크를 열면 처음 연 시각을 남긴다", async () => {
@@ -295,8 +283,7 @@ describe("POST /api/share/:id/view", () => {
 
 describe("/s/:id OG 메타", () => {
 	it("링크 주인의 이름과 목표로 메타를 만든다", async () => {
-		const { body } = await myLink(await userWithGoal("민지"));
-		expect(await shareMetaFor(db.d1, body.shareId as string)).toMatchObject({ title: "민지의 늦생: 하루 30분 운동" });
+		expect(await shareMetaFor(db.d1, linkOf(await userWithGoal("민지")))).toMatchObject({ title: "민지의 늦생: 하루 30분 운동" });
 	});
 
 	it("없는 ID 면 메타 없이 index.html 을 그대로 준다", async () => {

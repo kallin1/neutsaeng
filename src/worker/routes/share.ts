@@ -1,7 +1,3 @@
-// GET /api/share — 내 공유 링크(목표를 등록할 때 만들고, 빠졌으면 여기서 만든다)
-//   - 정상: 200 { ok, shareId }
-//   - 비로그인: 401
-//   - 존재하지 않는 목표: 404
 // GET /api/share/:id — 공유 페이지 데이터, 로그인 없이 열린다
 //   - 정상: 200 { ok, ...ShareView }
 //   - 존재하지 않는 링크: 404
@@ -13,7 +9,7 @@
 
 import { daysLeft, judgeDateOf } from "../../shared/day.ts";
 import { dayResultsOf } from "../../shared/home.ts";
-import { isShareId, type MyBetOnShare, type MyShareLink, type ShareView } from "../../shared/share.ts";
+import { isShareId, type MyBetOnShare, type ShareView } from "../../shared/share.ts";
 import type { AppEnv } from "../env.ts";
 import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 import { json, notFound } from "../http.ts";
@@ -22,26 +18,8 @@ import { shareMetaOf, shareMetaTags, type ShareMeta } from "../og.ts";
 import { getSessionUserId, toBase64Url } from "../session.ts";
 import { betCountsOf, betCountsStmt, betViewOf, type BetRow } from "./bets.ts";
 
-export async function handleMyShare(request: Request, env: AppEnv, now = new Date()): Promise<Response> {
-	const userId = await getSessionUserId(request, env, now);
-	if (!userId) return json({ ok: false, error: "unauthorized" }, { status: 401 });
-
-	const db = env.DB;
-	const select = db.prepare("SELECT id FROM share_links WHERE user_id = ?").bind(userId);
-	let link = await select.first<{ id: string }>();
-	if (!link) {
-		// 목표 등록 때 못 만든 링크(0009 를 코드보다 먼저 적용한 사이에 등록한 목표)도 여기서 만들어, 적용 순서에 기대지 않는다.
-		const [created, found] = await db.batch<{ id: string }>([createShareLinkStmt(db, userId, now.getTime()), select]);
-		if ((created?.meta.changes ?? 0) > 0) recordShare(env, "link_created");
-		link = found?.results[0] ?? null;
-	}
-	if (!link) return json({ ok: false, error: "no_goal" }, { status: 404 });
-	const body: MyShareLink = { shareId: link.id };
-	return json({ ok: true, ...body });
-}
-
 /**
- * 목표가 있고 링크가 아직 없을 때만 만든다(목표 등록과 같은 batch, 내 링크 조회에서 빠진 링크).
+ * 목표가 있고 링크가 아직 없을 때만 만든다(목표 등록 batch 에서만).
  * ON CONFLICT 대신 NOT EXISTS: 0009 의 UNIQUE 인덱스보다 코드가 먼저 배포돼도 돌게.
  */
 export function createShareLinkStmt(db: D1Database, userId: string, at: number): D1PreparedStatement {

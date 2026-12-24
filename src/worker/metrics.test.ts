@@ -17,7 +17,6 @@ describe("routeLabel", () => {
 		expect(routeLabel("/s/AbC123xyz")).toBe("/s/:id");
 		expect(routeLabel("/api/share/AbC123xyz")).toBe("/api/share/:id");
 		expect(routeLabel("/api/share/AbC123xyz/view")).toBe("/api/share/:id/view");
-		expect(routeLabel("/api/share")).toBe("/api/share");
 	});
 
 	it("아는 API·로그인 경로는 그대로", () => {

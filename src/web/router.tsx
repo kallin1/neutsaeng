@@ -5,6 +5,7 @@ import { DayCard } from "./screens/DayCard.tsx";
 import { EditGoal } from "./screens/EditGoal.tsx";
 import { Friends } from "./screens/Friends.tsx";
 import { Goal } from "./screens/Goal.tsx";
+import { History } from "./screens/History.tsx";
 import { Home } from "./screens/Home.tsx";
 import { Join } from "./screens/Join.tsx";
 import { Landing } from "./screens/Landing.tsx";
@@ -13,7 +14,6 @@ import { MemeCards } from "./screens/MemeCards.tsx";
 import { MyBets } from "./screens/MyBets.tsx";
 import { Privacy } from "./screens/Privacy.tsx";
 import { ResultCard } from "./screens/ResultCard.tsx";
-import { Roast } from "./screens/Roast.tsx";
 import { Share } from "./screens/Share.tsx";
 import { Start } from "./screens/Start.tsx";
 import { loadAccount } from "./session.ts";
@@ -54,7 +54,7 @@ export const router = createBrowserRouter([
 					{ path: "/start", element: <Start /> },
 					{ path: "/goal/edit", element: <EditGoal /> },
 					{ path: "/home", element: <Home /> },
-					{ path: "/roast", element: <Roast /> },
+					{ path: "/history", element: <History /> },
 					{ path: "/account", element: <Account /> },
 					{ path: "/friends", element: <Friends /> },
 					{ path: "/bets", element: <MyBets /> },

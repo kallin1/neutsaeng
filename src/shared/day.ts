@@ -23,6 +23,18 @@ const DEADLINE_UTC_HOUR = 19;
  */
 export const RELEASE_DATE = "2026-12-23";
 
+/**
+ * 정식 출시 판정일. 이날 판정이 시작되는 시각(한국 12/26 04:00)부터 누구나 가입할 수 있다.
+ * 그 전에는 베타 초대 링크를 거쳤거나 공유 링크로 들어온 사람만 가입한다(src/worker/beta.ts).
+ * 00:00 이 아니라 04:00 인 이유: 12/26 00:00~03:59 에 등록하면 시작일이 12/25(베타 기간)가 되기 때문.
+ */
+export const SERVICE_OPEN_DAY = "2026-12-26";
+
+/** 그 시각에 정식 서비스가 열려 있는지(판정일 기준). */
+export function isServiceOpen(at: Date): boolean {
+	return judgeDateOf(at) >= SERVICE_OPEN_DAY;
+}
+
 /** 시즌 마지막 판정일 */
 export const SEASON_LAST_DAY = "2026-12-31";
 

@@ -1,0 +1,27 @@
+.actions {
+	width: 360px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-sm);
+}
+
+.notice {
+	margin: 0;
+	font-size: var(--fs-body-sm);
+	font-weight: 700;
+	color: var(--text-sub);
+	text-align: center;
+}
+
+.preview {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-sm);
+	scroll-margin-top: 24px;
+}
+
+.image {
+	display: block;
+	width: 100%;
+	height: auto;
+}

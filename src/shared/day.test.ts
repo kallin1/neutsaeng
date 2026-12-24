@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, boardStartOf, daysBetween, daysLeft, deadlineOf, judgeDateOf, RELEASE_DATE, SEASON_LAST_DAY, weekdayOf } from "./day.ts";
+import { addDays, boardStartOf, daysBetween, daysLeft, deadlineOf, isServiceOpen, judgeDateOf, RELEASE_DATE, SEASON_LAST_DAY, weekdayOf } from "./day.ts";
 
 /** 한국 시간(KST) 표기로 Date 를 만든다. */
 const kst = (iso: string) => new Date(`${iso}+09:00`);
@@ -125,5 +125,20 @@ describe("boardStartOf", () => {
 
 	it("늦게 시작했어도 시즌 첫날부터(앞 칸은 시작 전)", () => {
 		expect(boardStartOf(SEASON_LAST_DAY)).toBe(RELEASE_DATE);
+	});
+});
+
+describe("isServiceOpen", () => {
+	it("한국 12/26 03:59:59 까지는 닫혀 있다(판정일 12/25)", () => {
+		expect(isServiceOpen(new Date("2026-12-26T03:59:59+09:00"))).toBe(false);
+		expect(isServiceOpen(new Date("2026-12-23T12:00:00+09:00"))).toBe(false);
+	});
+
+	it("한국 12/26 04:00:00 부터 열린다", () => {
+		expect(isServiceOpen(new Date("2026-12-26T04:00:00+09:00"))).toBe(true);
+	});
+
+	it("12/31→1/1 에도 열려 있다", () => {
+		expect(isServiceOpen(new Date("2027-01-01T04:00:00+09:00"))).toBe(true);
 	});
 });

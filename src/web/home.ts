@@ -1,5 +1,5 @@
 /**
- * 홈 데이터 API 클라이언트. GET /api/home — 목표, 오늘 체크, 저장된 문구, 기록판, 어제 실패, 친구 수, 베팅 수.
+ * 홈 데이터 API 클라이언트. GET /api/home — 목표, 오늘 체크, 저장된 문구, 기록판, 어제 실패, 성공/실패별 베팅 수.
  */
 import type { HomeView } from "../shared/home.ts";
 import { apiFetch } from "./session.ts";

@@ -81,13 +81,18 @@ describe("GET /api/home 홈 데이터", () => {
 			todayCheck: null,
 			todayCopy: null,
 			results: { "2026-12-22": "success", "2026-12-23": "fail" },
-			yesterdayFail: { judgeDate: "2026-12-23", roast: { kind: "roast", text: "어제는 쉬었대요", source: "ai" } },
+			yesterday: {
+				judgeDate: "2026-12-23",
+				result: "fail",
+				copy: { kind: "roast", text: "어제는 쉬었대요", source: "ai" },
+				note: null,
+			},
 		});
 	});
 
-	it("오늘 체크와 이미 보여준 칭찬. 어제 성공이면 yesterdayFail 은 null", async () => {
+	it("오늘 체크와 이미 보여준 칭찬. 어제 성공이면 어제 한 줄 기록, 칭찬을 못 받았으면 copy null", async () => {
 		const u = await setup();
-		check(u, "2026-12-23");
+		check(u, "2026-12-23", "10분");
 		check(u, "2026-12-24", "20분 쳤다");
 		copy(u, "2026-12-24", "praise", "기타 장인");
 		expect(await home(u)).toMatchObject({
@@ -95,37 +100,60 @@ describe("GET /api/home 홈 데이터", () => {
 			todayCopy: { kind: "praise", text: "기타 장인" },
 			// 12/23 은 아직 판정 전이지만 체크했으니 성공
 			results: { "2026-12-22": "fail", "2026-12-23": "success" },
-			yesterdayFail: null,
+			yesterday: { judgeDate: "2026-12-23", result: "success", copy: null, note: "10분" },
 		});
 	});
 
 	it("어제 실패인데 돌려까기를 아직 안 봤으면 roast 는 null", async () => {
 		const u = await setup();
 		judge(u, "2026-12-23", false);
-		expect((await home(u)).yesterdayFail).toEqual({ judgeDate: "2026-12-23", roast: null });
+		expect((await home(u)).yesterday).toEqual({ judgeDate: "2026-12-23", result: "fail", copy: null, note: null });
 	});
 
-	it("친구 수는 친구 목록 기준, 베팅 수는 지금 목표에 건 것", async () => {
+	it("어제 성공이고 칭찬을 받았으면 어제의 칭찬", async () => {
 		const u = await setup();
-		const a = await createUser(db.d1, "kakao", "k-friend-a", NOW);
-		const b = await createUser(db.d1, "kakao", "k-friend-b", NOW);
-		const c = await createUser(db.d1, "kakao", "k-friend-c", NOW);
-		const view = db.sql.prepare("INSERT INTO views (viewer_id, owner_id, first_viewed_at) VALUES (?, ?, 1)");
-		// a 는 내 링크를 열기만 했다(친구 목록에 안 나온다), b 는 내게 걸었다, 나는 c 의 링크를 열었다.
-		view.run(a, u);
-		view.run(b, u);
-		view.run(u, c);
-		db.sql
-			.prepare("INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at) VALUES (?, ?, 0, 'success', 1, 1)")
-			.run(u, b);
-		expect(await home(u)).toMatchObject({ friendCount: 2, betCount: 1 });
+		check(u, "2026-12-23");
+		copy(u, "2026-12-23", "praise", "어제 기타 장인");
+		expect((await home(u)).yesterday).toMatchObject({ result: "success", copy: { kind: "praise", text: "어제 기타 장인" }, note: null });
 	});
 
-	it("목표가 없어도 친구 수는 센다", async () => {
+	it("참여 첫날이면 어제가 없다", async () => {
+		const u = await setup();
+		expect((await home(u, kst("2026-12-22T21:00:00"))).yesterday).toBeNull();
+	});
+
+	it("베팅 수는 지금 목표에 건 것을 성공, 실패로 나눠 센다", async () => {
+		const u = await setup();
+		const bet = db.sql.prepare(
+			"INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at) VALUES (?, ?, 0, ?, 1, 1)",
+		);
+		bet.run(u, await createUser(db.d1, "kakao", "k-bettor-a", NOW), "success");
+		bet.run(u, await createUser(db.d1, "kakao", "k-bettor-b", NOW), "fail");
+		bet.run(u, await createUser(db.d1, "kakao", "k-bettor-c", NOW), "fail");
+		expect((await home(u)).betCounts).toEqual({ success: 1, fail: 2 });
+	});
+
+	it("목표가 없으면 베팅 수는 둘 다 0", async () => {
 		const u = await createUser(db.d1, "kakao", "k-nogoal", NOW);
-		const c = await createUser(db.d1, "kakao", "k-owner", NOW);
-		db.sql.prepare("INSERT INTO views (viewer_id, owner_id, first_viewed_at) VALUES (?, ?, 1)").run(u, c);
-		expect(await home(u)).toMatchObject({ goal: null, friendCount: 1, betCount: 0 });
+		expect(await home(u)).toMatchObject({ goal: null, betCounts: { success: 0, fail: 0 } });
+	});
+
+	describe("공유 링크 ID", () => {
+		const link = (u: string, id: string) => db.sql.prepare("INSERT INTO share_links (id, user_id, created_at) VALUES (?, ?, 0)").run(id, u);
+
+		it("내 링크 ID를 준다(다른 사람 링크는 읽지 않는다)", async () => {
+			const u = await setup();
+			const other = await setup();
+			link(other, "OtherOtherOtherOther00");
+			link(u, "MineMineMineMineMine00");
+			expect((await home(u)).shareId).toBe("MineMineMineMineMine00");
+		});
+
+		it("목표가 없으면 링크가 남아 있어도 null", async () => {
+			const u = await createUser(db.d1, "kakao", "k-nogoal-link", NOW);
+			link(u, "MineMineMineMineMine00");
+			expect((await home(u)).shareId).toBeNull();
+		});
 	});
 
 	it("판정일 경계: 12/25 03:59:59 는 아직 12/24, 04:00:00 부터 12/25", async () => {

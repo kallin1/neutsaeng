@@ -10,40 +10,30 @@
 	color: var(--text-sub);
 }
 
-.stats {
+.status {
 	display: flex;
-	align-items: flex-end;
-	justify-content: space-between;
+	align-items: center;
 }
 
-.dayBlock {
-	display: flex;
-	flex-direction: column;
-	gap: var(--gap-xs);
-}
-
-.dayIndex {
-	font-size: var(--fs-caption);
-	font-weight: 700;
-	color: var(--text-muted);
-}
-
-.daysLeft {
+.statusText {
 	font-family: var(--font-display);
-	font-size: var(--fs-big-number);
-	line-height: 1;
+	font-size: var(--fs-h3);
 }
 
 .deadline {
-	text-align: right;
+	margin-left: auto;
+	display: flex;
+	align-items: baseline;
+	gap: var(--gap-sm);
 	font-size: var(--fs-caption);
-	line-height: 1.5;
+	font-weight: 700;
 	color: var(--text-sub);
 }
 
 .countdown {
 	font-family: var(--font-display);
-	font-size: var(--fs-button);
+	font-size: var(--fs-h3);
+	font-weight: 400;
 	color: var(--cream);
 	font-variant-numeric: tabular-nums;
 }
@@ -69,6 +59,73 @@
 	text-decoration: underline;
 }
 
+/* 목표 상자 안 베팅 요약 */
+.betSummary {
+	margin-top: var(--gap-sm);
+	border-top: 2px dashed var(--divider-cream);
+	padding-top: 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-on-cream);
+}
+
+.betHead {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--gap-sm);
+}
+
+.betCounts {
+	display: flex;
+	gap: var(--gap-sm);
+}
+
+/* 크림 위 글자라 대비가 나오는 진한 색을 쓴다 */
+.betSuccess {
+	color: var(--pink-deep);
+}
+
+.betFail {
+	color: var(--orange-deep);
+}
+
+.betDots {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.betDot {
+	width: 16px;
+	height: 16px;
+	border: var(--border-thin);
+	border-radius: 50%;
+}
+
+.betDotSuccess {
+	background: var(--pink);
+}
+
+.betDotFail {
+	background: var(--orange);
+}
+
+/* 목표, 오늘, 어제 카드, 기록처럼 성격이 다른 구역 사이는 구역 안보다 넓게 띄운다 */
+.partStart {
+	margin-top: var(--gap-md);
+}
+
+/* 기준선 정렬이면 아이콘 아래로 빈 줄 높이가 생겨 버튼이 높아진다 */
+/* 나란히 두면 폰 폭에서 문구가 두 줄로 넘어가 늘 위아래로 쌓는다 */
+.goalActions {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-sm);
+}
+
 .check {
 	display: flex;
 	flex-direction: column;
@@ -80,43 +137,14 @@
 	color: var(--text-sub);
 }
 
-.praise {
-	background: var(--pink-soft);
-	color: var(--ink);
-	border: var(--border-thick);
-	border-radius: var(--radius-lg);
-	box-shadow: 6px 6px 0 var(--pink);
-	padding: var(--pad-card);
+/* 카드, 기록판처럼 제목을 위에 단 구역 */
+.section {
 	display: flex;
 	flex-direction: column;
 	gap: var(--gap-sm);
 }
 
-.praiseLabel {
-	font-size: var(--fs-caption);
-	font-weight: 900;
-	color: var(--pink-deep);
-}
-
-.praiseText {
-	font-size: 18px;
-	line-height: 1.5;
-	font-weight: 700;
-}
-
-.praiseNote {
-	font-size: var(--fs-note);
-	font-weight: 700;
-	color: var(--text-on-cream);
-}
-
-.record {
-	display: flex;
-	flex-direction: column;
-	gap: var(--gap-sm);
-}
-
-.recordTitle {
+.sectionTitle {
 	font-size: var(--fs-body-sm);
 	font-weight: 700;
 }
@@ -126,54 +154,17 @@
 	color: var(--text-muted);
 }
 
-.roastLink {
-	background: var(--ink);
-	border: 2px solid var(--line-dashed);
-	border-radius: var(--radius-md);
-	padding: 12px 14px;
-	display: flex;
-	flex-direction: column;
-	gap: var(--gap-xs);
-}
-
-.roastLabel {
-	font-size: var(--fs-note);
-	font-weight: 900;
-	color: var(--orange);
-}
-
-.roastText {
-	font-size: var(--fs-body-sm);
-	line-height: 1.5;
-	font-weight: 500;
-}
-
-.friendsLink {
+.sectionHead {
 	display: flex;
 	justify-content: space-between;
-	align-items: center;
-	border: 3px solid var(--lime);
-	border-radius: var(--radius-md);
-	padding: 12px 14px;
+	align-items: baseline;
+	gap: var(--gap-sm);
 }
 
-.friendsLabel {
-	font-size: 15px;
-	font-weight: 900;
-}
-
-.friendsCount {
+.progress {
 	font-size: var(--fs-caption);
 	font-weight: 700;
-	color: var(--lime);
-}
-
-.betsLink {
-	text-align: center;
-	font-size: var(--fs-caption);
-	font-weight: 700;
-	color: var(--text-muted);
-	padding: 2px;
+	color: var(--text-sub);
 }
 
 .notice {

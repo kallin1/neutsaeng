@@ -4,9 +4,10 @@ import type { BetOnMe, BetsOnMe } from "../../shared/bet.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
 import type { AccountView } from "../../shared/me.ts";
+import { useAskFriends } from "../askFriends.ts";
 import { betDeadlineDayNumber, betDeadlineText, fetchBetsOnMe, isBetOpen } from "../bet.ts";
+import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
 import { Avatar } from "../components/Avatar.tsx";
-import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { RatioBar } from "../components/RatioBar.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
@@ -34,6 +35,7 @@ export function MyBets() {
 	const navigate = useNavigate();
 	const name = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
 	const [source, setSource] = useState<Source>({ kind: "loading" });
+	const askFriends = useAskFriends(source.kind === "real" ? source.goal.text : "", source.kind === "real" ? source.home.shareId : null);
 
 	useEffect(() => {
 		let alive = true;
@@ -65,6 +67,9 @@ export function MyBets() {
 
 	const page = realPage(name, source.home, source.goal, source.bets);
 	const { success, fail } = page.counts;
+	const { betDeadlineDate } = source.goal;
+	// 마감 뒤에는 더 걸 수 없어 묻지 않는다
+	const canAsk = betDeadlineDate !== null && isBetOpen(source.home.today, betDeadlineDate);
 
 	return (
 		<Screen label="나한테 건 베팅">
@@ -107,8 +112,12 @@ export function MyBets() {
 					<br />
 					{page.deadline.text}
 				</p>
-				{/* 실제 공유는 아직 없다. 카드 미리보기로만 이동. */}
-				<PrimaryButton to="/card/day">공유하기</PrimaryButton>
+				{canAsk && askFriends.ask && <AskFriendsButton onClick={askFriends.ask} />}
+				{askFriends.notice && (
+					<p className={styles.shareNotice} role="status">
+						{askFriends.notice}
+					</p>
+				)}
 			</ScreenFooter>
 		</Screen>
 	);

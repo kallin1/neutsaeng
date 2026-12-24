@@ -1,10 +1,9 @@
 /**
  * 공유 링크 API 클라이언트
- * - GET /api/share — 내 공유 링크
  * - GET /api/share/:id — 공유 페이지 데이터
  * - POST /api/share/:id/view — 링크를 연 기록 남기기
  */
-import type { MyBetOnShare, MyShareLink, ShareView } from "../shared/share.ts";
+import type { MyBetOnShare, ShareView } from "../shared/share.ts";
 import { apiFetch } from "./session.ts";
 
 export type ShareResult = { ok: true; share: ShareView } | { ok: false; error: string };
@@ -33,20 +32,6 @@ export async function recordShareView(shareId: string): Promise<MyBetOnShare | n
 		return { myBet: body.myBet ?? null, goalChanged: body.goalChanged === true };
 	} catch {
 		return null;
-	}
-}
-
-export type MyShareLinkResult = { ok: true; url: string } | { ok: false; error: string };
-
-/** 내 공유 링크 주소(목표를 등록할 때 만들어진다). 목표가 없으면 no_goal. */
-export async function fetchMyShareLink(origin: string): Promise<MyShareLinkResult> {
-	try {
-		const res = await apiFetch("/api/share");
-		const body = (await res.json()) as Partial<MyShareLink> & { error?: string };
-		if (res.ok && body.shareId) return { ok: true, url: shareUrl(origin, body.shareId) };
-		return { ok: false, error: body.error ?? "server" };
-	} catch {
-		return { ok: false, error: "network" };
 	}
 }
 
@@ -85,6 +70,32 @@ export async function shareLink(
 		return "copied";
 	} catch {
 		return "failed";
+	}
+}
+
+/** 이미지 공유 결과. preview 는 길게 눌러 저장할 이미지를 보여 주고, download 는 내려받는다 */
+export type ImageShareOutcome = "shared" | "cancelled" | "preview" | "download";
+
+/** navigator 중 파일 공유에 쓰는 부분(테스트에서 바꿔 넣는다) */
+export interface ImageShareTarget {
+	share?: (data: ShareData) => Promise<void>;
+	canShare?: (data?: ShareData) => boolean;
+}
+
+/**
+ * 휴대폰과 태블릿은 이미지 파일로 공유 시트를 연다. 파일 공유가 안 되거나 막히면 휴대폰은 preview, PC 는 download.
+ * share 는 누른 그 자리에서 부른다(iOS 는 누른 뒤 기다리면 막는다). 글이나 링크를 섞으면 iOS 에서 깨져 파일만 보낸다
+ */
+export async function shareImage(file: File, nav: ImageShareTarget = navigator, touch = isTouchDevice()): Promise<ImageShareOutcome> {
+	const fallback = touch ? "preview" : "download";
+	const data = { files: [file] };
+	if (!touch || !nav.share || !nav.canShare?.(data)) return fallback;
+	try {
+		await nav.share(data);
+		return "shared";
+	} catch (e) {
+		if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
+		return fallback;
 	}
 }
 
