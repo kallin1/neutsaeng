@@ -5,19 +5,19 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	padding: 24px 16px;
+	padding: 32px 20px;
 	background-color: var(--bg);
 	color: var(--text);
 }
 
 .card {
 	width: 100%;
-	max-width: 400px;
+	max-width: 380px;
 	background-color: var(--surface);
-	border: 2.5px solid var(--ink);
-	border-radius: 22px;
-	padding: 26px 22px 24px;
-	box-shadow: 6px 6px 0 var(--ink);
+	border: 1px solid var(--line-dark);
+	border-radius: 24px;
+	padding: 24px 22px 22px;
+	box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 12px 32px rgba(24, 24, 27, 0.06);
 	text-align: center;
 	position: relative;
 }
@@ -54,14 +54,13 @@
 	border-radius: 999px;
 	background-color: var(--accent-soft);
 	color: var(--accent);
-	border: 2px solid var(--accent);
+	border: 0;
 	transition: all 0.25s ease;
 }
 
 .rateBadge.isDone {
 	background-color: var(--pink-soft);
 	color: var(--pink);
-	border-color: var(--pink);
 }
 
 .candleCopy {
@@ -75,10 +74,10 @@
 .goalBox {
 	position: relative;
 	background-color: var(--bg);
-	border: 2px dashed var(--line-dashed);
-	border-radius: 14px;
+	border: 0;
+	border-radius: 16px;
 	padding: 18px 14px 14px;
-	margin-bottom: 16px;
+	margin-bottom: 18px;
 }
 
 .goalBetBtn {
@@ -129,10 +128,10 @@
 }
 
 .goalTitle {
-	font-size: 20px;
-	font-weight: 800;
+	font-size: 19px;
+	font-weight: 700;
 	letter-spacing: -0.02em;
-	line-height: 1.3;
+	line-height: 1.35;
 	color: var(--text);
 	word-break: keep-all;
 	overflow-wrap: anywhere;
@@ -162,12 +161,12 @@
 .day {
 	aspect-ratio: 1 / 1.15;
 	border-radius: 10px;
-	border: 2px solid var(--ink);
+	border: 1px solid var(--line-dark);
 	background-color: var(--surface);
 	font-family: var(--font-mono);
 	font-size: 11px;
-	font-weight: 800;
-	color: var(--text-muted);
+	font-weight: 700;
+	color: var(--text-faint);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -177,19 +176,21 @@
 
 .day.success {
 	background-color: var(--pink);
+	border-color: var(--pink);
 	color: var(--white);
 }
 
 .day.fail {
-	background-color: var(--orange);
-	color: var(--white);
+	background-color: var(--orange-soft);
+	border-color: var(--orange-soft);
+	color: var(--orange-deep);
 }
 
 /* 오늘 칸: 시안에 없어 메인 색 테두리로만 표시 */
 .day.today {
 	border-color: var(--accent);
 	color: var(--accent);
-	box-shadow: 0 0 0 2px var(--accent-soft);
+	border-width: 1.5px;
 }
 
 .dense {
@@ -197,7 +198,6 @@
 }
 
 .dense .day {
-	border-width: 1.5px;
 	border-radius: 8px;
 	font-size: 9px;
 	letter-spacing: -0.04em;
@@ -217,13 +217,13 @@
 	min-height: 44px;
 	margin-bottom: 12px;
 	padding: 11px 14px;
-	border: 2px solid var(--ink);
+	border: 1px solid var(--line-dark);
 	border-radius: 12px;
 	background-color: var(--surface);
 	color: var(--text);
 	font-family: var(--font-body);
 	font-size: 14px;
-	font-weight: 600;
+	font-weight: 500;
 	text-align: center;
 	outline: none;
 }
@@ -251,14 +251,14 @@
 	min-height: 44px;
 	padding: 15px 18px;
 	border-radius: 14px;
-	border: 2.5px solid var(--ink);
+	border: 0;
 	background-color: var(--accent);
 	color: var(--on-accent);
 	font-family: var(--font-body);
 	font-size: 16px;
-	font-weight: 900;
+	font-weight: 700;
 	letter-spacing: -0.01em;
-	box-shadow: 0 4px 0 var(--ink);
+	box-shadow: 0 6px 16px rgba(255, 90, 31, 0.22);
 	cursor: pointer;
 	transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.2s ease;
 }
@@ -268,12 +268,13 @@
 }
 
 .ctaBtn:active:not(:disabled) {
-	transform: translateY(3px);
-	box-shadow: 0 1px 0 var(--ink);
+	transform: translateY(1px);
+	box-shadow: 0 2px 6px rgba(255, 90, 31, 0.2);
 }
 
 .ctaBtn.allDone {
 	background-color: var(--pink);
+	box-shadow: none;
 }
 
 .ctaBtn:disabled {
@@ -310,7 +311,7 @@
 /* 시안의 "컬러 시스템 보기" 같은 밑줄 글자 링크 */
 .links {
 	width: 100%;
-	max-width: 400px;
+	max-width: 380px;
 	margin-top: 10px;
 	display: flex;
 	flex-wrap: wrap;
