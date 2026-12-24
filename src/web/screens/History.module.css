@@ -1,0 +1,149 @@
+.title {
+	font-family: var(--font-display);
+	font-weight: 400;
+	font-size: var(--fs-h1);
+}
+
+/* 인스타그램 게시물처럼 카드를 넘기고, 아래 한 줄에 다시 보기와 위치 점과 소리를 둔다 */
+.post {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap);
+}
+
+/* 화살표를 카드 위에 겹쳐 놓는 틀. 그림자 여백만큼 오른쪽으로 넓혀 카드가 홈 카드와 같은 너비가 된다 */
+.frame {
+	position: relative;
+	margin-right: -6px;
+}
+
+/* 한 장씩 멈춘다. 인스타그램 웹처럼 글자 선택 없이 마우스로 끌어 넘긴다. 옆 카드는 간격만큼 떨어져 보이지 않는다 */
+.track {
+	display: flex;
+	gap: var(--gap-lg);
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+/* 끄는 동안 멈춤 자리가 끼어들지 않게 한다. 손을 떼면 다시 켜고 한 장에 맞춘다 */
+.dragging {
+	scroll-snap-type: none;
+}
+
+@media (pointer: fine) {
+	.track {
+		cursor: grab;
+	}
+
+	.dragging {
+		cursor: grabbing;
+	}
+}
+
+.track::-webkit-scrollbar {
+	display: none;
+}
+
+/* 카드 그림자(오른쪽 아래 6px)만큼 여백을 둬 그림자까지 카드 전체가 칸을 채운다. 카드는 가장 긴 카드 높이에 맞춘다 */
+.slide {
+	flex: 0 0 100%;
+	min-width: 0;
+	scroll-snap-align: start;
+	scroll-snap-stop: always;
+	padding: 0 6px 6px 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.day {
+	font-size: var(--fs-caption);
+	color: var(--text-sub);
+}
+
+.day strong {
+	font-weight: 900;
+}
+
+/* 그림자까지 친 카드 전체의 가운데 높이, 양쪽 가장자리에 반쯤 걸친다(내용을 가리지 않게) */
+.arrow {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 44px;
+	height: 44px;
+	display: none;
+	place-items: center;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	color: var(--cream);
+}
+
+/* 테두리 없이 그림자로 크림 카드와 남색 배경 위 어디서나 보이게 한다 */
+.arrow svg {
+	opacity: 0.9;
+	filter: drop-shadow(0 1px 4px rgb(14 16 36 / 0.55));
+}
+
+.arrowPrev {
+	left: -22px;
+}
+
+.arrowNext {
+	right: -22px;
+}
+
+/* 터치 기기는 밀어서 넘긴다 */
+@media (hover: hover) and (pointer: fine) {
+	.arrow {
+		display: grid;
+	}
+}
+
+.arrow[hidden] {
+	display: none;
+}
+
+.dots {
+	display: flex;
+}
+
+/* 누르는 자리는 세로 44px, 보이는 점은 6px */
+.dot {
+	width: 14px;
+	height: 44px;
+	display: grid;
+	place-items: center;
+	background: transparent;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+}
+
+.dot::after {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--text-faint);
+}
+
+.dot[aria-current="true"]::after {
+	background: var(--lime);
+}
+
+.empty,
+.notice {
+	text-align: center;
+	font-size: var(--fs-body-sm);
+	line-height: var(--lh-body);
+	color: var(--text-sub);
+}
+
+.notice {
+	color: var(--orange);
+}

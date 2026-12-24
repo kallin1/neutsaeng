@@ -1,18 +1,7 @@
-.goal {
-	font-size: var(--fs-note);
-	font-weight: 700;
-	color: var(--text-on-cream);
-}
-
-.note {
-	font-size: 15px;
-	font-weight: 700;
-}
-
-.stats {
-	display: flex;
-	justify-content: space-between;
-	font-size: var(--fs-note);
-	font-weight: 700;
+.message {
+	margin: 0;
+	padding: 0 var(--screen-pad-x);
+	font-size: var(--fs-body-sm);
 	color: var(--text-sub);
+	text-align: center;
 }

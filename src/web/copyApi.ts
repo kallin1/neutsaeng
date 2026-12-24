@@ -1,7 +1,6 @@
 /**
  * 문구 API 클라이언트. POST /api/copy(세션 사용자). 로그인 전이거나 실패하면 null — 화면은 공용 문구를 보여준다.
  */
-import { addDays, judgeDateOf } from "../shared/day.ts";
 import { apiFetch } from "./session.ts";
 
 export interface CopyView {
@@ -36,9 +35,9 @@ export async function fetchTodayCopy(): Promise<CopyView | null> {
 	return r?.copy ?? null;
 }
 
-/** 어제 돌려까기(판정일은 서버가 다시 확인한다) */
-export async function fetchYesterdayCopy(): Promise<CopyView | null> {
-	const r = await post<{ copy: CopyView | null }>("/api/copy", { judgeDate: addDays(judgeDateOf(new Date()), -1) });
+/** 어제 돌려까기. 판정일은 서버가 준 어제 값을 넘긴다(서버가 다시 확인한다) */
+export async function fetchYesterdayCopy(judgeDate: string): Promise<CopyView | null> {
+	const r = await post<{ copy: CopyView | null }>("/api/copy", { judgeDate });
 	return r?.copy ?? null;
 }
 

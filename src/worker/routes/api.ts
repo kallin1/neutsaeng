@@ -1,6 +1,7 @@
 import type { AppEnv } from "../env.ts";
 import { forbidden, isReadOnlyMethod, isSameOrigin, notFound } from "../http.ts";
 import { handleBetsOnMe, handlePlaceBet } from "./bets.ts";
+import { handleCards } from "./cards.ts";
 import { handleCheck } from "./check.ts";
 import { handleClientError } from "./client-error.ts";
 import { handleCopy } from "./copy.ts";
@@ -11,7 +12,7 @@ import { handleHome } from "./home.ts";
 import { handleMe, handleUpdateMe } from "./me.ts";
 import { handleResult } from "./result.ts";
 import { handleReveal } from "./reveals.ts";
-import { handleGetShare, handleMyShare, handleShareView } from "./share.ts";
+import { handleGetShare, handleShareView } from "./share.ts";
 
 /** /api/* */
 export async function handleApi(request: Request, _env: AppEnv, url: URL): Promise<Response> {
@@ -34,6 +35,9 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 홈 데이터(세션 사용자)
 	if (url.pathname === "/api/home" && request.method === "GET") return handleHome(request, _env);
 
+	// 받은 카드 목록(세션 사용자)
+	if (url.pathname === "/api/cards" && request.method === "GET") return handleCards(request, _env);
+
 	// 목표 조회·등록·수정(세션 사용자)
 	if (url.pathname === "/api/goal" && ["GET", "POST", "PUT"].includes(request.method)) return handleGoal(request, _env);
 
@@ -46,8 +50,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 시즌 결과(세션 사용자)
 	if (url.pathname === "/api/result" && request.method === "GET") return handleResult(request, _env);
 
-	// 공유 링크: 내 링크(세션 사용자), 공유 페이지 조회(로그인 없이), 링크를 연 기록(세션 사용자)
-	if (url.pathname === "/api/share" && request.method === "GET") return handleMyShare(request, _env);
+	// 공유 링크: 공유 페이지 조회(로그인 없이), 링크를 연 기록(세션 사용자)
 	const share = /^\/api\/share\/([^/]+)$/.exec(url.pathname);
 	if (share && request.method === "GET") return handleGetShare(_env, share[1]!);
 	const shareView = /^\/api\/share\/([^/]+)\/view$/.exec(url.pathname);
@@ -67,7 +70,8 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	//
 	// 나
 	// 완료: GET /api/me — 표시 이름·제공자·가입일(routes/me.ts)
-	// 완료: GET /api/home — 목표·오늘 체크·저장된 오늘 칭찬·기록판·어제 실패와 돌려까기·친구 수·베팅 수(routes/home.ts). AI 는 부르지 않는다.
+	// 완료: GET /api/home — 목표, 오늘 체크, 저장된 오늘 칭찬, 기록판, 어제 결과와 카드, 베팅 수, 내 공유 링크 ID(routes/home.ts). AI 는 부르지 않는다.
+	// 완료: GET /api/cards — 지금 목표 문구, 받은 카드 목록, 어제 돌려까기가 아직 없으면 그 판정일(routes/cards.ts). AI 는 부르지 않는다.
 	// 완료: PATCH  /api/me             이름 변경(routes/me.ts) — 1~10자, 욕 금지
 	// 목표
 	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.

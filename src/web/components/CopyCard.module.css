@@ -1,5 +1,4 @@
 .card {
-	position: relative;
 	background: var(--cream);
 	color: var(--ink);
 	border: var(--border-thick);
@@ -10,6 +9,28 @@
 	gap: var(--gap);
 }
 
+/* 목표 줄과 도장을 한 줄에 둔다. 본문과는 다른 줄 간격보다 넓게 띄운다(홈 카드 제목 줄과 같게) */
+.head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--gap);
+	margin-bottom: calc(var(--gap-md) - var(--gap));
+}
+
+/* 점선 아래 줄과 같은 글자. 목표가 길면 도장 옆에서 줄을 바꾼다 */
+.title {
+	font-size: var(--fs-caption);
+	font-weight: 700;
+	color: var(--text-on-cream);
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+.head .stamp {
+	flex: none;
+}
+
 .praise {
 	box-shadow: 6px 6px 0 var(--pink);
 }
@@ -18,58 +39,51 @@
 	box-shadow: 6px 6px 0 var(--orange);
 }
 
-.big {
-	padding: 26px 22px;
-	gap: var(--gap-md);
+.tinted.praise {
+	background: var(--pink-soft);
+}
+
+.tinted.roast {
+	background: var(--orange-soft);
 }
 
 .fill {
 	flex: 1;
 }
 
-.text {
-	font-size: 18px;
-	line-height: 1.5;
-	font-weight: 700;
+/* 머리 줄과 점선 사이에서 문구가 위아래 가운데 오게 한다(머리 줄 아래 여백만큼 점선 쪽을 더 띄운다) */
+.share .text {
+	padding-top: 36px;
+	padding-bottom: calc(36px + var(--gap-md) - var(--gap));
 }
 
-.textBig {
+/* 한글 단어 중간에서 줄을 바꾸지 않는다 */
+.text {
 	font-family: var(--font-display);
-	font-size: var(--fs-h2);
+	font-size: 24px;
 	line-height: 1.35;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
 }
 
 .footer {
 	margin-top: auto;
 	border-top: 2px dashed var(--divider-cream);
 	padding-top: 10px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
 	font-size: var(--fs-caption);
 	font-weight: 700;
 	color: var(--text-on-cream);
 }
 
-.footerBig {
-	margin-top: auto;
-	border-top: 2px dashed var(--divider-cream);
-	padding-top: 14px;
-	display: flex;
-	flex-direction: column;
-	gap: var(--gap-xs);
-}
-
 .stamp {
-	position: absolute;
-	right: 16px;
-	top: 16px;
 	transform: rotate(10deg);
 	border-radius: var(--radius-cell);
 	padding: 2px 8px;
 	font-family: var(--font-display);
 	font-size: var(--fs-body);
-}
-
-.big .stamp {
-	top: 18px;
 }
 
 .stampPraise {
