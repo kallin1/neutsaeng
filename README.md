@@ -91,6 +91,7 @@ src/
     reveal.ts sound.ts     카드를 연 판정일·소리 끄기 기기 저장, 효과음 재생 시작
     confetti.ts revealSound.ts
                            칭찬 컨페티·효과음 재생 (처음 쓸 때 받는다)
+    useStopReveal.ts       화면을 벗어나면 카드 효과와 소리 정지
     homeCard.ts dayCard.ts cardImage.ts askFriends.ts
                            홈 카드 고르기, 공유할 일일 카드, 공유 카드 PNG(공유 화면에서만 받는다), 내 공유 링크 보내기
     assets/sounds/         효과음 파일과 출처(CREDITS.md)
