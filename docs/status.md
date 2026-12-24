@@ -1,6 +1,6 @@
 # 진행 상황과 남은 작업
 
-기준: 2026-12-24, develop `e8b6bcc`(PR #60까지)와 `feat/beta-gate`. 작업을 끝내면 같은 PR에서 이 문서를 고친다.
+기준: 2026-12-24, develop `e7af921`(PR #64까지). 작업을 끝내면 같은 PR에서 이 문서를 고친다.
 
 ## 일정
 
@@ -31,7 +31,7 @@
 - **요청 수 제한**: `src/worker/rate-limit.ts`, 핸들러보다 먼저(`index.ts`). 기준 수치는 `rate-limits.ts`. Cloudflare 바인딩(데이터센터별 근사치)과 Worker 인스턴스 메모리 카운터를 같이 보고 하나라도 넘으면 막는다. 60초 동안 IP 300회(`/api`·`/auth`·`/s`, `/api/health` 제외), 로그인한 계정 120회(`/api`), 체크·베팅 계정당 10회. 넘으면 429 `rate_limited`(Retry-After 60), 로그 `rate_limit.hit`(IP·사용자 ID 없음). 제한 기능에 오류가 나면 막지 않고 `rate_limit.error` 로그를 남긴다.
 - **보안 헤더**: iframe 금지(`X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`(다른 사이트로 공유 링크 경로를 넘기지 않음), `Strict-Transport-Security: max-age=31536000`. 정적 화면은 `public/_headers`, Worker 응답(`/api`·`/auth`·`/s`)은 `index.ts` 가 `http.ts` 의 `SECURITY_HEADERS` 로 붙인다. `http://` 로 오면 https 로 보낸다: Worker 경로는 308(`http.ts` `httpsRedirect`, `APP_ORIGIN` 이 https 일 때만), 정적 화면은 `index.html` 맨 앞 스크립트(localhost 제외).
 - **다른 사이트 요청 차단(CSRF)**: `/api` 의 쓰기 요청(GET·HEAD·OPTIONS 밖)과 `/auth` 의 POST 는 `Origin` 이 `APP_ORIGIN` 이 아니면 403 `forbidden`. `Origin` 이 없으면 통과(`http.ts` `isSameOrigin`).
-- **운영(12/23)**: develop `ad84e93`(PR #51까지) 배포. 마이그레이션 0001~0013 원격 적용(`d1_migrations` 조회). 비밀값 11개 등록(감시용 `CF_ANALYTICS_TOKEN`·`OPENAI_ADMIN_KEY` 포함), 쓰지 않는 `DEV_MODE` 삭제. 카카오·구글 운영 Redirect URI 등록, 구글 앱 프로덕션 게시(로그인 시작 시 제공자 오류 화면 없음 확인). `/api/health`·`/api/health/cron` 200.
+- **운영(12/24)**: main `410e251`(PR #62, develop PR #61까지) 배포. 마이그레이션 0001~0015 원격 적용(`d1_migrations` 조회, 0015 뒤 공유 링크 빠진 목표 0개). 비밀값 12개 등록(`cloudflare.config.ts` 선언과 일치, 감시용 `CF_ANALYTICS_TOKEN`·`OPENAI_ADMIN_KEY`, 베타 초대 `BETA_INVITE_CODE` 포함), 쓰지 않는 `DEV_MODE` 삭제. 카카오·구글 운영 Redirect URI 등록, 구글 앱 프로덕션 게시(로그인 시작 시 제공자 오류 화면 없음 확인). `/api/health`·`/api/health/cron` 200, `/auth/beta` 틀린 코드는 `/login?error=invite`, 맞는 코드는 초대 쿠키(12/26 04:00 만료)와 `/login?invite=ok` 확인.
 - **베타 초대**: 정식 출시(`shared/day.ts` `SERVICE_OPEN_DAY`, 한국 12/26 04:00) 전에는 새 계정을 초대받은 사람만 만든다(`src/worker/beta.ts`). 초대 링크 `/auth/beta?code=<BETA_INVITE_CODE>` 가 서명된 초대 쿠키(`ns_beta`, `/auth`, 출시 시각에 만료)를 심고 로그인 화면으로 보낸다. 실제 있는 공유 링크로 들어온 친구도 가입할 수 있다. 막는 곳은 로그인 콜백(`/login?error=not_open`)과 `POST /auth/join`(403 `not_open`)이고, 이미 가입한 사람의 로그인은 막지 않는다. 출시 시각이 지나면 다시 배포하지 않아도 누구나 가입할 수 있다. 랜딩은 출시 전에 "12/26 정식 오픈" 안내를 보여준다.
 - **개인정보처리방침**: `/privacy`(로그인 없이 열림). `docs/privacy-policy.md` 를 그대로 그린다. 로그인·가입·내 계정 화면에서 연결. 이용약관은 없다.
 
@@ -40,10 +40,10 @@
 우선순위 순. ★는 베타(12/23) 전에 필요하다.
 
 ### 1. 베타 전 ★
-- [ ] 운영에 `BETA_INVITE_CODE` 등록(무작위 값) 후 배포, 초대 링크 `/auth/beta?code=<값>` 를 베타 참여자에게 보내기
+- [ ] 초대 링크 `/auth/beta?code=<값>` 를 베타 참여자에게 보내기(값은 12/24 등록, 문서에 적지 않는다)
 - [ ] 요청 수 제한 메모리 카운터(`fix/rate-limit-prod`) 배포 뒤 운영에서 다시 측정(12/24 바인딩만으로는 IP 하나 26초 600회에도 429 없음). 연결을 여러 개로 흩으면 인스턴스가 나뉘어 샐 수 있어, 그래도 부족하면 Durable Object 를 검토
-- [ ] 감시용 Cloudflare 토큰에 D1 → Read 권한 추가(지금 401로 "사용량 조회 실패" 알림)
-- [ ] OpenAI 비용 API 운영 429: 원인은 Worker 공용 나가는 IP 로 판단(12/23 실험). 429 재시도·알림 제외 수정(`fix/openai-cost-429`) 배포 뒤 운영 `OPENAI_ADMIN_KEY`(지금 `0`)를 다시 넣을지 정한다([monitoring.md](monitoring.md) 6)
+- [ ] 감시용 Cloudflare 토큰에 D1 → Read 권한 추가 확인. 12/24 기준 최근 24시간 로그의 `monitor.usage_query_failed` 는 OpenAI 429뿐이고 D1 401 은 없다. "사용량 조회 실패" 알림은 12/23 22:57 부터 꺼져 있다. 권한을 넣었으면 체크
+- [ ] OpenAI 비용 API 운영 429: 원인은 Worker 공용 나가는 IP 로 판단(12/23 실험). 429 재시도·알림 제외 수정(#58)은 배포됨. 운영 `OPENAI_ADMIN_KEY`(지금 `0`)를 다시 넣을지 정한다([monitoring.md](monitoring.md) 6)
 - [ ] 실제 폰(카카오톡 인앱 포함)으로 가입 → 목표 → 체크 → 공유(링크, 카드 이미지) → 베팅 한 번 돌려 보기(웹 화면 자동 테스트 없음)
 
 ### 2. 베타 중(12/23~25)
