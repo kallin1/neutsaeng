@@ -1,4 +1,4 @@
-import { daysLeft, SEASON_LAST_DAY } from "../../shared/day.ts";
+import { daysLeft, isServiceOpen, SEASON_LAST_DAY } from "../../shared/day.ts";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TopBar, TopBarText } from "../components/TopBar.tsx";
@@ -8,7 +8,10 @@ import styles from "./Landing.module.css";
 
 export function Landing() {
 	// 로그인 전이라 서버 판정일이 없다. 기기 시각으로 세되 날짜 계산은 day.ts 로 한다.
-	const left = daysLeft(new Date());
+	const now = new Date();
+	const left = daysLeft(now);
+	// 안내만 기기 시각으로 바꾼다. 가입을 실제로 막는 건 서버다(src/worker/beta.ts).
+	const open = isServiceOpen(now);
 	return (
 		<Screen label="랜딩">
 			<TopBar right={<TopBarText>~ {monthDay(SEASON_LAST_DAY)}</TopBarText>} />
@@ -29,7 +32,9 @@ export function Landing() {
 			</div>
 			<ScreenFooter>
 				<PrimaryButton to="/login">목표 정하기</PrimaryButton>
-				<div className={styles.note}>늦었다고 생각할 때가 진짜 늦었다. 그러니까 지금 해라.</div>
+				<div className={styles.note}>
+					{open ? "늦었다고 생각할 때가 진짜 늦었다. 그러니까 지금 해라." : "12/26 정식 오픈. 지금은 초대받은 사람만 시작할 수 있어요."}
+				</div>
 			</ScreenFooter>
 		</Screen>
 	);

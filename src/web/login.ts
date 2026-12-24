@@ -40,6 +40,10 @@ export function loginErrorMessage(code: string | null): string | null {
 			return "다시 로그인해 주세요.";
 		case "join_expired":
 			return "가입 시간이 지났어요. 다시 로그인해 주세요.";
+		case "not_open":
+			return "늦생은 12/26에 열려요. 지금은 초대받은 사람만 가입할 수 있어요.";
+		case "invite":
+			return "초대 링크가 맞지 않아요. 받은 링크를 다시 확인해 주세요.";
 		default:
 			return "로그인하지 못했어요. 다시 시도해 주세요.";
 	}

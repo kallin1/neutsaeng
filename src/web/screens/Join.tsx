@@ -40,6 +40,7 @@ export function Join() {
 		setSaving(false);
 		if (result.ok) return navigate(result.next, { replace: true });
 		if (result.error === "join_expired") return navigate("/login?error=join_expired", { replace: true });
+		if (result.error === "not_open") return navigate("/login?error=not_open", { replace: true });
 		if (result.error === "age_not_confirmed") return setNotice("만 14세 이상만 가입할 수 있어요.");
 		if (result.error === "consent_required") return setNotice("필수 항목에 모두 동의해야 가입할 수 있어요.");
 		setNotice(nameErrorMessage(result.error));

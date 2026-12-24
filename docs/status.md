@@ -1,6 +1,6 @@
 # 진행 상황과 남은 작업
 
-기준: 2026-12-23, develop `23fce1e`(PR #58까지)와 `feat/front-flow`. 작업을 끝내면 같은 PR에서 이 문서를 고친다.
+기준: 2026-12-24, develop `e8b6bcc`(PR #60까지)와 `feat/beta-gate`. 작업을 끝내면 같은 PR에서 이 문서를 고친다.
 
 ## 일정
 
@@ -32,6 +32,7 @@
 - **보안 헤더**: iframe 금지(`X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`(다른 사이트로 공유 링크 경로를 넘기지 않음), `Strict-Transport-Security: max-age=31536000`. 정적 화면은 `public/_headers`, Worker 응답(`/api`·`/auth`·`/s`)은 `index.ts` 가 `http.ts` 의 `SECURITY_HEADERS` 로 붙인다.
 - **다른 사이트 요청 차단(CSRF)**: `/api` 의 쓰기 요청(GET·HEAD·OPTIONS 밖)과 `/auth` 의 POST 는 `Origin` 이 `APP_ORIGIN` 이 아니면 403 `forbidden`. `Origin` 이 없으면 통과(`http.ts` `isSameOrigin`).
 - **운영(12/23)**: develop `ad84e93`(PR #51까지) 배포. 마이그레이션 0001~0013 원격 적용(`d1_migrations` 조회). 비밀값 11개 등록(감시용 `CF_ANALYTICS_TOKEN`·`OPENAI_ADMIN_KEY` 포함), 쓰지 않는 `DEV_MODE` 삭제. 카카오·구글 운영 Redirect URI 등록, 구글 앱 프로덕션 게시(로그인 시작 시 제공자 오류 화면 없음 확인). `/api/health`·`/api/health/cron` 200.
+- **베타 초대**: 정식 출시(`shared/day.ts` `SERVICE_OPEN_DAY`, 한국 12/26 04:00) 전에는 새 계정을 초대받은 사람만 만든다(`src/worker/beta.ts`). 초대 링크 `/auth/beta?code=<BETA_INVITE_CODE>` 가 서명된 초대 쿠키(`ns_beta`, `/auth`, 출시 시각에 만료)를 심고 로그인 화면으로 보낸다. 실제 있는 공유 링크로 들어온 친구도 가입할 수 있다. 막는 곳은 로그인 콜백(`/login?error=not_open`)과 `POST /auth/join`(403 `not_open`)이고, 이미 가입한 사람의 로그인은 막지 않는다. 출시 시각이 지나면 다시 배포하지 않아도 누구나 가입할 수 있다. 랜딩은 출시 전에 "12/26 정식 오픈" 안내를 보여준다.
 - **개인정보처리방침**: `/privacy`(로그인 없이 열림). `docs/privacy-policy.md` 를 그대로 그린다. 로그인·가입·내 계정 화면에서 연결. 이용약관은 없다.
 
 ## 남은 작업
@@ -39,6 +40,7 @@
 우선순위 순. ★는 베타(12/23) 전에 필요하다.
 
 ### 1. 베타 전 ★
+- [ ] 운영에 `BETA_INVITE_CODE` 등록(무작위 값) 후 배포, 초대 링크 `/auth/beta?code=<값>` 를 베타 참여자에게 보내기
 - [ ] 요청 수 제한이 운영에서 막지 못함(12/23 배포 `ad84e93`, 1분 1,800회에도 429 없음. 로컬 런타임에서는 막힘). 로그 추가 배포 뒤 `rate_limit.error` 가 찍히는지로 원인(호출 오류 / Cloudflare 집계) 확인
 - [ ] 감시용 Cloudflare 토큰에 D1 → Read 권한 추가(지금 401로 "사용량 조회 실패" 알림)
 - [ ] OpenAI 비용 API 운영 429: 원인은 Worker 공용 나가는 IP 로 판단(12/23 실험). 429 재시도·알림 제외 수정(`fix/openai-cost-429`) 배포 뒤 운영 `OPENAI_ADMIN_KEY`(지금 `0`)를 다시 넣을지 정한다([monitoring.md](monitoring.md) 6)
@@ -48,10 +50,9 @@
 
 - [ ] 짤 출처·저작권 기준 점검
 - [ ] 돌려까기 수위 가이드·예시 문구 점검
-- [ ] 베타 데이터 정리 방법 정하고 정식 출시 전에 정리
+
 ### 3. 정식 출시(12/26) 전
 
-- [ ] 기록판 시즌 첫날 `shared/day.ts` `RELEASE_DATE` 를 12/23 → 12/26 으로(베타 데이터 정리와 함께)
 - [ ] 문구 다듬기: 공용 문구(`fallback.ts`), 톤 예시(`examples.ts`), 결과 총평(`result.ts`), 금칙어(`filter.ts`)
 - [ ] 실제 키로 1번 호출해 유해성 검사 응답 경로 확인(`openai.ts` `readModeration`)
 

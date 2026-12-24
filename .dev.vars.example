@@ -12,3 +12,5 @@ ALERT_WEBHOOK_URL=
 # 감시 사용량 조회(D1 한도, OpenAI 예산). 비우거나 0 이면 그 조회를 끈다. 로컬에서는 보통 비워 둔다.
 CF_ANALYTICS_TOKEN=
 OPENAI_ADMIN_KEY=
+# 베타 초대 코드(정식 출시 전 가입용). 로컬에서는 아무 값이나 넣고 /auth/beta?code=<값> 을 연다.
+BETA_INVITE_CODE=

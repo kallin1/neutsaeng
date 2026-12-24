@@ -6,7 +6,8 @@ import { getSessionUserId } from "../session.ts";
 import { decryptToken } from "../token-crypto.ts";
 import { handleAuth } from "./auth.ts";
 
-const NOW = new Date(Date.UTC(2026, 11, 24, 3));
+// 정식 출시(12/26 04:00) 뒤. 출시 전 가입 제한은 "베타 초대" 에서 따로 본다.
+const NOW = new Date(Date.UTC(2026, 11, 27, 3));
 const ORIGIN = "https://neutsaeng.conoz.workers.dev";
 
 let db: TestD1;
@@ -28,6 +29,7 @@ function env(): AppEnv {
 		GOOGLE_CLIENT_ID: "google-client",
 		GOOGLE_CLIENT_SECRET: "google-secret",
 		PROVIDER_TOKEN_KEY: "test-token-key",
+		BETA_INVITE_CODE: "beta-code-123",
 		EVENTS: { writeDataPoint },
 	} as unknown as AppEnv;
 }
@@ -397,8 +399,8 @@ describe("POST /auth/join", () => {
 		expect(cleared).toBe("ns_join=; Path=/auth; Max-Age=0; HttpOnly; SameSite=Lax; Secure");
 		const session = new Request(ORIGIN, { headers: { cookie: cookieHeader(sessionCookies) } });
 		expect(await getSessionUserId(session, env(), NOW)).toBe(account[0]!.id);
-		// 가입한 날이 마지막 접속일(사전 생성 대상 선정용). NOW 는 한국 12/24 12:00.
-		expect(db.sql.prepare("SELECT user_id, judge_date FROM last_seen").all()).toEqual([{ user_id: account[0]!.id, judge_date: "2026-12-24" }]);
+		// 가입한 날이 마지막 접속일(사전 생성 대상 선정용). NOW 는 한국 12/27 12:00.
+		expect(db.sql.prepare("SELECT user_id, judge_date FROM last_seen").all()).toEqual([{ user_id: account[0]!.id, judge_date: "2026-12-27" }]);
 	});
 
 	it.each([
@@ -480,6 +482,116 @@ describe("POST /auth/join", () => {
 	});
 });
 
+describe("베타 초대(정식 출시 전)", () => {
+	const BEFORE = new Date(Date.UTC(2026, 11, 23, 3)); // 한국 12/23 12:00
+	const OPEN_MS = Date.UTC(2026, 11, 25, 19); // 한국 12/26 04:00
+	const at = (when: Date, route: Route = kakaoOk) => ({ ...deps(route), now: () => when });
+	const SHARE_ID = "AbCdEfGhIjKlMnOpQr_-09";
+
+	async function invite(code: string, when = BEFORE) {
+		return call(`/auth/beta?code=${encodeURIComponent(code)}`, at(when));
+	}
+
+	/** 로그인 시작 → 콜백(extraCookie 를 같이 싣는다) */
+	async function callbackAt(when: Date, extraCookie = "", query = "") {
+		const { state, cookie } = await begin("kakao", query);
+		const header = [cookie, extraCookie].filter(Boolean).join("; ");
+		return call(`/auth/kakao/callback?code=c1&state=${state}`, at(when), header);
+	}
+
+	const betaCookieOf = async () => cookieHeader(setCookies(await invite("beta-code-123")));
+
+	it("코드가 맞으면 출시 시각까지 가는 초대 쿠키를 심고 로그인 화면으로", async () => {
+		const res = await invite("beta-code-123");
+		expect(res.status).toBe(302);
+		expect(res.headers.get("location")).toBe("/login?invite=ok");
+		const [cookie] = setCookies(res);
+		expect(cookie).toMatch(new RegExp(`^ns_beta=${OPEN_MS}\\.[\\w-]+; Path=/auth; Max-Age=${(OPEN_MS - BEFORE.getTime()) / 1000}; HttpOnly; SameSite=Lax; Secure$`));
+	});
+
+	it("코드가 틀리거나 없으면 쿠키 없이 invite 오류", async () => {
+		for (const path of ["/auth/beta?code=wrong", "/auth/beta?code=beta-code-12", "/auth/beta"]) {
+			const res = await call(path, at(BEFORE));
+			expect(res.headers.get("location")).toBe("/login?error=invite");
+			expect(setCookies(res)).toEqual([]);
+		}
+	});
+
+	it("등록한 코드가 0 이면 0 으로도 초대받지 못한다", async () => {
+		const url = new URL("/auth/beta?code=0", ORIGIN);
+		const res = await handleAuth(new Request(url), { ...env(), BETA_INVITE_CODE: "0" }, url, at(BEFORE));
+		expect(res.headers.get("location")).toBe("/login?error=invite");
+	});
+
+	it("출시 뒤에는 코드를 보지 않고 로그인 화면으로만", async () => {
+		const res = await invite("wrong", NOW);
+		expect(res.headers.get("location")).toBe("/login");
+		expect(setCookies(res)).toEqual([]);
+	});
+
+	it("초대 없이 처음 보는 계정은 가입 화면 대신 not_open 으로 돌려보내고 만들지 않는다", async () => {
+		const res = await callbackAt(BEFORE);
+		expect(res.headers.get("location")).toBe("/login?error=not_open");
+		expect(setCookies(res).some((c) => c.startsWith("ns_join=") && !c.includes("Max-Age=0"))).toBe(false);
+		expect(userCount()).toBe(0);
+	});
+
+	it("한국 12/26 03:59:59 까지 막고 04:00 부터 받는다", async () => {
+		expect((await callbackAt(new Date(OPEN_MS - 1000))).headers.get("location")).toBe("/login?error=not_open");
+		expect((await callbackAt(new Date(OPEN_MS))).headers.get("location")).toBe("/join");
+	});
+
+	it("초대 쿠키가 있으면 가입할 수 있다", async () => {
+		const beta = await betaCookieOf();
+		const res = await callbackAt(BEFORE, beta);
+		expect(res.headers.get("location")).toBe("/join");
+		const joinCookie = cookieHeader(setCookies(res));
+		const joined = await post("/auth/join", `${joinCookie}; ${beta}`, ORIGIN, at(BEFORE), joinBody);
+		expect(await joined.json()).toEqual({ ok: true, next: "/goal" });
+		expect(userCount()).toBe(1);
+	});
+
+	it("가입 요청에 초대 쿠키가 없으면 403 not_open 이고 가입 쿠키를 지운다", async () => {
+		const res = await callbackAt(BEFORE, await betaCookieOf());
+		const joined = await post("/auth/join", cookieHeader(setCookies(res)), ORIGIN, at(BEFORE), joinBody);
+		expect(joined.status).toBe(403);
+		expect(await joined.json()).toEqual({ ok: false, error: "not_open" });
+		expect(setCookies(joined)).toEqual([expect.stringMatching(/^ns_join=; .*Max-Age=0/)]);
+		expect(userCount()).toBe(0);
+	});
+
+	it("위조했거나 만료된 초대 쿠키로는 가입하지 못한다", async () => {
+		const beta = await betaCookieOf();
+		const [exp, sig] = beta.slice("ns_beta=".length).split(".") as [string, string];
+		for (const bad of [`ns_beta=${Number(exp) + 1000}.${sig}`, `ns_beta=${exp}.${sig}x`, `ns_beta=${exp}`]) {
+			expect((await callbackAt(BEFORE, bad)).headers.get("location")).toBe("/login?error=not_open");
+		}
+		// 출시 시각이 지난 쿠키는 의미가 없지만 그때는 누구나 가입한다.
+		expect((await callbackAt(new Date(OPEN_MS), beta)).headers.get("location")).toBe("/join");
+	});
+
+	it("이미 가입한 사람은 초대 없이도 로그인한다", async () => {
+		await createUser(db.d1, "kakao", "4242", BEFORE);
+		const res = await callbackAt(BEFORE);
+		expect(res.headers.get("location")).toBe("/goal");
+		expect(setCookies(res).some((c) => c.startsWith("ns_at="))).toBe(true);
+	});
+
+	it("실제 있는 공유 링크로 들어온 친구는 초대 없이 가입한다", async () => {
+		const owner = await createUser(db.d1, "google", "owner", BEFORE);
+		db.sql.prepare("INSERT INTO share_links (id, user_id, created_at) VALUES (?, ?, 0)").run(SHARE_ID, owner);
+		const res = await callbackAt(BEFORE, "", `?next=${encodeURIComponent(`/s/${SHARE_ID}`)}`);
+		expect(res.headers.get("location")).toBe("/join");
+		const joined = await post("/auth/join", cookieHeader(setCookies(res)), ORIGIN, at(BEFORE), joinBody);
+		expect(await joined.json()).toEqual({ ok: true, next: `/s/${SHARE_ID}` });
+	});
+
+	it("없는 공유 링크 ID 로는 가입하지 못한다", async () => {
+		const res = await callbackAt(BEFORE, "", `?next=${encodeURIComponent(`/s/${SHARE_ID}`)}`);
+		expect(res.headers.get("location")).toBe("/login?error=not_open");
+	});
+});
+
 describe("POST /auth/refresh", () => {
 	it("리프레시 토큰을 새 것으로 바꾸고 새 세션 쿠키를 준다", async () => {
 		const session = await loggedIn();
@@ -499,10 +611,10 @@ describe("POST /auth/refresh", () => {
 
 	it("갱신하면 그날 판정일을 마지막 접속일로 적는다", async () => {
 		const session = await loggedIn();
-		const nextDay = new Date(Date.UTC(2026, 11, 24, 19)); // 한국 12/25 04:00
+		const nextDay = new Date(Date.UTC(2026, 11, 27, 19)); // 한국 12/28 04:00
 		const res = await post("/auth/refresh", session, ORIGIN, { ...noFetch(), now: () => nextDay });
 		expect(res.status).toBe(200);
-		expect(db.sql.prepare("SELECT judge_date FROM last_seen").all()).toEqual([{ judge_date: "2026-12-25" }]);
+		expect(db.sql.prepare("SELECT judge_date FROM last_seen").all()).toEqual([{ judge_date: "2026-12-28" }]);
 	});
 
 	it("다른 사이트에서 온 요청은 403", async () => {
