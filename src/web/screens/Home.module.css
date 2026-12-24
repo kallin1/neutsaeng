@@ -273,7 +273,7 @@
 	transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.2s ease;
 }
 
-.ctaBtn:hover {
+.ctaBtn:hover:not(:disabled) {
 	filter: brightness(1.03);
 }
 
