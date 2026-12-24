@@ -4,22 +4,8 @@ import { Link } from "react-router";
 import { fireConfetti, preloadConfetti } from "../confetti.ts";
 import { isSoundOn, playRevealSound, setSoundOn } from "../sound.ts";
 import { CLAP_RAIN_MS, ClapRain } from "./ClapRain.tsx";
-import type { CopyKind } from "./CopyCard.tsx";
+import { CopyCardBody, CopyCardFrame, type CopyKind } from "./CopyCard.tsx";
 import styles from "./AiPopup.module.css";
-
-/** 도장·이모지·제목은 고정 문구(시안). 본문만 AI 문구다 */
-const LINES: Record<CopyKind, readonly { stamp: string; emoji: string; title: string }[]> = {
-	praise: [
-		{ stamp: "생존 신고 완료", emoji: "🔥", title: "기적의 인간 탄생!" },
-		{ stamp: "기적의 인간", emoji: "🏆", title: "갓생 레이더 포착!" },
-		{ stamp: "생존 신고 완료", emoji: "🚀", title: "촛불 화력 미쳤다!" },
-	],
-	roast: [
-		{ stamp: "초심 증발", emoji: "💀", title: "초심이 로그아웃 했습니다" },
-		{ stamp: "실패는 어제의 나", emoji: "🫠", title: "이거 실화냐?" },
-		{ stamp: "초심 증발", emoji: "😮‍💨", title: "뇌: 오늘은 좀 쉬자" },
-	],
-};
 
 /** 문구를 기다리는 동안 돌아가며 바뀌는 줄. AI 가 몇 초 걸린다는 걸 요란하게 알린다 */
 const WAITING: Record<CopyKind, { title: string; lines: readonly string[] }> = {
@@ -33,13 +19,6 @@ const WAITING: Record<CopyKind, { title: string; lines: readonly string[] }> = {
 	},
 };
 const WAITING_LINE_MS = 1_400;
-
-/** 같은 날엔 다시 열어도 같은 줄이 나오게 판정일로 고른다 */
-export function popupLineOf(kind: CopyKind, judgeDate: string) {
-	const lines = LINES[kind];
-	const day = Number(judgeDate.slice(-2)) || 0;
-	return lines[day % lines.length]!;
-}
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -64,7 +43,6 @@ export function AiPopup({ kind, judgeDate, text, note, pressed, onClose }: Props
 	const [soundOn, setSoundOnState] = useState(() => isSoundOn());
 	const [waitingLine, setWaitingLine] = useState(0);
 	const ready = text !== null;
-	const line = popupLineOf(kind, judgeDate);
 	const waiting = WAITING[kind];
 
 	// 기다리는 동안 줄을 바꾼다
@@ -105,8 +83,9 @@ export function AiPopup({ kind, judgeDate, text, note, pressed, onClose }: Props
 		<>
 			{/* 기다리는 동안 바깥을 눌러도 닫지 않는다(공개 전에 나가 버리지 않게). Esc 는 닫힌다 */}
 			<div className={styles.backdrop} onClick={(e) => ready && e.target === e.currentTarget && onClose()}>
-				<div
-					className={`${styles.card} ${styles[kind]} ${ready ? styles.revealed : styles.waiting}`}
+				<CopyCardFrame
+					kind={ready ? kind : null}
+					className={`${styles.card} ${ready ? styles.revealed : styles.waiting}`}
 					role="dialog"
 					aria-modal="true"
 					aria-labelledby="ai-popup-title"
@@ -117,15 +96,7 @@ export function AiPopup({ kind, judgeDate, text, note, pressed, onClose }: Props
 					</button>
 					{ready ? (
 						<>
-							<div className={styles.stamp}>{line.stamp}</div>
-							<span className={styles.emoji} aria-hidden="true">
-								{line.emoji}
-							</span>
-							<h2 id="ai-popup-title" className={styles.title}>
-								{line.title}
-							</h2>
-							<p className={styles.msg}>{text}</p>
-							{note && <p className={styles.note}>“{note}”</p>}
+							<CopyCardBody kind={kind} judgeDate={judgeDate} text={text} note={note} titleId="ai-popup-title" />
 							<button ref={closeRef} type="button" className={styles.close} onClick={onClose}>
 								깔끔하게 홈으로 돌아가기
 							</button>
@@ -151,7 +122,7 @@ export function AiPopup({ kind, judgeDate, text, note, pressed, onClose }: Props
 							</div>
 						</>
 					)}
-				</div>
+				</CopyCardFrame>
 			</div>
 			{claps && <ClapRain delay={0} />}
 		</>,

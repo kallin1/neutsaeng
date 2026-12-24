@@ -134,6 +134,7 @@
 }
 
 .confirmLeave {
+	border-color: var(--orange);
 	background: var(--orange);
 }
 

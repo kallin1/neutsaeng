@@ -1,0 +1,25 @@
+.box {
+	padding: 11px 14px;
+	border: 1px solid var(--line-dark);
+	border-radius: 12px;
+	background-color: var(--surface);
+	text-align: left;
+}
+
+.label {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+/* 긴 주소도 줄을 바꿔 다 보이고, 한 번 누르면 통째로 선택된다 */
+.url {
+	padding: 6px 0;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.45;
+	color: var(--text);
+	overflow-wrap: anywhere;
+	-webkit-user-select: all;
+	user-select: all;
+}

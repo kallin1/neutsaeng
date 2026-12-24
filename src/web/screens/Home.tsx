@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
@@ -21,6 +21,7 @@ import { fetchResult } from "../result.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
 import { primeRevealSound } from "../sound.ts";
 import { Logo } from "../components/Logo.tsx";
+import { ManualCopy } from "../components/ManualCopy.tsx";
 import styles from "./Home.module.css";
 
 /** 마감 4시간 전(= 한국 시간 밤 12시)부터는 재촉 문구를 보여준다. */
@@ -60,6 +61,8 @@ export function Home() {
 	const [betsOpen, setBetsOpen] = useState(false);
 	const toLogin = useCallback(() => void navigate("/login"), [navigate]);
 	const askFriends = useAskFriends(source.kind === "ready" ? source.goal.text : "", source.kind === "ready" ? source.home.shareId : null);
+	// 직접 복사할 주소는 누른 버튼 쪽에만 보여준다
+	const [askedIn, setAskedIn] = useState<"panel" | "popup">("panel");
 	const [resultStatus, setResultStatus] = useState<ResultStatus>("loading");
 
 	// 들어올 때 홈 데이터를 받는다. 홈 카드 문구가 아직 없으면 이어서 받는다(오늘 칭찬은 지난번 요청 실패, 어제 돌려까기는 다음 접속 때 공개).
@@ -187,6 +190,11 @@ export function Home() {
 	const betPct = betPercents(home.betCounts);
 	const betOpen = isBetOpen(todayDate, goal.betDeadlineDate);
 
+	function askFrom(place: "panel" | "popup") {
+		setAskedIn(place);
+		askFriends.ask?.();
+	}
+
 	return (
 		<main className={styles.page} aria-label="홈">
 			<section className={styles.card} aria-label="내 목표">
@@ -195,7 +203,14 @@ export function Home() {
 						<Logo className={styles.logo} />
 						<span className={styles.brandSub}>{seasonDday(todayDate)}</span>
 					</div>
-					<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
+					<div className={styles.headerEnd}>
+						<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
+						<Link to="/account" className={styles.menu} aria-label="내 계정">
+							<svg viewBox="0 0 20 20" aria-hidden="true">
+								<path d="M2 5h16M2 10h16M2 15h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+							</svg>
+						</Link>
+					</div>
 				</header>
 
 				<Candle level={flame.level} pop={pop} />
@@ -214,26 +229,32 @@ export function Home() {
 					)}
 				</div>
 
-				{/* 그 사람 참여 기간만큼. 지난 날은 고칠 수 없어(소급 체크 없음) 누르는 칸이 아니다 */}
-				<ol
-					// 7칸이 넘으면(베타 가입자는 최대 9칸) 한 줄을 지키려고 글자와 간격을 줄인다
-					className={`${styles.daysGrid} ${days.length > 7 ? styles.dense : ""}`}
-					style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
-					aria-label="기록"
-				>
-					{days.map((d, i) => (
-						<li
-							key={d.date}
-							className={[styles.day, d.state === "success" ? styles.success : d.state === "fail" ? styles.fail : d.state === "today" ? styles.today : ""].join(" ")}
-							aria-label={`D${i + 1} ${monthDay(d.date)} ${DAY_STATE[d.state] ?? ""}`}
-						>
-							<span>D{i + 1}</span>
-							<span className={styles.dayIcon} aria-hidden="true">
-								{DAY_ICON[d.state] ?? "·"}
-							</span>
-						</li>
-					))}
-				</ol>
+				<div className={styles.record} style={{ "--days": days.length } as CSSProperties}>
+					{/* 그 사람 참여 기간만큼. 지난 날은 고칠 수 없어(소급 체크 없음) 누르는 칸이 아니다 */}
+					<ol
+						// 7칸이 넘으면(베타 가입자는 최대 9칸) 한 줄을 지키려고 글자와 간격을 줄인다
+						className={`${styles.daysGrid} ${days.length > 7 ? styles.dense : ""}`}
+						style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
+						aria-label="기록"
+					>
+						{days.map((d, i) => (
+							<li
+								key={d.date}
+								className={[styles.day, d.state === "success" ? styles.success : d.state === "fail" ? styles.fail : d.state === "today" ? styles.today : ""].join(" ")}
+								aria-label={`D${i + 1} ${monthDay(d.date)} ${DAY_STATE[d.state] ?? ""}`}
+							>
+								<span>D{i + 1}</span>
+								<span className={styles.dayIcon} aria-hidden="true">
+									{DAY_ICON[d.state] ?? "·"}
+								</span>
+							</li>
+						))}
+					</ol>
+					<div className={styles.period} role="group" aria-label="참여 기간">
+						<span>{monthDay(startDate)}</span>
+						{goal.endDate !== startDate && <span>{monthDay(goal.endDate)}</span>}
+					</div>
+				</div>
 
 				{/* 한 줄 기록은 체크와 같이 보내야 해서(체크 뒤엔 못 붙임) 버튼 위에 늘 둔다. 체크 뒤엔 그 자리에 쓴 기록 */}
 				{!seasonOver &&
@@ -314,10 +335,11 @@ export function Home() {
 							)}
 						</button>
 						{betOpen && askFriends.ask && (
-							<button type="button" className={styles.betAsk} onClick={askFriends.ask}>
+							<button type="button" className={styles.betAsk} onClick={() => askFrom("panel")}>
 								↗ 친구에게 걸어 보라고 하기
 							</button>
 						)}
+						{betOpen && askedIn === "panel" && askFriends.manualUrl && <ManualCopy url={askFriends.manualUrl} />}
 					</div>
 				)}
 			</section>
@@ -338,12 +360,9 @@ export function Home() {
 				<Link to="/history" className={styles.link}>
 					이전 기록 보기
 				</Link>
-				<Link to="/account" className={styles.link}>
-					내 계정
-				</Link>
 			</nav>
-			{/* 공유 결과 안내(복사함, 직접 복사할 주소)는 화면 아래 토스트로 */}
-			{askFriends.notice && (
+			{/* 복사했다는 안내만 토스트로. 직접 복사할 주소는 사라지면 안 돼 버튼 아래에 둔다 */}
+			{askFriends.notice && !askFriends.manualUrl && (
 				<p key={askFriends.notice} className={styles.toast} role="status">
 					{askFriends.notice}
 				</p>
@@ -356,7 +375,8 @@ export function Home() {
 					today={todayDate}
 					startDate={startDate}
 					betDeadlineDate={goal.betDeadlineDate}
-					onAsk={askFriends.ask}
+					onAsk={askFriends.ask && (() => askFrom("popup"))}
+					manualUrl={askedIn === "popup" ? askFriends.manualUrl : null}
 					onClose={() => setBetsOpen(false)}
 					onUnauthorized={toLogin}
 				/>

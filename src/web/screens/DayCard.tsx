@@ -55,8 +55,8 @@ export function DayCard() {
 			<ShareCardFrame ref={frameRef} label={label} fit>
 				<CopyCard
 					kind={card.kind}
+					judgeDate={card.judgeDate}
 					goal={card.goal}
-					share
 					text={card.text}
 					note={card.note}
 				/>

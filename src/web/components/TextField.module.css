@@ -24,11 +24,15 @@
 }
 
 .lime {
-	border: 3px solid var(--accent);
+	border: 1px solid var(--accent);
 }
 
 .muted {
-	border: 3px solid var(--line-dashed);
+	border: var(--border);
+}
+
+.muted:focus {
+	border-color: var(--accent);
 }
 
 .lg {

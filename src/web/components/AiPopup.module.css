@@ -13,13 +13,6 @@
 	position: relative;
 	width: 100%;
 	max-width: 340px;
-	background-color: var(--white);
-	color: var(--ink);
-	border: 3px solid var(--ink);
-	border-radius: 22px;
-	padding: 26px 22px 22px;
-	box-shadow: 8px 8px 0 var(--ink);
-	text-align: center;
 	animation: aiPopIn 0.28s cubic-bezier(0.2, 1.45, 0.4, 1);
 }
 
@@ -32,66 +25,6 @@
 		transform: scale(1) rotate(0deg);
 		opacity: 1;
 	}
-}
-
-.roast {
-	background-color: var(--orange-soft);
-}
-
-.stamp {
-	display: inline-block;
-	font-family: var(--font-mono);
-	font-size: 12px;
-	font-weight: 800;
-	padding: 5px 12px;
-	border-radius: 8px;
-	border: 2.5px solid currentColor;
-	transform: rotate(-5deg);
-	margin-bottom: 12px;
-	letter-spacing: 0.04em;
-}
-
-.praise .stamp {
-	color: var(--pink);
-	background-color: var(--pink-soft);
-}
-
-.roast .stamp {
-	color: var(--ink);
-	background-color: var(--track);
-}
-
-.emoji {
-	font-size: 46px;
-	line-height: 1;
-	margin-bottom: 12px;
-	display: block;
-}
-
-.title {
-	font-size: 21px;
-	font-weight: 900;
-	line-height: 1.3;
-	letter-spacing: -0.02em;
-	margin-bottom: 8px;
-	word-break: keep-all;
-}
-
-.msg {
-	font-size: 14px;
-	line-height: 1.5;
-	color: var(--text-sub);
-	font-weight: 600;
-	margin-bottom: 20px;
-	word-break: keep-all;
-}
-
-.note {
-	margin: -10px 0 18px;
-	font-size: 13px;
-	font-weight: 600;
-	color: var(--text-muted);
-	word-break: keep-all;
 }
 
 .close {
@@ -153,8 +86,12 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	background-color: var(--accent-soft);
 	animation: aiPopIn 0.28s cubic-bezier(0.2, 1.45, 0.4, 1), waitWobble 0.9s ease-in-out 0.3s infinite;
+}
+
+/* 공용 카드 틀의 바탕을 덮는다 */
+.card.waiting {
+	background-color: var(--accent-soft);
 }
 
 @keyframes waitWobble {

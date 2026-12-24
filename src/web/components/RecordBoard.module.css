@@ -38,62 +38,62 @@
 
 /* ── 앱 배경 위 ── */
 .dark.success {
-	border: var(--border);
+	border: 1px solid var(--pink);
 	background: var(--pink);
 	color: var(--ink);
 }
 
 .dark.fail {
-	border: var(--border);
+	border: 1px solid var(--orange);
 	background: var(--orange);
 	color: var(--ink);
 }
 
 .dark.today {
-	border: 3px solid var(--accent);
+	border: 1px solid var(--accent);
 	background: var(--surface);
 	color: var(--accent);
 }
 
 .dark.left {
-	border: 2px dashed var(--line-dashed);
+	border: 1px dashed var(--line-dashed);
 	color: var(--text-muted);
 	font-weight: 700;
 }
 
 .dark.before {
-	border: 2px solid var(--line-dark);
+	border: 1px solid var(--line-dark);
 	color: var(--text-disabled);
 	font-weight: 700;
 }
 
 /* ── 크림 카드 위 ── */
 .cream.success {
-	border: var(--border-thin);
+	border: 1px solid var(--pink);
 	background: var(--pink);
 	color: var(--ink);
 }
 
 .cream.fail {
-	border: var(--border-thin);
+	border: 1px solid var(--orange);
 	background: var(--orange);
 	color: var(--ink);
 }
 
 .cream.today {
-	border: var(--border-thin);
+	border: 1px solid var(--accent);
 	background: var(--accent);
 	color: var(--on-accent);
 }
 
 .cream.left {
-	border: 2px dashed var(--dashed-cream);
+	border: 1px dashed var(--dashed-cream);
 	color: var(--text-muted);
 	font-weight: 700;
 }
 
 .cream.before {
-	border: 2px solid var(--line-cream);
+	border: 1px solid var(--line-cream);
 	color: var(--text-disabled-cream);
 	font-weight: 700;
 }

@@ -67,6 +67,29 @@
 	color: var(--pink);
 }
 
+.headerEnd {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+/* 터치 영역은 44px, 아이콘은 카드 안쪽 끝에 맞춘다 */
+.menu {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	margin: -10px -12px -10px 0;
+	color: var(--text);
+}
+
+.menu svg {
+	width: 20px;
+	height: 20px;
+}
+
 .candleCopy {
 	font-size: 12px;
 	font-weight: 700;
@@ -117,9 +140,29 @@
 	text-underline-offset: 3px;
 }
 
+/* 6일이 한 줄을 채울 때의 칸 크기가 상한. 적으면 그 크기로 가운데, 많으면 줄여서 한 줄 */
+.record {
+	width: min(100%, calc((100% + 6px) * var(--days) / 6 - 6px));
+	margin: 0 auto 16px;
+}
+
+.period {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 6px;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 700;
+	color: var(--text-muted);
+}
+
+.period > :only-child {
+	margin: 0 auto;
+}
+
 .daysGrid {
 	list-style: none;
-	margin: 0 0 16px;
+	margin: 0;
 	padding: 0;
 	display: grid;
 	gap: 6px;

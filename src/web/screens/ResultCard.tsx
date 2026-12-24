@@ -15,7 +15,7 @@ type Source =
 	| { kind: "noGoal" }
 	| { kind: "error" };
 
-/** 결과 카드(1/1, 9:16) — 시즌 결산. 라우터의 로그인 확인 밖이라 직접 세션을 확인한다. */
+/** 결과 카드(1/1, 9:16, 기록이 길면 더 길게) — 시즌 결산. 라우터의 로그인 확인 밖이라 직접 세션을 확인한다. */
 export function ResultCard() {
 	const navigate = useNavigate();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
@@ -64,37 +64,39 @@ export function ResultCard() {
 
 	return (
 		<CardPreview label="결과 카드" back>
-			<div ref={cardRef} className={styles.card}>
-				<div className={styles.head}>
-					<Logo className={styles.logo} />
-					<div className={styles.tag}>2026 늦생 결산</div>
-				</div>
-				<div className={styles.score}>
-					<div className={styles.big}>
-						{successDays}
-						<span className={styles.total}>/{joinedDays}</span>
+			<div ref={cardRef} className={styles.frame}>
+				<div className={styles.card}>
+					<div className={styles.head}>
+						<Logo className={styles.logo} />
+						<div className={styles.tag}>2026 늦생 결산</div>
 					</div>
-					<div className={styles.goal}>{goal}</div>
-				</div>
-				<div className={styles.bars} role="img" aria-label={`${joinedDays}일 중 ${successDays}일 성공`}>
-					{days.map((d) => (
-						<div key={d.date} className={`${styles.bar} ${d.result === "success" ? styles.success : styles.fail}`} />
-					))}
-				</div>
-				<div className={styles.log}>
-					{days.map((d) => (
-						<div key={d.date} className={`${styles.row} ${d.note ? "" : styles.rowEmpty}`}>
-							<span className={styles.date}>{monthDay(d.date)}</span>
-							<span className={d.note ? styles.noteText : styles.noteEmpty}>{d.note ?? "기록 없음"}</span>
+					<div className={styles.score}>
+						<div className={styles.big}>
+							{successDays}
+							<span className={styles.total}>/{joinedDays}</span>
 						</div>
-					))}
-				</div>
-				<p className={styles.closing}>{comment}</p>
-				<div className={styles.foot}>
-					{correctBets && <span>{correctBets}</span>}
-					<span className={styles.period}>
-						{monthDay(startDate)} — {monthDay(endDate)}
-					</span>
+						<div className={styles.goal}>{goal}</div>
+					</div>
+					<div className={styles.bars} role="img" aria-label={`${joinedDays}일 중 ${successDays}일 성공`}>
+						{days.map((d) => (
+							<div key={d.date} className={`${styles.bar} ${d.result === "success" ? styles.success : styles.fail}`} />
+						))}
+					</div>
+					<div className={styles.log}>
+						{days.map((d) => (
+							<div key={d.date} className={`${styles.row} ${d.note ? "" : styles.rowEmpty}`}>
+								<span className={styles.date}>{monthDay(d.date)}</span>
+								<span className={d.note ? styles.noteText : styles.noteEmpty}>{d.note ?? "기록 없음"}</span>
+							</div>
+						))}
+					</div>
+					<p className={styles.closing}>{comment}</p>
+					<div className={styles.foot}>
+						{correctBets && <span>{correctBets}</span>}
+						<span className={styles.period}>
+							{monthDay(startDate)} — {monthDay(endDate)}
+						</span>
+					</div>
 				</div>
 			</div>
 			<ShareImageActions
