@@ -124,28 +124,18 @@
 	background: var(--dashed-cream);
 }
 
-.action {
+.betOpen {
 	min-height: 44px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-family: var(--font-body);
-	color: var(--ink);
+	background: var(--accent);
+	color: var(--on-accent);
 	border-radius: 10px;
 	font-size: var(--fs-body-sm);
 	font-weight: 900;
 	cursor: pointer;
-}
-
-.betOpen {
-	background: var(--accent);
-	color: var(--on-accent);
-}
-
-.betDone {
-	gap: 6px;
-	border: var(--border);
-	background: var(--surface);
 }
 
 .hidden {

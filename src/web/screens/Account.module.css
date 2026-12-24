@@ -111,31 +111,22 @@
 }
 
 .sheetButtons {
-	display: flex;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 10px;
 	margin-top: 6px;
 }
 
-.stay,
 .confirmLeave {
-	flex: 1;
 	font-family: var(--font-body);
 	color: var(--ink);
-	border: var(--border);
-	border-radius: var(--radius-sm);
+	background: var(--orange);
+	border: 0;
+	border-radius: var(--radius-md);
 	padding: 13px;
 	font-size: 15px;
 	font-weight: 900;
 	cursor: pointer;
-}
-
-.stay {
-	background: var(--white);
-}
-
-.confirmLeave {
-	border-color: var(--orange);
-	background: var(--orange);
 }
 
 .notice {

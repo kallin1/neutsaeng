@@ -136,17 +136,16 @@ function FriendCard({ friend: f, today }: { friend: FriendView; today: string })
 					)}
 				</div>
 			</div>
-			{goal && (
-				<Link to={`/s/${goal.shareId}`} className={`${styles.action} ${goal.myBet ? styles.betDone : styles.betOpen}`}>
-					{goal.myBet ? (
-						<>
-							내가 <BetPickChip pick={goal.myBet} /> ›
-						</>
-					) : (
-						"목표 보기 ›"
-					)}
-				</Link>
-			)}
+			{goal &&
+				(goal.myBet ? (
+					<OutlineButton to={`/s/${goal.shareId}`}>
+						내가 <BetPickChip pick={goal.myBet} /> ›
+					</OutlineButton>
+				) : (
+					<Link to={`/s/${goal.shareId}`} className={styles.betOpen}>
+						목표 보기 ›
+					</Link>
+				))}
 		</Card>
 	);
 }

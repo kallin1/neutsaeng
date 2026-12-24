@@ -135,9 +135,7 @@ export function Account() {
 					{provider && ` ${provider} 연결도 함께 끊겨요.`}
 				</SheetText>
 				<div className={styles.sheetButtons}>
-					<button type="button" className={styles.stay} onClick={() => setLeaving(false)}>
-						남을래요
-					</button>
+					<OutlineButton onClick={() => setLeaving(false)}>남을래요</OutlineButton>
 					<button type="button" className={styles.confirmLeave} disabled={withdrawing} onClick={() => void confirmWithdraw()}>
 						탈퇴
 					</button>
