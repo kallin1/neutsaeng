@@ -12,7 +12,7 @@
 
 .title {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: var(--fw-display);
 	font-size: var(--fs-h1);
 }
 
@@ -39,7 +39,7 @@
 }
 
 .failText {
-	color: var(--orange);
+	color: var(--orange-deep);
 }
 
 .note {
@@ -112,7 +112,7 @@
 }
 
 .notice {
-	background: var(--ink);
+	background: var(--surface);
 	border: 2px solid var(--line-dashed);
 	border-radius: 14px;
 	padding: 12px 14px;
@@ -122,14 +122,14 @@
 }
 
 .notice b {
-	color: var(--cream);
+	color: var(--text);
 }
 
 .error {
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
-	color: var(--orange);
+	color: var(--warn);
 }
 
 .shareNotice {

@@ -1,5 +1,5 @@
 .card {
-	background: var(--cream);
+	background: var(--surface);
 	color: var(--ink);
 	border: var(--border-thick);
 	border-radius: var(--radius-sheet);

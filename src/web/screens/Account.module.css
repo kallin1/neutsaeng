@@ -1,12 +1,33 @@
 .title {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: var(--fw-display);
 	font-size: var(--fs-h1);
+}
+
+.profileCard {
+	background: var(--surface);
+	border: 1px solid var(--line-dark);
+	border-radius: var(--radius-md);
+	padding: 14px 16px;
+}
+
+.avatar {
+	flex: none;
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	background: var(--accent-soft);
+	color: var(--accent);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: var(--fs-body);
+	font-weight: 800;
 }
 
 .profile {
 	display: flex;
-	gap: 14px;
+	gap: 12px;
 	align-items: center;
 }
 
@@ -17,8 +38,8 @@
 }
 
 .name {
-	font-size: 20px;
-	font-weight: 900;
+	font-size: 17px;
+	font-weight: 700;
 }
 
 .meta {
@@ -30,19 +51,15 @@
 }
 
 .provider {
-	background: var(--kakao);
-	border: 1px solid var(--ink);
-	border-radius: 4px;
-	padding: 1px 6px;
-	font-size: 11px;
-	font-weight: 900;
-	color: var(--kakao-text);
+	font-weight: 700;
+	color: var(--text-sub);
 }
 
 .menu {
 	display: flex;
 	flex-direction: column;
-	border: 2px solid var(--line-dashed);
+	background: var(--surface);
+	border: 1px solid var(--line-dark);
 	border-radius: var(--radius-md);
 	overflow: hidden;
 }
@@ -52,17 +69,18 @@
 	justify-content: space-between;
 	align-items: center;
 	background: transparent;
-	color: var(--cream);
+	color: var(--text);
 	border: 0;
 	padding: 16px;
 	font-family: var(--font-body);
 	font-size: 15px;
-	font-weight: 700;
+	font-weight: 500;
+	min-height: 52px;
 	cursor: pointer;
 }
 
 .menuItem + .menuItem {
-	border-top: 2px solid var(--line-dark);
+	border-top: 1px solid var(--line-dark);
 }
 
 .menuValue {
@@ -73,7 +91,7 @@
 	font-family: var(--font-body);
 	background: transparent;
 	border: 0;
-	color: var(--orange);
+	color: var(--warn);
 	font-size: var(--fs-body-sm);
 	font-weight: 700;
 	text-decoration: underline;
@@ -123,5 +141,23 @@
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
-	color: var(--orange);
+	color: var(--warn);
+}
+
+.save {
+	align-self: stretch;
+	min-height: 48px;
+	font-family: var(--font-body);
+	font-size: var(--fs-body);
+	font-weight: 700;
+	background: var(--ink);
+	color: var(--surface);
+	border: 0;
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+}
+
+.save:disabled {
+	opacity: 0.5;
+	cursor: default;
 }

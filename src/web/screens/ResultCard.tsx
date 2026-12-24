@@ -5,6 +5,7 @@ import { ShareImageActions } from "../components/ShareImageActions.tsx";
 import { monthDay } from "../format.ts";
 import { correctBetsText, fetchResult } from "../result.ts";
 import { CardPreview } from "./CardPreview.tsx";
+import { Logo } from "../components/Logo.tsx";
 import styles from "./ResultCard.module.css";
 
 type Source =
@@ -65,7 +66,7 @@ export function ResultCard() {
 		<CardPreview label="결과 카드" back>
 			<div ref={cardRef} className={styles.card}>
 				<div className={styles.head}>
-					<div className={styles.logo}>늦생</div>
+					<Logo className={styles.logo} />
 					<div className={styles.tag}>2026 늦생 결산</div>
 				</div>
 				<div className={styles.score}>

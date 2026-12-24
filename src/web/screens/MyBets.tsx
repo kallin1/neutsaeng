@@ -5,7 +5,7 @@ import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
 import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
-import { betDeadlineDayNumber, betDeadlineText, fetchBetsOnMe, isBetOpen } from "../bet.ts";
+import { betDeadlineNotice, fetchBetsOnMe, isBetOpen } from "../bet.ts";
 import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
 import { Avatar } from "../components/Avatar.tsx";
 import { RatioBar } from "../components/RatioBar.tsx";
@@ -129,17 +129,6 @@ function realPage(name: string, home: HomeView, goal: GoalView, bets: BetsOnMe):
 		goal: goal.text,
 		counts: bets.counts,
 		bets: bets.bets,
-		deadline: deadlineNotice(home.today, goal.startDate, goal.betDeadlineDate),
+		deadline: betDeadlineNotice(home.today, goal.startDate, goal.betDeadlineDate),
 	};
-}
-
-/** 베팅 마감 안내. 마감 판단은 서버가 준 오늘 판정일로 한다. */
-function deadlineNotice(today: string, startDate: string, betDeadlineDate: string | null): BetsPage["deadline"] {
-	if (betDeadlineDate === null) return { title: "베팅이 없어요", text: "참여 기간이 하루라 베팅을 받지 않아요." };
-	const day = betDeadlineDayNumber(startDate, betDeadlineDate);
-	const at = betDeadlineText(betDeadlineDate);
-	if (isBetOpen(today, betDeadlineDate)) {
-		return { title: `베팅은 ${at}에 마감돼요`, text: `내 ${day}일째 판정까지 친구들이 걸거나 바꿀 수 있어요.` };
-	}
-	return { title: "베팅은 마감됐어요", text: `내 ${day}일째 판정(${at})까지만 걸 수 있었어요.` };
 }

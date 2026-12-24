@@ -13,8 +13,8 @@
 	width: 100%;
 	min-width: 0;
 	font-family: var(--font-body);
-	background: var(--ink);
-	color: var(--cream);
+	background: var(--surface);
+	color: var(--text);
 	border-radius: var(--radius-sm);
 	outline: none;
 }
@@ -24,7 +24,7 @@
 }
 
 .lime {
-	border: 3px solid var(--lime);
+	border: 3px solid var(--accent);
 }
 
 .muted {

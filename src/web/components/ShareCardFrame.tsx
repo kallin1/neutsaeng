@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from "react";
+import { Logo } from "./Logo.tsx";
 import styles from "./ShareCardFrame.module.css";
 
 type Props = {
@@ -14,7 +15,7 @@ export function ShareCardFrame({ label, children, fit = false, ref }: Props) {
 	return (
 		<div ref={ref} className={`${styles.frame} ${fit ? styles.fit : ""}`}>
 			<div className={styles.head}>
-				<div className={styles.logo}>늦생</div>
+				<Logo className={styles.logo} />
 				<div className={styles.label}>{label}</div>
 			</div>
 			{children}

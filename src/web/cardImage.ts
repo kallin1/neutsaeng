@@ -27,18 +27,26 @@ export async function captureCard(node: HTMLElement): Promise<Blob> {
 
 /**
  * 화면에 실제로 쓰인 글꼴 조각만 data URL 로 넣은 @font-face.
- * Google Fonts 스타일시트는 다른 출처라 라이브러리가 읽지 못하고, 한글 글꼴은 조각이 수백 개라 다 넣을 수도 없다
+ * 글꼴 스타일시트(Google Fonts, jsDelivr)는 다른 출처라 라이브러리가 읽지 못하고, 한글 글꼴은 조각이 수백 개라 다 넣을 수도 없다
  */
 async function loadedFontCss(): Promise<string> {
-	const link = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]');
-	if (!link) return "";
-	const css = await (await fetch(link.href)).text();
+	const links = document.querySelectorAll<HTMLLinkElement>(
+		'link[rel="stylesheet"][href^="https://fonts.googleapis.com/"], link[rel="stylesheet"][href^="https://cdn.jsdelivr.net/"]',
+	);
+	if (links.length === 0) return "";
+	const sheets = await Promise.all([...links].map(async (link) => absoluteUrls(await (await fetch(link.href)).text(), link.href)));
+	const css = sheets.join("\n");
 	const loaded: LoadedFace[] = [];
 	document.fonts.forEach((f) => {
 		if (f.status === "loaded") loaded.push(f);
 	});
 	const blocks = await Promise.all(pickFontFaces(css, loaded).map(inlineUrls));
 	return blocks.join("\n");
+}
+
+/** jsDelivr 글꼴 스타일시트는 url() 이 상대 경로라 스타일시트 주소 기준으로 바꾼다 */
+export function absoluteUrls(css: string, base: string): string {
+	return css.replace(/url\((['"]?)([^)'"]+)\1\)/g, (_, q: string, url: string) => `url(${q}${new URL(url, base).href}${q})`);
 }
 
 async function inlineUrls(block: string): Promise<string> {

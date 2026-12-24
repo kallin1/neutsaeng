@@ -65,12 +65,16 @@ export const COPY_WAIT_TRIES = 12;
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** opts.praiseStyle: 한 줄 기록이 있는 칭찬의 스타일을 정해 둔다(로컬 개발 도구용). */
+/**
+ * opts.praiseStyle: 한 줄 기록이 있는 칭찬의 스타일을 정해 둔다(로컬 개발 도구용).
+ * opts.settle: 화면이 더 기다리지 않는다(COPY_WAIT_MS 초과). 저장된 문구가 없으면 AI 없이 지금 정해 저장하고 그 문구를 준다.
+ *   만들던 요청이 나중에 끝나도 먼저 저장된 이 문구가 남아, 화면에 보인 문구와 다시 열었을 때 문구가 같다.
+ */
 export async function getCopy(
 	deps: AiServiceDeps,
 	userId: string,
 	judgeDate: string,
-	opts: { praiseStyle?: PraiseStyle } = {},
+	opts: { praiseStyle?: PraiseStyle; settle?: boolean } = {},
 ): Promise<CopyResult | null> {
 	const { db, now } = deps;
 	const today = judgeDateOf(now);
@@ -127,6 +131,8 @@ export async function getCopy(
 		...aiCallObserver(deps, checkRow?.note?.trim() ? "realtime" : "view"),
 	};
 
+	if (opts.settle) return settleCopy(deps, userId, judgeDate, req, copyDeps, "settle");
+
 	// 사전 생성 문구를 그대로 쓰거나 AI 키가 없으면 AI 를 부르지 않으므로 잡지 않는다(동시에 저장해도 먼저 저장된 문구 하나만 남는다).
 	const generating = deps.aiEnabled && planCopy(req).action === "generate";
 	const at = now.getTime();
@@ -162,7 +168,7 @@ export async function getCopy(
 
 /**
  * 다른 요청이 같은 문구를 만드는 중이면 저장될 때까지 기다려 그 문구를 돌려준다.
- * 끝내 저장되지 않으면 AI 없이 사전 생성·공용 문구를 보여 주고 저장하지 않는다(잡은 요청이 저장한다).
+ * 끝내 저장되지 않으면 AI 없이 사전 생성·공용 문구로 정해 저장한다(보여 준 문구를 바꾸지 않으려고. 잡은 요청의 결과는 버려진다).
  */
 async function waitForOtherCopy(
 	deps: AiServiceDeps,
@@ -181,8 +187,23 @@ async function waitForOtherCopy(
 		}
 	}
 	console.log(JSON.stringify({ event: "copy.wait", judgeDate, found: false, tries: COPY_WAIT_TRIES }));
+	return settleCopy(deps, userId, judgeDate, req, copyDeps, "wait");
+}
+
+/** AI 없이(사전 생성 → 공용 문구) 정해 저장한다. 이미 다른 요청이 저장했으면 그 문구를 준다(같은 날 문구는 하나) */
+async function settleCopy(
+	deps: AiServiceDeps,
+	userId: string,
+	judgeDate: string,
+	req: CopyRequest,
+	copyDeps: Omit<CopyDeps, "aiAllowed">,
+	why: "settle" | "wait",
+): Promise<CopyResult> {
 	const { copy } = await resolveCopy(req, { ...copyDeps, aiAllowed: false });
-	return copy;
+	const saved = await saveCopyStmt(deps.db, userId, judgeDate, copy, deps.now.getTime()).run();
+	const result = saved.meta.changes === 0 ? ((await getStoredCopy(deps.db, userId, judgeDate)) ?? copy) : copy;
+	console.log(JSON.stringify({ event: "copy.settle", judgeDate, why, stored: saved.meta.changes === 0, source: result.source }));
+	return result;
 }
 
 function rows<T>(r: D1Result<unknown> | undefined): T[] {

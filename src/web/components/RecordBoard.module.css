@@ -36,7 +36,7 @@
 	font-size: 11px;
 }
 
-/* ── 남색 배경 위 ── */
+/* ── 앱 배경 위 ── */
 .dark.success {
 	border: var(--border);
 	background: var(--pink);
@@ -50,9 +50,9 @@
 }
 
 .dark.today {
-	border: 3px solid var(--lime);
-	background: var(--ink);
-	color: var(--lime);
+	border: 3px solid var(--accent);
+	background: var(--surface);
+	color: var(--accent);
 }
 
 .dark.left {
@@ -82,8 +82,8 @@
 
 .cream.today {
 	border: var(--border-thin);
-	background: var(--lime);
-	color: var(--ink);
+	background: var(--accent);
+	color: var(--on-accent);
 }
 
 .cream.left {

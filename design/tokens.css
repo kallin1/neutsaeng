@@ -1,50 +1,65 @@
-/* 늦생 디자인 토큰. design/*.dc.html 시안에서 뽑았다. 값을 바꾸면 시안도 같이 고친다. */
-@import url("https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap");
+/* 늦생 디자인 토큰. design/*.dc.html 시안에서 뽑았고, 12/24 양초 시안(오프화이트·버닝 오렌지·Pretendard)으로 바꿨다. 값을 바꾸면 src/web/styles/tokens.css 도 같이 고친다. */
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap");
 
 :root {
   /* ── 색: 기본 ───────────────────────────── */
-  --ink: #0E1024;          /* 테두리, 그림자, 밝은 배경 위 글자 */
-  --bg: #1B1F3B;           /* 앱 배경(남색) */
-  --cream: #FFF6E5;        /* 카드 배경, 어두운 배경 위 본문 글자 */
+  --ink: #18181B;          /* 테두리, 그림자, 밝은 면 위 글자(차콜) */
+  --bg: #FAF8F5;           /* 앱 배경(오프화이트) */
+  --text: #18181B;         /* 앱 배경 위 본문 글자 */
+  --surface: #FFFFFF;      /* 카드, 시트, 입력창 배경 */
   --white: #FFFFFF;
 
   /* ── 색: 강조 ───────────────────────────── */
-  --lime: #C6FF3D;         /* 주 버튼, 로고, 오늘 칸, 강조 숫자 */
-  --pink: #FF5FA2;         /* 성공, 칭찬 */
-  --orange: #FF8A3D;       /* 실패, 돌려까기, 마감 임박 경고 */
-  --pink-deep: #D6246E;    /* 분홍 위 테두리·글자 */
-  --orange-deep: #B4531A;  /* 주황 위 테두리·글자 */
+  --accent: #FF5A1F;       /* 메인(버닝 오렌지): 주 버튼, 로고, 오늘 칸, 강조 숫자 */
+  --on-accent: #FFFFFF;    /* 강조색 위 글자 */
+  --accent-soft: #FFF1EB;  /* 강조색 옅은 배경(배지) */
+  --sub: #FFB020;          /* 서브(웜 앰버): 진행 막대, 불꽃 */
+  --warn: #C2410C;         /* 오류·마감 임박 글자(작은 글자도 읽히게 메인보다 진하게) */
+  --flame-core: #FEF3C7;   /* 불꽃 속 */
+  --candle: #FAF8F5;       /* 양초 몸통 */
+  --track: #E4E4E7;        /* 진행 막대 빈 곳 */
+  --overlay: rgba(24, 24, 27, 0.6); /* 팝업·바텀 시트 뒤 막 */
+  /* 성공·실패. 이름은 예전 색(분홍·주황)에서 왔고 뜻은 그대로다 */
+  --pink: #16A34A;         /* 성공, 칭찬(에메랄드) */
+  --orange: #9CA3AF;       /* 실패, 돌려까기(쿨 그레이) */
+  --pink-deep: #15803D;    /* 성공 글자·테두리 */
+  --orange-deep: #52525B;  /* 실패 글자·테두리 */
 
   /* ── 색: 보조 글자 ──────────────────────── */
-  --text-sub: #C9CBE0;     /* 어두운 배경 위 보조 글자 */
-  --text-muted: #8A8DB0;   /* 어두운 배경 위 흐린 글자, 작은 링크 */
-  --text-faint: #6E7196;   /* 어두운 배경 위 가장 흐린 안내 */
-  --text-on-cream: #4A4D63;/* 크림 카드 위 보조 글자 */
+  --text-sub: #52525B;     /* 앱 배경 위 보조 글자 */
+  --text-muted: #71717A;   /* 앱 배경 위 흐린 글자, 작은 링크 */
+  --text-faint: #A1A1AA;   /* 앱 배경 위 가장 흐린 안내 */
+  --text-on-cream: #71717A;/* 카드 위 보조 글자 */
 
   /* ── 색: 기록판 칸·선 ───────────────────── */
-  --line-dark: #2C315A;    /* 시작 전 칸 테두리(어두운 배경) */
-  --line-dashed: #4A4D80;  /* 남은 칸 점선(어두운 배경) */
-  --text-disabled: #3A3F6A;/* 시작 전 칸 글자 */
+  --line-dark: #E4E4E7;    /* 시작 전 칸 테두리(앱 배경) */
+  --line-dashed: #A1A1AA;  /* 남은 칸 점선, 보조 버튼 테두리(앱 배경) */
+  --text-disabled: #D4D4D8;/* 시작 전 칸 글자 */
   --line-cream: #E2DACB;   /* 크림 카드 위 시작 전 칸 */
   --dashed-cream: #B9B3A6; /* 크림 카드 위 남은 칸 점선 */
 
   /* ── 소셜 로그인 버튼 ───────────────────── */
   --kakao: #FEE500;
-  --kakao-text: #191919;
+  --kakao-text: #191919;              /* 카카오색 배지 글자(로그인 버튼 아님) */
+  --kakao-label: rgba(0, 0, 0, 0.85); /* 카카오 로그인 버튼 레이블(가이드 #000000 85%) */
   --google-text: #1F1F1F;
+  --google-stroke: #747775;           /* Google 로그인 버튼 테두리(Light 테마) */
 
   /* ── 글꼴 ───────────────────────────────── */
-  --font-display: "Black Han Sans", sans-serif;           /* 제목, 숫자, 주 버튼 */
-  --font-body: "Noto Sans KR", sans-serif;                /* 본문, 작은 버튼 */
+  --font-display: "Pretendard Variable", Pretendard, -apple-system, sans-serif; /* 제목, 숫자, 주 버튼 */
+  --fw-display: 800;
+  --font-mono: "JetBrains Mono", "Pretendard Variable", Pretendard, ui-monospace, monospace; /* 한글은 Pretendard 로 */ /* 배지, 작은 라벨 */
+  --font-body: "Pretendard Variable", Pretendard, -apple-system, sans-serif; /* 본문, 작은 버튼 */
 
-  /* 글자 크기 (display = Black Han Sans) */
+  /* 글자 크기 (display = Pretendard 800) */
   --fs-hero: 60px;         /* 랜딩 큰 제목 */
   --fs-big-number: 52px;   /* 홈 "남은 N일" */
   --fs-h1: 34px;           /* 화면 제목, 성공/실패 버튼 */
   --fs-h2: 30px;           /* 섹션 제목, 로고 */
   --fs-button: 26px;       /* 주 버튼 */
   --fs-h3: 22px;           /* 작은 제목, 배지 */
-  /* 글자 크기 (body = Noto Sans KR) */
+  /* 글자 크기 (body = Pretendard) */
   --fs-lead: 17px;         /* 랜딩 설명 */
   --fs-body: 16px;         /* 본문 */
   --fs-body-sm: 14px;      /* 보조 문단, 작은 버튼 */
@@ -62,7 +77,7 @@
   --shadow-sm: 4px 4px 0 var(--ink);
   --shadow: 5px 5px 0 var(--ink);        /* 카드 */
   --shadow-lg: 6px 6px 0 var(--ink);     /* 주 버튼, 강조 카드 */
-  --shadow-selected: 0 0 0 4px var(--lime); /* 선택된 베팅 버튼 */
+  --shadow-selected: 0 0 0 4px var(--accent); /* 선택된 베팅 버튼 */
 
   /* ── 모서리 ─────────────────────────────── */
   --radius-cell: 8px;      /* 기록판 칸 (작은 칸은 6px) */
@@ -85,4 +100,14 @@
 
   /* ── 레이아웃 ───────────────────────────── */
   --app-max-width: 430px;  /* 시안 기준 폭은 390px */
+
+  /* ── 시안에 쓰였지만 design/tokens.css 에 없던 값 ── */
+  --pink-soft: #DCFCE7;       /* 홈 칭찬 카드 배경 */
+  --orange-soft: #F4F4F5;     /* 목표 고치기 경고 상자 배경 */
+  --text-disabled-cream: #C9C2B3; /* 크림 카드 위 시작 전 칸 글자 */
+  --divider-cream: #D6D1C7;   /* 크림 카드 안 점선 구분선 */
+  --meme-slot-bg: #D9D2C3;    /* 짤 이미지 자리 배경 */
+  --meme-slot-text: #6E6658;  /* 짤 이미지 자리 글자 */
+  --text-on-lime-muted: #71717A; /* 결과 카드(강조 옅은 배경) 위 흐린 글자(결과 카드 "기록 없음") */
+  --chip-muted: #E9E2D3;      /* 친구 카드 "성공에 걺 ›" 버튼 배경 */
 }

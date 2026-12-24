@@ -7,7 +7,7 @@
 
 .title {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: var(--fw-display);
 	font-size: 40px;
 	line-height: 1.2;
 }
@@ -34,5 +34,5 @@
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
-	color: var(--orange);
+	color: var(--warn);
 }
