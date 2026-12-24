@@ -11,9 +11,20 @@ export function preloadConfetti(): void {
 	void load().catch(() => undefined);
 }
 
-export async function fireConfetti(): Promise<void> {
+let firing = new AbortController();
+
+/** 날리던 컨페티를 지우고, 받는 중이거나 예약한 것도 취소한다. 다음에 쏘는 것에는 영향이 없다 */
+export function stopConfetti(): void {
+	firing.abort();
+	firing = new AbortController();
+}
+
+export async function fireConfetti(delayMs = 0): Promise<void> {
+	const { signal } = firing;
 	try {
-		const confetti = await load();
+		const [confetti] = await Promise.all([load(), new Promise((resolve) => setTimeout(resolve, delayMs))]);
+		if (signal.aborted) return;
+		signal.addEventListener("abort", () => confetti.reset(), { once: true });
 		// 캔버스는 CSS 변수를 못 읽어서 토큰 값을 꺼내 넘긴다
 		const style = getComputedStyle(document.documentElement);
 		const colors = TOKEN_COLORS.map((name) => style.getPropertyValue(name).trim());

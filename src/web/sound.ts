@@ -22,6 +22,7 @@ export function setSoundOn(on: boolean, store: KeyValueStore | null = deviceStor
 	} catch {
 		// 저장하지 못해도 이번 화면에서는 바꾼 대로 동작한다
 	}
+	if (!on) stopRevealSound();
 }
 
 const loadPlayer = () => import("./revealSound.ts");
@@ -56,13 +57,22 @@ export function primeRevealSound(kind: CopyKind): void {
 	preloadRevealSound(kind);
 }
 
+let playback = new AbortController();
+
+/** 나는 소리를 멈추고, 받는 중이거나 예약한 소리도 취소한다. 다음 재생에는 영향이 없다 */
+export function stopRevealSound(): void {
+	playback.abort();
+	playback = new AbortController();
+}
+
 /** 카드를 누른 클릭 처리 안에서 부른다. 실패해도 공개는 그대로 된다 */
 export function playRevealSound(kind: CopyKind): void {
 	if (!isSoundOn()) return;
 	const ctx = contextInGesture();
 	if (!ctx) return;
 	const startAt = ctx.currentTime + SOUND_DELAY_S;
+	const { signal } = playback;
 	void loadPlayer()
-		.then((player) => player.play(ctx, kind, startAt))
+		.then((player) => player.play(ctx, kind, startAt, signal))
 		.catch(() => undefined);
 }
