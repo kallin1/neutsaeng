@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
@@ -195,7 +195,14 @@ export function Home() {
 						<Logo className={styles.logo} />
 						<span className={styles.brandSub}>{seasonDday(todayDate)}</span>
 					</div>
-					<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
+					<div className={styles.headerEnd}>
+						<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
+						<Link to="/account" className={styles.menu} aria-label="내 계정">
+							<svg viewBox="0 0 20 20" aria-hidden="true">
+								<path d="M2 5h16M2 10h16M2 15h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+							</svg>
+						</Link>
+					</div>
 				</header>
 
 				<Candle level={flame.level} pop={pop} />
@@ -214,26 +221,32 @@ export function Home() {
 					)}
 				</div>
 
-				{/* 그 사람 참여 기간만큼. 지난 날은 고칠 수 없어(소급 체크 없음) 누르는 칸이 아니다 */}
-				<ol
-					// 7칸이 넘으면(베타 가입자는 최대 9칸) 한 줄을 지키려고 글자와 간격을 줄인다
-					className={`${styles.daysGrid} ${days.length > 7 ? styles.dense : ""}`}
-					style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
-					aria-label="기록"
-				>
-					{days.map((d, i) => (
-						<li
-							key={d.date}
-							className={[styles.day, d.state === "success" ? styles.success : d.state === "fail" ? styles.fail : d.state === "today" ? styles.today : ""].join(" ")}
-							aria-label={`D${i + 1} ${monthDay(d.date)} ${DAY_STATE[d.state] ?? ""}`}
-						>
-							<span>D{i + 1}</span>
-							<span className={styles.dayIcon} aria-hidden="true">
-								{DAY_ICON[d.state] ?? "·"}
-							</span>
-						</li>
-					))}
-				</ol>
+				<div className={styles.record} style={{ "--days": days.length } as CSSProperties}>
+					{/* 그 사람 참여 기간만큼. 지난 날은 고칠 수 없어(소급 체크 없음) 누르는 칸이 아니다 */}
+					<ol
+						// 7칸이 넘으면(베타 가입자는 최대 9칸) 한 줄을 지키려고 글자와 간격을 줄인다
+						className={`${styles.daysGrid} ${days.length > 7 ? styles.dense : ""}`}
+						style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
+						aria-label="기록"
+					>
+						{days.map((d, i) => (
+							<li
+								key={d.date}
+								className={[styles.day, d.state === "success" ? styles.success : d.state === "fail" ? styles.fail : d.state === "today" ? styles.today : ""].join(" ")}
+								aria-label={`D${i + 1} ${monthDay(d.date)} ${DAY_STATE[d.state] ?? ""}`}
+							>
+								<span>D{i + 1}</span>
+								<span className={styles.dayIcon} aria-hidden="true">
+									{DAY_ICON[d.state] ?? "·"}
+								</span>
+							</li>
+						))}
+					</ol>
+					<div className={styles.period} role="group" aria-label="참여 기간">
+						<span>{monthDay(startDate)}</span>
+						{goal.endDate !== startDate && <span>{monthDay(goal.endDate)}</span>}
+					</div>
+				</div>
 
 				{/* 한 줄 기록은 체크와 같이 보내야 해서(체크 뒤엔 못 붙임) 버튼 위에 늘 둔다. 체크 뒤엔 그 자리에 쓴 기록 */}
 				{!seasonOver &&
@@ -337,9 +350,6 @@ export function Home() {
 				)}
 				<Link to="/history" className={styles.link}>
 					이전 기록 보기
-				</Link>
-				<Link to="/account" className={styles.link}>
-					내 계정
 				</Link>
 			</nav>
 			{/* 공유 결과 안내(복사함, 직접 복사할 주소)는 화면 아래 토스트로 */}
