@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { BetsOnMe } from "../../shared/bet.ts";
 import { betDeadlineNotice, betPercents, fetchBetsOnMe, isBetOpen } from "../bet.ts";
+import { ManualCopy } from "./ManualCopy.tsx";
 import styles from "./BetsPopup.module.css";
 
 type Props = {
@@ -12,6 +13,8 @@ type Props = {
 	betDeadlineDate: string | null;
 	/** 공유 링크가 없으면 null(버튼을 두지 않는다) */
 	onAsk: (() => void) | null;
+	/** 이 팝업의 버튼으로 공유하지 못했을 때 직접 복사할 주소 */
+	manualUrl: string | null;
 	onClose: () => void;
 	/** 로그인이 풀렸을 때 */
 	onUnauthorized: () => void;
@@ -22,9 +25,11 @@ type Source = { kind: "loading" } | { kind: "ready"; bets: BetsOnMe } | { kind: 
 const PICK_LABEL = { success: "성공에 걺", fail: "실패에 걺" } as const;
 
 /** 홈 카드의 친구 베팅 패널을 누르면 뜨는 "나한테 이렇게 걸었어요"(시안). 열 때 GET /api/bets/mine 으로 받는다 */
-export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk, onClose, onUnauthorized }: Props) {
+export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk, manualUrl, onClose, onUnauthorized }: Props) {
 	const closeRef = useRef<HTMLButtonElement>(null);
 	const [source, setSource] = useState<Source>({ kind: "loading" });
+	// 닫으면 없어지는 값이라, 지난번에 열었을 때의 실패나 닫은 뒤 늦게 온 실패는 다시 열어도 안 보인다
+	const [asked, setAsked] = useState(false);
 
 	useEffect(() => {
 		closeRef.current?.focus({ preventScroll: true });
@@ -54,6 +59,11 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 	const deadline = betDeadlineNotice(today, startDate, betDeadlineDate);
 	// 마감 뒤에는 더 걸 수 없어 묻지 않는다
 	const canAsk = onAsk !== null && isBetOpen(today, betDeadlineDate);
+
+	function ask() {
+		setAsked(true);
+		onAsk?.();
+	}
 
 	return createPortal(
 		<div className={styles.backdrop} onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -119,10 +129,15 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 				</div>
 
 				{canAsk && (
-					<button type="button" className={styles.shareBtn} onClick={onAsk}>
+					<button type="button" className={styles.shareBtn} onClick={ask}>
 						<span aria-hidden="true">↗</span>
 						<span>내가 성공할지 물어보기</span>
 					</button>
+				)}
+				{canAsk && asked && manualUrl && (
+					<div className={styles.manualCopy}>
+						<ManualCopy url={manualUrl} />
+					</div>
 				)}
 			</div>
 		</div>,

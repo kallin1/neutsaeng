@@ -21,6 +21,7 @@ import { fetchResult } from "../result.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
 import { primeRevealSound } from "../sound.ts";
 import { Logo } from "../components/Logo.tsx";
+import { ManualCopy } from "../components/ManualCopy.tsx";
 import styles from "./Home.module.css";
 
 /** 마감 4시간 전(= 한국 시간 밤 12시)부터는 재촉 문구를 보여준다. */
@@ -60,6 +61,8 @@ export function Home() {
 	const [betsOpen, setBetsOpen] = useState(false);
 	const toLogin = useCallback(() => void navigate("/login"), [navigate]);
 	const askFriends = useAskFriends(source.kind === "ready" ? source.goal.text : "", source.kind === "ready" ? source.home.shareId : null);
+	// 직접 복사할 주소는 누른 버튼 쪽에만 보여준다
+	const [askedIn, setAskedIn] = useState<"panel" | "popup">("panel");
 	const [resultStatus, setResultStatus] = useState<ResultStatus>("loading");
 
 	// 들어올 때 홈 데이터를 받는다. 홈 카드 문구가 아직 없으면 이어서 받는다(오늘 칭찬은 지난번 요청 실패, 어제 돌려까기는 다음 접속 때 공개).
@@ -186,6 +189,11 @@ export function Home() {
 	const betTotal = home.betCounts.success + home.betCounts.fail;
 	const betPct = betPercents(home.betCounts);
 	const betOpen = isBetOpen(todayDate, goal.betDeadlineDate);
+
+	function askFrom(place: "panel" | "popup") {
+		setAskedIn(place);
+		askFriends.ask?.();
+	}
 
 	return (
 		<main className={styles.page} aria-label="홈">
@@ -327,10 +335,11 @@ export function Home() {
 							)}
 						</button>
 						{betOpen && askFriends.ask && (
-							<button type="button" className={styles.betAsk} onClick={askFriends.ask}>
+							<button type="button" className={styles.betAsk} onClick={() => askFrom("panel")}>
 								↗ 친구에게 걸어 보라고 하기
 							</button>
 						)}
+						{betOpen && askedIn === "panel" && askFriends.manualUrl && <ManualCopy url={askFriends.manualUrl} />}
 					</div>
 				)}
 			</section>
@@ -352,8 +361,8 @@ export function Home() {
 					이전 기록 보기
 				</Link>
 			</nav>
-			{/* 공유 결과 안내(복사함, 직접 복사할 주소)는 화면 아래 토스트로 */}
-			{askFriends.notice && (
+			{/* 복사했다는 안내만 토스트로. 직접 복사할 주소는 사라지면 안 돼 버튼 아래에 둔다 */}
+			{askFriends.notice && !askFriends.manualUrl && (
 				<p key={askFriends.notice} className={styles.toast} role="status">
 					{askFriends.notice}
 				</p>
@@ -366,7 +375,8 @@ export function Home() {
 					today={todayDate}
 					startDate={startDate}
 					betDeadlineDate={goal.betDeadlineDate}
-					onAsk={askFriends.ask}
+					onAsk={askFriends.ask && (() => askFrom("popup"))}
+					manualUrl={askedIn === "popup" ? askFriends.manualUrl : null}
 					onClose={() => setBetsOpen(false)}
 					onUnauthorized={toLogin}
 				/>
