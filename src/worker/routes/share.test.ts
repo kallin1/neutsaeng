@@ -212,7 +212,7 @@ describe("POST /api/share/:id/view", () => {
 	it("로그인한 사람이 남의 링크를 열면 처음 연 시각을 남긴다", async () => {
 		const { owner, shareId } = await ownerLink();
 		const viewer = await user("가람");
-		expect(await recordView(shareId, viewer)).toEqual({ status: 200, body: { ok: true, myBet: null, goalChanged: false } });
+		expect(await recordView(shareId, viewer)).toEqual({ status: 200, body: { ok: true, myBet: null, goalChanged: false, isOwner: false, hasGoal: false } });
 		expect(viewRows()).toEqual([{ viewer_id: viewer, owner_id: owner, first_viewed_at: AT.getTime() }]);
 	});
 
@@ -221,7 +221,7 @@ describe("POST /api/share/:id/view", () => {
 		const viewer = await user("가람");
 		bet(owner, viewer, "fail");
 		bet(owner, await user("나래"), "success");
-		expect((await recordView(shareId, viewer)).body).toEqual({ ok: true, myBet: { pick: "fail", updatedAt: AT.getTime() }, goalChanged: false });
+		expect((await recordView(shareId, viewer)).body).toMatchObject({ myBet: { pick: "fail", updatedAt: AT.getTime() }, goalChanged: false });
 	});
 
 	it("목표가 바뀌면 고치기 전 목표에 건 베팅은 내 베팅이 아니다", async () => {
@@ -229,7 +229,7 @@ describe("POST /api/share/:id/view", () => {
 		const viewer = await user("가람");
 		bet(owner, viewer, "fail");
 		editGoal(owner);
-		expect((await recordView(shareId, viewer)).body).toEqual({ ok: true, myBet: null, goalChanged: true });
+		expect((await recordView(shareId, viewer)).body).toMatchObject({ myBet: null, goalChanged: true });
 		bet(owner, viewer, "success", 1);
 		expect((await recordView(shareId, viewer)).body).toMatchObject({ myBet: { pick: "success" }, goalChanged: false });
 	});
@@ -246,6 +246,13 @@ describe("POST /api/share/:id/view", () => {
 		const { owner, shareId } = await ownerLink();
 		expect((await recordView(shareId, owner)).status).toBe(200);
 		expect(viewRows()).toEqual([]);
+	});
+
+	it("보는 사람이 링크 주인인지, 목표가 있는지 알려 준다", async () => {
+		const { owner, shareId } = await ownerLink();
+		expect((await recordView(shareId, owner)).body).toMatchObject({ isOwner: true, hasGoal: true });
+		expect((await recordView(shareId, await userWithGoal("가람"))).body).toMatchObject({ isOwner: false, hasGoal: true });
+		expect((await recordView(shareId, await user("나래"))).body).toMatchObject({ isOwner: false, hasGoal: false });
 	});
 
 	it("로그인 안 했으면 401 이고 남기지 않는다", async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { preloadCapture } from "../cardImage.ts";
 import { fetchCards } from "../cards.ts";
 import { CopyCard } from "../components/CopyCard.tsx";
@@ -8,9 +8,9 @@ import { ShareImageActions } from "../components/ShareImageActions.tsx";
 import { dayShareCardOf, type DayShareCard } from "../dayCard.ts";
 import { monthDay } from "../format.ts";
 import { fetchHome } from "../home.ts";
-import { rememberReturnPath } from "../returnPath.ts";
 import { needsExternalBrowser } from "../shareApi.ts";
 import { CardPreview } from "./CardPreview.tsx";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./DayCard.module.css";
 
 type Source = { kind: "loading" } | { kind: "ready"; card: DayShareCard } | { kind: "missing" } | { kind: "error" };
@@ -19,7 +19,7 @@ const LABEL = "Day 카드";
 
 /** Day 공유 카드(9:16): ?date= 판정일의 칭찬이나 실패 카드. 라우터의 로그인 확인 밖이라 직접 세션을 확인한다. */
 export function DayCard() {
-	const navigate = useNavigate();
+	const toLogin = useToLogin();
 	const date = useSearchParams()[0].get("date") ?? "";
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 	const frameRef = useRef<HTMLDivElement>(null);
@@ -30,8 +30,7 @@ export function DayCard() {
 		void Promise.all([fetchHome(), fetchCards()]).then(([home, cards]) => {
 			if (!alive) return;
 			if ((!home.ok && home.error === "unauthorized") || (!cards.ok && cards.error === "unauthorized")) {
-				rememberReturnPath(`/card/day?date=${date}`);
-				return navigate("/login");
+				return toLogin();
 			}
 			if (!home.ok || !cards.ok) return setSource({ kind: "error" });
 			const card = dayShareCardOf(date, home.home, cards.view);
@@ -40,7 +39,7 @@ export function DayCard() {
 		return () => {
 			alive = false;
 		};
-	}, [navigate, date]);
+	}, [toLogin, date]);
 
 	if (source.kind === "loading") return <CardPreview label={LABEL} back>{null}</CardPreview>;
 	if (source.kind !== "ready") {

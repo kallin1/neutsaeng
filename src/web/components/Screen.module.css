@@ -24,3 +24,8 @@
 	padding: 24px var(--screen-pad-x);
 	gap: var(--gap-lg);
 }
+
+.withBar {
+	min-height: calc(100dvh - var(--top-bar-height));
+	padding-top: var(--gap-lg);
+}

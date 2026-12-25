@@ -1,6 +1,9 @@
-import { createBrowserRouter, Navigate, Outlet, redirect, redirectDocument, ScrollRestoration, type LoaderFunctionArgs } from "react-router";
+import { useEffect } from "react";
+import { createBrowserRouter, Navigate, Outlet, redirect, redirectDocument, replace, ScrollRestoration, useLocation, type LoaderFunctionArgs } from "react-router";
 import type { AccountView } from "../shared/me.ts";
-import { takeReturnPath } from "./returnPath.ts";
+import { rememberPath } from "./back.ts";
+import { isLeavingToLogin } from "./login.ts";
+import { rememberReturnPath, takeReturnPath } from "./returnPath.ts";
 import { Account } from "./screens/Account.tsx";
 import { DayCard } from "./screens/DayCard.tsx";
 import { EditGoal } from "./screens/EditGoal.tsx";
@@ -20,6 +23,8 @@ import { Start } from "./screens/Start.tsx";
 import { loadAccount } from "./session.ts";
 
 function Layout() {
+	const location = useLocation();
+	useEffect(() => rememberPath(location.pathname), [location]);
 	return (
 		<>
 			<Outlet />
@@ -34,19 +39,53 @@ function Layout() {
  */
 async function requireLogin({ request }: LoaderFunctionArgs): Promise<AccountView> {
 	const account = await loadAccount();
-	if (!account) throw redirect("/login");
-	// 문서째 옮겨야 카드의 뒤로 버튼이 로그인 화면이 아니라 홈으로 간다
-	const returnPath = new URL(request.url).pathname === "/home" ? takeReturnPath() : null;
+	const { pathname, search } = new URL(request.url);
+	if (!account) {
+		rememberReturnPath(pathname + search);
+		throw redirect("/login");
+	}
+	// 로그인하면 서버가 목표가 있는 사람은 홈, 없는 사람은 목표 등록으로 보낸다.
+	// 문서째 옮겨야 돌아간 화면의 뒤로 버튼이 로그인 화면이 아니라 홈으로 간다
+	const returnPath = pathname === "/home" || pathname === "/goal" ? takeReturnPath() : null;
 	if (returnPath) throw redirectDocument(returnPath);
 	return account;
+}
+
+/** 확인하는 동안 화면이 비어서 이만큼만 기다린다. 그리는 시간까지 1.5초를 넘기지 않게 */
+const CHECK_LIMIT_MS = 1200;
+
+/**
+ * 로그인 전에만 보는 화면. 주소로 다시 연 사람에게 로그인이 풀린 것처럼 보이지 않게, 로그인했으면 홈으로.
+ * 묶음에 들어올 때만 확인하고, 늦으면 그 화면을 먼저 보여준 뒤 로그인한 사람으로 확인되면 옮긴다.
+ */
+async function requireLogout(): Promise<null> {
+	const checking = loadAccount();
+	const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), CHECK_LIMIT_MS));
+	if (await Promise.race([checking, late])) throw replace("/home");
+	void checking.then((account) => {
+		if (account) leaveLoggedOutPages();
+	});
+	return null;
+}
+
+/** 그 사이 다른 화면으로 갔거나 소셜 로그인으로 떠나는 중이면 두고 본다 */
+function leaveLoggedOutPages(): void {
+	const { pathname } = router.state.navigation.location ?? router.state.location;
+	if ((pathname === "/" || pathname === "/login") && !isLeavingToLogin()) void router.navigate("/home", { replace: true });
 }
 
 export const router = createBrowserRouter([
 	{
 		element: <Layout />,
 		children: [
-			{ path: "/", element: <Landing /> },
-			{ path: "/login", element: <Login /> },
+			{
+				loader: requireLogout,
+				HydrateFallback: () => null,
+				children: [
+					{ path: "/", element: <Landing /> },
+					{ path: "/login", element: <Login /> },
+				],
+			},
 			{ path: "/join", element: <Join /> },
 			{ path: "/privacy", element: <Privacy /> },
 			{

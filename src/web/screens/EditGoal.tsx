@@ -5,12 +5,15 @@ import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
 import { fetchHome } from "../home.ts";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./EditGoal.module.css";
 
 export function EditGoal() {
 	const navigate = useNavigate();
+	const toLogin = useToLogin();
 	const [current, setCurrent] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
 	const [saving, setSaving] = useState(false);
@@ -29,7 +32,7 @@ export function EditGoal() {
 			if (!active) return;
 			if (!result.ok) {
 				if (result.error === "no_goal") return navigate("/goal", { replace: true });
-				if (result.error === "unauthorized") return navigate("/login");
+				if (result.error === "unauthorized") return toLogin();
 				return setNotice(goalErrorMessage(result.error));
 			}
 			setCurrent(result.goal.text);
@@ -51,7 +54,7 @@ export function EditGoal() {
 		setSaving(false);
 		if (!result.ok) {
 			if (result.error === "no_goal") return navigate("/goal");
-			if (result.error === "unauthorized") return navigate("/login");
+			if (result.error === "unauthorized") return toLogin();
 			// 다시 눌러도 안 되는 거절이면 버튼을 막는다.
 			if (["edit_not_allowed", "already_edited", "season_over"].includes(result.error)) setEditable(false);
 			return setNotice(goalErrorMessage(result.error));
@@ -60,10 +63,7 @@ export function EditGoal() {
 	};
 
 	return (
-		<Screen label="목표 고치기">
-			<TextButton to="/home" variant="back">
-				← 홈
-			</TextButton>
+		<Screen label="목표 고치기" bar={<TopBar left={<BackButton fallback="/home" />} />}>
 			<div className={styles.head}>
 				<h1 className={styles.title}>목표 고치기</h1>
 				<div className={styles.sub}>베팅 마감일까지 한 번만 고칠 수 있어요.</div>

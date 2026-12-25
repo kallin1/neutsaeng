@@ -1,27 +1,34 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
 import { boardStartOf } from "../../shared/day.ts";
 import type { BetPick } from "../../shared/bet.ts";
 import type { ShareView } from "../../shared/share.ts";
+import { useAskFriends } from "../askFriends.ts";
+import { historyIndex } from "../back.ts";
 import { betDeadlineText, betErrorMessage, betPercents, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
 import { boardCells, type DayResult } from "../board.ts";
+import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
 import { BetStats } from "../components/BetParts.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { Card, CardLabel } from "../components/Card.tsx";
+import { ManualCopy } from "../components/ManualCopy.tsx";
+import { Popup } from "../components/Popup.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { RecordBoard } from "../components/RecordBoard.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { SocialButton } from "../components/SocialButton.tsx";
-import { TopBar } from "../components/TopBar.tsx";
+import { TextButton } from "../components/TextButton.tsx";
+import { BackButton, BarLogo, TopBar } from "../components/TopBar.tsx";
 import { googleLogin, loginPath } from "../login.ts";
-import { fetchShare, recordShareView } from "../shareApi.ts";
+import { rememberPick, takePick } from "../pendingPick.ts";
+import { forgetReturnPath } from "../returnPath.ts";
+import { canStart, fetchShare, recordShareView, startDaysLeft, type ShareVisit } from "../shareApi.ts";
 import styles from "./Share.module.css";
 
-/** 없는 링크면 안내와 랜딩으로 가는 버튼을 보여준다. */
+/** visit: 보는 사람과 내 베팅. 받기 전이면 null 이고, 그동안 사람마다 다른 버튼은 그리지 않는다. picked: 로그인하러 가기 전에 고른 쪽 */
 type Source =
 	| { kind: "loading" }
-	/** myBet: 내 베팅. 열람 기록 응답이 오기 전이면 undefined, 로그인 안 했으면 null. goalChanged: 고치기 전 목표에만 걸었음 */
-	| { kind: "real"; share: ShareView; myBet: BetPick | null | undefined; goalChanged: boolean }
+	| { kind: "real"; share: ShareView; visit: ShareVisit | null; picked: BetPick | null }
 	| { kind: "missing" }
 	| { kind: "error" };
 
@@ -29,33 +36,38 @@ type Source =
 export function Share() {
 	const { id = "" } = useParams();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
+	const [attempt, setAttempt] = useState(0);
+	const [aboutOpen, setAboutOpen] = useState(false);
+	// 앱 안에서 넘어온 사람은 로그인한 사람이라 응답을 기다리지 않고 ← 를 보인다
+	const [fromApp] = useState(() => historyIndex() > 0);
 
 	useEffect(() => {
 		let alive = true;
+		setSource({ kind: "loading" });
+		// 목표를 받은 뒤에 보내면 베팅 영역이 그만큼 늦게 뜬다
+		const visiting = recordShareView(id);
 		void fetchShare(id).then((r) => {
 			if (!alive) return;
 			if (r.ok) {
-				void recordShareView(id).then((view) => {
-					if (alive) {
-						setSource((s) =>
-							s.kind === "real" ? { ...s, myBet: view?.myBet?.pick ?? null, goalChanged: view?.goalChanged ?? false } : s,
-						);
-					}
+				void visiting.then((visit) => {
+					if (!alive) return;
+					const picked = takePick(id, visit, isBetOpen(r.share.today, r.share.betDeadlineDate));
+					setSource({ kind: "real", share: r.share, visit, picked });
 				});
-				return setSource({ kind: "real", share: r.share, myBet: undefined, goalChanged: false });
+				return setSource({ kind: "real", share: r.share, visit: null, picked: null });
 			}
 			setSource(r.error === "not_found" ? { kind: "missing" } : { kind: "error" });
 		});
 		return () => {
 			alive = false;
 		};
-	}, [id]);
+	}, [id, attempt]);
 
-	if (source.kind === "loading") return <Screen label="친구 목표" variant="share">{null}</Screen>;
+	const back = <BackButton fallback="/home" />;
+	if (source.kind === "loading") return <Screen label="친구 목표" variant="share" bar={<TopBar left={fromApp && back} />}>{null}</Screen>;
 	if (source.kind === "missing") {
 		return (
-			<Screen label="없는 링크" variant="share">
-				<TopBar size="sm" />
+			<Screen label="없는 링크" variant="share" bar={<TopBar left={fromApp ? back : <BarLogo />} />}>
 				<p className={styles.notice} role="alert">
 					없거나 지워진 링크예요.
 				</p>
@@ -69,14 +81,21 @@ export function Share() {
 	}
 	if (source.kind === "error") {
 		return (
-			<Screen label="친구 목표" variant="share">
+			<Screen label="친구 목표" variant="share" bar={<TopBar left={fromApp ? back : <BarLogo />} />}>
 				<p className={styles.notice} role="alert">
-					목표를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
+					목표를 불러오지 못했어요.
 				</p>
+				<ScreenFooter>
+					<PrimaryButton size="md" onClick={() => setAttempt((n) => n + 1)}>
+						다시 불러오기
+					</PrimaryButton>
+					<TextButton to="/">늦생 둘러보기</TextButton>
+				</ScreenFooter>
 			</Screen>
 		);
 	}
 
+	const { visit } = source;
 	const page = realPage(source.share);
 	const cells = boardCells({
 		seasonStart: boardStartOf(page.startDate),
@@ -87,16 +106,23 @@ export function Share() {
 	});
 
 	return (
-		<Screen label={`${page.name}의 목표`} variant="share">
-			<TopBar
-				size="sm"
-				right={
-					<Link to="/" className={styles.what}>
-						늦생이 뭔데?
-					</Link>
-				}
-			/>
-
+		<Screen
+			label={`${page.name}의 목표`}
+			variant="share"
+			bar={
+				<TopBar
+					left={visit ? visit.viewer === "guest" ? <BarLogo /> : back : fromApp && back}
+					right={
+						visit &&
+						canStart(visit.viewer) && (
+							<button type="button" className={styles.what} onClick={() => setAboutOpen(true)}>
+								늦생이 뭔데?
+							</button>
+						)
+					}
+				/>
+			}
+		>
 			<Card as="section" label={`${page.name}의 목표`} radius="lg" padding="18px" gap={14}>
 				<div className={styles.goalHead}>
 					<CardLabel>{page.name}의 목표</CardLabel>
@@ -111,8 +137,29 @@ export function Share() {
 				</div>
 			</Card>
 
-			<RealBet shareId={id} share={source.share} viewedBet={source.myBet} goalChanged={source.goalChanged} />
+			{visit &&
+				(visit.viewer === "owner" ? (
+					<OwnerBets shareId={id} share={source.share} />
+				) : (
+					<RealBet shareId={id} share={source.share} visit={visit} picked={source.picked} />
+				))}
+			{aboutOpen && <AboutPopup onClose={() => setAboutOpen(false)} />}
 		</Screen>
+	);
+}
+
+function AboutPopup({ onClose }: { onClose: () => void }) {
+	return (
+		<Popup title="늦생이 뭔데?" onClose={onClose}>
+			<p className={styles.aboutLead}>
+				올해의 남은 날 동안 갓생을 살아보기 위한 연말 챌린지입니다. 매일 결과에 따라 AI의 코멘트가 담긴 카드를 확인할 수 있습니다.
+			</p>
+			<ul className={styles.about}>
+				<li>목표 하나를 정하고, 했는지 매일 체크해요</li>
+				<li>이틀 이상 빠뜨리지 않고 체크하면 성공이에요</li>
+				<li>친구들은 내가 최종 성공할지 실패할지 걸어요</li>
+			</ul>
+		</Popup>
 	);
 }
 
@@ -139,36 +186,53 @@ function realPage(share: ShareView): SharePage {
 	};
 }
 
-/** viewedBet: 열람 기록 응답의 내 베팅. 응답 전이면 undefined. goalChanged: 고치기 전 목표에만 걸었음 */
-function RealBet({
-	shareId,
-	share,
-	viewedBet,
-	goalChanged,
-}: {
-	shareId: string;
-	share: ShareView;
-	viewedBet: BetPick | null | undefined;
-	goalChanged: boolean;
-}) {
-	const [counts, setCounts] = useState(share.betCounts);
-	const [saved, setSaved] = useState(viewedBet ?? null);
-	const [closed, setClosed] = useState(!isBetOpen(share.today, share.betDeadlineDate));
-	const placedHere = useRef(false);
+/** 내 링크를 직접 열었을 때: 내 목표에는 걸 수 없어 지금 베팅과 친구에게 묻는 버튼을 보인다 */
+function OwnerBets({ shareId, share }: { shareId: string; share: ShareView }) {
+	const askFriends = useAskFriends(share.goal.text, shareId);
+	const { betCounts: counts, betDeadlineDate } = share;
+	if (betDeadlineDate === null || !isBetOpen(share.today, betDeadlineDate)) return <BetClosed counts={counts} />;
 
-	// 열람 응답이 베팅보다 늦게 오면 이번에 건 값이 더 새롭다.
-	useEffect(() => {
-		if (viewedBet !== undefined && !placedHere.current) setSaved(viewedBet);
-	}, [viewedBet]);
+	const total = counts.success + counts.fail;
+	return (
+		<>
+			<section aria-label="지금 베팅" className={styles.result}>
+				<div className={styles.betHead}>
+					<h2 className={styles.betTitle}>{total > 0 ? `친구 ${total}명이 걸었어요` : "아직 아무도 안 걸었어요"}</h2>
+					<div className={styles.betSub}>{betDeadlineText(betDeadlineDate)} 마감</div>
+				</div>
+				<BetStats counts={counts} />
+			</section>
+			<ScreenFooter gap="sm">
+				{askFriends.ask && <AskFriendsButton onClick={askFriends.ask} />}
+				{askFriends.manualUrl ? (
+					<ManualCopy url={askFriends.manualUrl} />
+				) : (
+					askFriends.notice && (
+						<p className={styles.note} role="status">
+							{askFriends.notice}
+						</p>
+					)
+				)}
+			</ScreenFooter>
+		</>
+	);
+}
+
+function RealBet({ shareId, share, visit, picked }: { shareId: string; share: ShareView; visit: ShareVisit; picked: BetPick | null }) {
+	const [counts, setCounts] = useState(share.betCounts);
+	const [saved, setSaved] = useState(visit.myBet);
+	const [closed, setClosed] = useState(!isBetOpen(share.today, share.betDeadlineDate));
+	const startDays = startDaysLeft(visit.viewer, share.daysLeft);
 
 	// 고친 목표에 다시 걸면 '목표 바뀜' 안내를 거둔다.
-	const changed = goalChanged && !saved;
-	if (closed || share.betDeadlineDate === null) return <BetClosed counts={counts} left={share.daysLeft} goalChanged={changed} />;
+	const changed = visit.goalChanged && !saved;
+	if (closed || share.betDeadlineDate === null) {
+		return <BetClosed counts={counts} goalChanged={changed} startDaysLeft={startDays} />;
+	}
 
 	const place = async (pick: BetPick): Promise<PlaceOutcome> => {
 		const r = await placeBet(shareId, pick);
 		if (r.ok) {
-			placedHere.current = true;
 			setCounts(r.placed.betCounts);
 			setSaved(r.placed.bet.pick);
 			return "saved";
@@ -186,9 +250,12 @@ function RealBet({
 			name={share.displayName}
 			counts={counts}
 			saved={saved}
+			picked={picked}
+			betBefore={picked && visit.myBet}
 			place={place}
-			next={`/s/${shareId}`}
+			shareId={shareId}
 			goalChanged={changed}
+			showStart={startDays !== null}
 			deadlineNote={`마감 전까지 바꿀 수 있어요 · ${betDeadlineText(share.betDeadlineDate)} 마감`}
 		/>
 	);
@@ -202,26 +269,26 @@ interface BetOpenProps {
 	counts: BetCounts;
 	/** 내가 지금 건 쪽 */
 	saved: BetPick | null;
+	/** 로그인하러 가기 전에 고른 쪽 */
+	picked: BetPick | null;
+	/** picked 가 있을 때만, 로그인하러 가기 전에 이미 건 쪽. 고른 쪽이 건 쪽처럼 보이지 않게 알린다 */
+	betBefore: BetPick | null;
 	place: (pick: BetPick) => Promise<PlaceOutcome>;
-	/** 로그인 뒤 돌아올 공유 페이지 */
-	next: string;
+	shareId: string;
 	/** 고치기 전 목표에만 걸었음 */
 	goalChanged: boolean;
+	/** "나도 해보기"를 보일지 */
+	showStart: boolean;
 	deadlineNote: string;
 }
 
 /** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 비율을 보여 주고 다른 쪽을 고르면 "이걸로 바꾼다". */
-function BetOpen({ name, counts, saved, place, next, goalChanged, deadlineNote }: BetOpenProps) {
-	const [pick, setPick] = useState<BetPick | null>(saved);
+function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalChanged, showStart, deadlineNote }: BetOpenProps) {
+	const [pick, setPick] = useState<BetPick | null>(picked ?? saved);
 	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const percents = saved ? betPercents(counts) : null;
-
-	// 내 베팅을 늦게 받으면, 아직 아무것도 안 골랐을 때만 그쪽을 고른 상태로.
-	useEffect(() => {
-		setPick((p) => p ?? saved);
-	}, [saved]);
 
 	const confirm = async () => {
 		if (!pick || busy) return;
@@ -233,10 +300,17 @@ function BetOpen({ name, counts, saved, place, next, goalChanged, deadlineNote }
 		else if (outcome !== "saved") setNotice(outcome.notice);
 	};
 	// OAuth 는 제공자 화면을 거쳐 돌아오므로 fetch 가 아니라 페이지를 이동한다.
-	const kakao = () => window.location.assign(loginPath("kakao", next));
+	const next = `/s/${shareId}`;
+	const goLogin = (url: string) => {
+		if (pick) rememberPick(shareId, pick);
+		// 이 화면으로 돌아오므로 전에 보던 화면은 잊는다
+		forgetReturnPath();
+		window.location.assign(url);
+	};
+	const kakao = () => goLogin(loginPath("kakao", next));
 	const google = () => {
 		const target = googleLogin(navigator.userAgent, window.location.origin, next);
-		if (target.kind === "navigate") window.location.assign(target.url);
+		if (target.kind === "navigate") goLogin(target.url);
 		else setNotice("이 앱 안의 브라우저에서는 Google 로그인이 막혀 있어요. 메뉴에서 '다른 브라우저로 열기'를 눌러 주세요.");
 	};
 
@@ -276,6 +350,9 @@ function BetOpen({ name, counts, saved, place, next, goalChanged, deadlineNote }
 						{notice}
 					</p>
 				)}
+				{betBefore && saved === betBefore && pick !== saved && (
+					<div className={styles.note}>전에 {betBefore === "success" ? "성공" : "실패"}에 걸었어요.</div>
+				)}
 				{pick && pick !== saved && (
 					<PrimaryButton size="md" onClick={() => void confirm()} disabled={busy}>
 						{saved ? "이걸로 바꾼다" : "이걸로 건다"}
@@ -283,10 +360,12 @@ function BetOpen({ name, counts, saved, place, next, goalChanged, deadlineNote }
 				)}
 				{saved && pick === saved && <div className={styles.lockedText}>걸었어요. 결과는 1/1에.</div>}
 				<div className={styles.note}>{deadlineNote}</div>
-				{/* 걸기 전에도 내 목표를 시작할 수 있게 항상 둔다 */}
-				<Link to="/goal" className={styles.tryLink}>
-					나도 해보기 ›
-				</Link>
+				{/* 걸기 전에도 내 목표를 시작할 수 있게 둔다 */}
+				{showStart && (
+					<Link to="/goal" className={styles.tryLink}>
+						나도 해보기 ›
+					</Link>
+				)}
 			</ScreenFooter>
 
 			<BottomSheet open={sheet} onClose={() => setSheet(false)} label="로그인">
@@ -320,8 +399,14 @@ function GoalChangedNote({ children }: { children: string }) {
 	);
 }
 
-function BetClosed({ counts, left, goalChanged }: { counts: BetCounts; left: number; goalChanged: boolean }) {
-	const navigate = useNavigate();
+interface BetClosedProps {
+	counts: BetCounts;
+	goalChanged?: boolean;
+	/** 지금 시작하면 남은 날. null 이면 "나도 해보기"를 보이지 않는다 */
+	startDaysLeft?: number | null;
+}
+
+function BetClosed({ counts, goalChanged = false, startDaysLeft = null }: BetClosedProps) {
 	const { success, fail } = counts;
 	return (
 		<>
@@ -333,12 +418,14 @@ function BetClosed({ counts, left, goalChanged }: { counts: BetCounts; left: num
 				{goalChanged && <GoalChangedNote>전에 건 베팅은 기록으로만 남아요.</GoalChangedNote>}
 				<BetStats counts={counts} />
 			</section>
-			<ScreenFooter gap="sm">
-				<PrimaryButton size="md" onClick={() => navigate("/goal")}>
-					나도 해보기
-				</PrimaryButton>
-				<div className={styles.note}>지금 시작해도 남은 {left}일은 할 수 있어요</div>
-			</ScreenFooter>
+			{startDaysLeft !== null && (
+				<ScreenFooter gap="sm">
+					<PrimaryButton size="md" to="/goal">
+						나도 해보기
+					</PrimaryButton>
+					<div className={styles.note}>지금 시작해도 남은 {startDaysLeft}일은 할 수 있어요</div>
+				</ScreenFooter>
+			)}
 		</>
 	);
 }

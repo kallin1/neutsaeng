@@ -7,6 +7,8 @@
 html {
 	-webkit-text-size-adjust: 100%;
 	background: var(--bg);
+	/* 화면을 옮겨 보여줄 때 상단 바에 가리지 않게 한다 */
+	scroll-padding-top: var(--top-bar-height);
 }
 
 body {
