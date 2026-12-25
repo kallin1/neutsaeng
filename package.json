@@ -12,7 +12,8 @@
     "typecheck": "cf workers types && tsc --noEmit && tsc --noEmit -p src/web",
     "test": "vitest run",
     "db:migrate:local": "node scripts/d1-migrate.mjs --local",
-    "db:migrate:remote": "node scripts/d1-migrate.mjs --remote"
+    "db:migrate:remote": "node scripts/d1-migrate.mjs --remote",
+    "usage:report": "node scripts/usage-report.mjs --remote"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",

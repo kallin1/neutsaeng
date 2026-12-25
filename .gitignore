@@ -17,3 +17,6 @@ dist/
 # 기타
 *.log
 .DS_Store
+
+# 이용 현황 보고서 저장본(scripts/usage-report.mjs --json)
+usage-report-*.json
