@@ -6,6 +6,8 @@
 
 /* 인스타그램 게시물처럼 카드를 넘기고, 아래 한 줄에 다시 보기와 위치 점과 소리를 둔다 */
 .post {
+	align-self: center;
+	width: min(var(--card-width), 100vw - 40px);
 	display: flex;
 	flex-direction: column;
 	gap: var(--gap);
@@ -19,7 +21,9 @@
 
 /* 한 장씩 멈춘다. 인스타그램 웹처럼 글자 선택 없이 마우스로 끌어 넘긴다. 옆 카드는 간격만큼 떨어져 보이지 않는다 */
 .track {
-	margin: 0 calc(-1 * var(--screen-pad-x));
+	--track-width: min(100vw, var(--app-max-width));
+	width: var(--track-width);
+	margin-left: calc((100% - var(--track-width)) / 2);
 	display: flex;
 	gap: var(--gap-lg);
 	overflow-x: auto;
@@ -55,7 +59,7 @@
 	min-width: 0;
 	scroll-snap-align: start;
 	scroll-snap-stop: always;
-	padding: var(--gap) var(--screen-pad-x) 20px;
+	padding: var(--gap) max(20px, (100% - var(--card-width)) / 2) 20px;
 	display: flex;
 	flex-direction: column;
 }

@@ -1,4 +1,6 @@
 import type { ComponentProps } from "react";
+import { MAX_COPY_LENGTH } from "../../copy/limits.ts";
+import { NOTE_MAX_LENGTH } from "../../shared/check.ts";
 import styles from "./CopyCard.module.css";
 
 export type CopyKind = "praise" | "roast";
@@ -39,9 +41,19 @@ type BodyProps = {
 	titleId?: string;
 };
 
-/** 도장, 이모지, 제목, 문구, 한 줄 기록. 홈 팝업, 이전 기록, 공유 카드가 함께 쓴다 */
-export function CopyCardBody({ kind, judgeDate, text, note, meme, titleId }: BodyProps) {
+/** 홈 팝업의 카드 내용. 높이는 글에 맞춘다 */
+export function CopyCardBody({ kind, judgeDate, ...words }: BodyProps) {
 	const line = popupLineOf(kind, judgeDate);
+	return (
+		<>
+			<CopyCardStamp line={line} />
+			<CopyCardWords title={line.title} {...words} />
+		</>
+	);
+}
+
+/** 도장, 이모지 */
+function CopyCardStamp({ line }: { line: ReturnType<typeof popupLineOf> }) {
 	return (
 		<>
 			<div className={styles.stamp} data-stamp>
@@ -50,15 +62,35 @@ export function CopyCardBody({ kind, judgeDate, text, note, meme, titleId }: Bod
 			<span className={styles.emoji} aria-hidden="true">
 				{line.emoji}
 			</span>
+		</>
+	);
+}
+
+/** 제목, 짤, 문구, 한 줄 기록 */
+function CopyCardWords({ title, titleId, meme, text, note }: { title: string } & Omit<BodyProps, "kind" | "judgeDate">) {
+	return (
+		<>
 			<h2 id={titleId} className={styles.title}>
-				{line.title}
+				{title}
 			</h2>
 			{meme && <MemeSlot top={meme.top} bottom={meme.bottom} />}
+			<CopyCardText text={text} note={note} />
+		</>
+	);
+}
+
+/** 문구, 한 줄 기록 */
+function CopyCardText({ text, note }: Pick<BodyProps, "text" | "note">) {
+	return (
+		<>
 			<p className={styles.msg}>{text}</p>
 			{note && <p className={styles.note}>“{note}”</p>}
 		</>
 	);
 }
+
+const LONGEST_TEXT = "가".repeat(MAX_COPY_LENGTH);
+const LONGEST_NOTE = "가".repeat(NOTE_MAX_LENGTH);
 
 type Props = Omit<BodyProps, "titleId"> & {
 	goal: string;
@@ -67,11 +99,24 @@ type Props = Omit<BodyProps, "titleId"> & {
 };
 
 /** 이전 기록과 공유 이미지의 카드. 홈 팝업과 같은 틀과 내용에 목표를 더한다 */
-export function CopyCard({ goal, fill = false, ...body }: Props) {
+export function CopyCard({ goal, fill = false, kind, judgeDate, ...words }: Props) {
+	const line = popupLineOf(kind, judgeDate);
 	return (
-		<CopyCardFrame kind={body.kind} className={`${styles.withGoal} ${fill ? styles.fill : ""}`}>
-			<div className={styles.body}>
-				<CopyCardBody {...body} />
+		<CopyCardFrame kind={kind} className={`${styles.withGoal} ${fill ? styles.fill : ""}`}>
+			<div>
+				<CopyCardStamp line={line} />
+			</div>
+			<div className={`${styles.words} ${words.meme ? "" : styles.even}`}>
+				<div>
+					<CopyCardWords title={line.title} {...words} />
+				</div>
+				{/* 폭마다 줄 수가 달라, 가장 긴 글을 안 보이게 겹쳐 높이를 맞춘다. 짤 카드는 짤 때문에 높이가 달라 뺀다 */}
+				{!words.meme && (
+					<div className={styles.longest} aria-hidden="true">
+						<p className={styles.title}>{line.title}</p>
+						<CopyCardText text={LONGEST_TEXT} note={LONGEST_NOTE} />
+					</div>
+				)}
 			</div>
 			<p className={styles.goal}>{goal}</p>
 		</CopyCardFrame>

@@ -105,7 +105,7 @@ export function AiPopup({ kind, judgeDate, text, note, onReveal, onClose }: Prop
 						<CopyCardFrame kind={kind}>
 							<CopyCardBody kind={kind} judgeDate={judgeDate} text={text} note={note} titleId={TITLE_ID.open} />
 							<button type="button" className={styles.close} onClick={onClose}>
-								깔끔하게 홈으로 돌아가기
+								홈으로 돌아가기
 							</button>
 							<Link to={`/card/day?date=${judgeDate}`} className={styles.share}>
 								이 카드 공유하기

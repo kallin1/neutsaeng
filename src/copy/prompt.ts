@@ -1,9 +1,10 @@
 import { TONE_EXAMPLES } from "./examples.ts";
+import { MAX_COPY_LENGTH } from "./limits.ts";
 import { MEME_PHRASES } from "./memes.ts";
 import type { CopyContext, CopyKind, MemeOption, PraiseStyle, PregenCopyInput, RealtimeCopyInput } from "./types.ts";
 
-/** 문구 최대 길이 */
-export const MAX_COPY_LENGTH = 60;
+export { MAX_COPY_LENGTH };
+
 /** 모델에게 주는 목표 길이. 상한(60자)을 그대로 주면 넘기는 일이 잦아(실측 12개 중 2개) 버려지므로 낮게 잡는다. */
 export const TARGET_COPY_LENGTH = 35;
 /** 짤 자막 한 줄 최대 길이(제안값) */
