@@ -102,6 +102,7 @@
 .date {
 	flex: none;
 	width: 34px;
+	white-space: nowrap;
 	font-weight: 900;
 }
 

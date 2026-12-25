@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { YesterdayView } from "../shared/home.ts";
-import { homeCardOf } from "./homeCard.ts";
+import { cardKeyOf, homeCardOf, shouldAutoOpen } from "./homeCard.ts";
 
 const praise = { kind: "praise", text: "오늘 칭찬", source: "ai" } as const;
 const roast = { kind: "roast", text: "어제 돌려까기", source: "spare" } as const;
@@ -52,5 +52,28 @@ describe("homeCardOf", () => {
 
 	it("참여 첫날 체크 전이면 카드가 없다", () => {
 		expect(homeCardOf(base)).toBeNull();
+	});
+});
+
+describe("shouldAutoOpen", () => {
+	const cardKey = cardKeyOf({ kind: "roast", judgeDate: "2026-12-24" });
+	const closed = { cardKey, shownKey: null, popupOpen: false, revealed: false };
+
+	it("연 적 없는 카드는 들어왔을 때 띄운다", () => {
+		expect(shouldAutoOpen(closed)).toBe(true);
+	});
+
+	it("이미 연 카드, 이미 떠 있는 팝업은 다시 띄우지 않는다", () => {
+		expect(shouldAutoOpen({ ...closed, revealed: true })).toBe(false);
+		expect(shouldAutoOpen({ ...closed, popupOpen: true })).toBe(false);
+	});
+
+	it("열지 않고 닫은 카드(저장소를 못 쓰면 연 카드도)는 같은 화면에서 다시 뜨지 않는다", () => {
+		expect(shouldAutoOpen({ ...closed, shownKey: cardKey })).toBe(false);
+	});
+
+	it("띄운 뒤 다른 카드로 바뀌면 띄운다", () => {
+		const today = cardKeyOf({ kind: "praise", judgeDate: "2026-12-25" });
+		expect(shouldAutoOpen({ ...closed, cardKey: today, shownKey: cardKey })).toBe(true);
 	});
 });

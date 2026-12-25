@@ -1,5 +1,6 @@
-import { createBrowserRouter, Navigate, Outlet, redirect, ScrollRestoration } from "react-router";
+import { createBrowserRouter, Navigate, Outlet, redirect, redirectDocument, ScrollRestoration, type LoaderFunctionArgs } from "react-router";
 import type { AccountView } from "../shared/me.ts";
+import { takeReturnPath } from "./returnPath.ts";
 import { Account } from "./screens/Account.tsx";
 import { DayCard } from "./screens/DayCard.tsx";
 import { EditGoal } from "./screens/EditGoal.tsx";
@@ -31,9 +32,12 @@ function Layout() {
  * 로그인해야 들어가는 화면. 들어올 때 한 번 확인하고, 안 했으면 로그인 화면으로.
  * 화면 이동으로는 다시 받지 않으니 이름을 바꾼 곳에서 revalidate 한다.
  */
-async function requireLogin(): Promise<AccountView> {
+async function requireLogin({ request }: LoaderFunctionArgs): Promise<AccountView> {
 	const account = await loadAccount();
 	if (!account) throw redirect("/login");
+	// 문서째 옮겨야 카드의 뒤로 버튼이 로그인 화면이 아니라 홈으로 간다
+	const returnPath = new URL(request.url).pathname === "/home" ? takeReturnPath() : null;
+	if (returnPath) throw redirectDocument(returnPath);
 	return account;
 }
 

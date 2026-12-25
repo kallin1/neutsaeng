@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { shareImage, shareLink, shareUrl } from "./shareApi.ts";
+import { canShareFiles, needsExternalBrowser, shareImage, shareLink, shareUrl } from "./shareApi.ts";
 
 const DATA = { text: "내 목표", url: "https://neutsaeng.conoz.workers.dev/s/AbCdEfGhIjKlMnOpQr_-09" };
 
@@ -54,6 +54,32 @@ describe("shareLink", () => {
 			throw new Error("denied");
 		});
 		expect(await shareLink(DATA, { clipboard: { writeText } }, PC)).toBe("failed");
+	});
+});
+
+describe("canShareFiles, needsExternalBrowser", () => {
+	const share = async () => undefined;
+	const KAKAOTALK = "Mozilla/5.0 (Linux; Android 14; SM-S921N) Chrome/131.0 Mobile Safari/537.36 KAKAOTALK 10.8.5";
+	const INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Instagram 350.0.0";
+	const CHROME = "Mozilla/5.0 (Linux; Android 14; SM-S921N) Chrome/131.0 Mobile Safari/537.36";
+
+	it("png 파일로 물어본다", () => {
+		const canShare = vi.fn((data?: ShareData) => data?.files?.[0]?.type === "image/png");
+		expect(canShareFiles({ share, canShare })).toBe(true);
+	});
+
+	it("share 나 canShare 가 없거나 canShare 가 false 면 안 된다", () => {
+		expect(canShareFiles({})).toBe(false);
+		expect(canShareFiles({ share })).toBe(false);
+		expect(canShareFiles({ canShare: () => true })).toBe(false);
+		expect(canShareFiles({ share, canShare: () => false })).toBe(false);
+	});
+
+	it("파일 공유가 안 되는 카카오톡만 외부 브라우저로 연다", () => {
+		expect(needsExternalBrowser(KAKAOTALK, {})).toBe(true);
+		expect(needsExternalBrowser(KAKAOTALK, { share, canShare: () => true })).toBe(false);
+		expect(needsExternalBrowser(INSTAGRAM, {})).toBe(false);
+		expect(needsExternalBrowser(CHROME, {})).toBe(false);
 	});
 });
 

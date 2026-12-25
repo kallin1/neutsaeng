@@ -7,33 +7,102 @@ const SCALE = 3;
 
 /** Safari 는 SVG 안 웹폰트를 첫 그리기에 빠뜨리곤 해서 라이브러리의 다시 그리기를 더 돌린다 */
 const EXTRA_REDRAWS = 2;
+const REDRAW_INTERVAL_MS = 100;
+
+/** 웹뷰가 프레임을 만들지 않으면 decode() 가 끝나지 않을 수 있다. 그리기는 decode 없이도 온전해서 오래 기다리지 않는다 */
+const DECODE_LIMIT_MS = 500;
+
+const loadLibrary = () => import("modern-screenshot");
+
+/** 카드 내용을 받는 동안 라이브러리를 미리 받는다 */
+export function preloadCapture(): void {
+	void loadLibrary().catch(() => undefined);
+}
 
 export async function captureCard(node: HTMLElement): Promise<Blob> {
-	await document.fonts.ready;
-	const [lib, fontCss] = await Promise.all([import("modern-screenshot"), loadedFontCss()]);
+	const [lib, sheets] = await Promise.all([loadLibrary(), fontSheets(), fontsReady(node)]);
+	const fontCss = await loadedFontCss(sheets);
 	const context = await lib.createContext(node, {
 		scale: SCALE,
 		type: "image/png",
 		backgroundColor: getComputedStyle(node).backgroundColor,
 		font: { cssText: fontCss },
 	});
-	context.drawImageCount += EXTRA_REDRAWS;
 	try {
-		return await lib.domToBlob(context);
+		const svg = await lib.domToForeignObjectSvg(context);
+		return await svgToPng(svg, context.width, context.height, context.drawImageCount + EXTRA_REDRAWS);
 	} finally {
 		lib.destroyContext(context);
 	}
+}
+
+/** 글꼴을 받은 뒤 ready 는 다음 배치 때 풀리는데, 프레임을 만들지 않는 웹뷰에서는 늦어질 수 있어 직접 시킨다 */
+async function fontsReady(node: HTMLElement): Promise<void> {
+	const timer = window.setInterval(() => node.getBoundingClientRect(), 100);
+	try {
+		await document.fonts.ready;
+	} finally {
+		window.clearInterval(timer);
+	}
+}
+
+/** 라이브러리의 domToBlob 은 decode() 를 30초, toBlob() 을 끝없이 기다려서 그리기는 직접 한다 */
+async function svgToPng(svg: SVGElement, width: number, height: number, redraws: number): Promise<Blob> {
+	const image = await loadImage(svgDataUrl(svg));
+	await Promise.race([image.decode().catch(() => undefined), sleep(DECODE_LIMIT_MS)]);
+	const canvas = document.createElement("canvas");
+	canvas.width = Math.floor(width * SCALE);
+	canvas.height = Math.floor(height * SCALE);
+	const context = canvas.getContext("2d");
+	if (!context) throw new Error("canvas 2d");
+	context.drawImage(image, 0, 0, canvas.width, canvas.height);
+	for (let i = 0; i < redraws; i++) {
+		await sleep(REDRAW_INTERVAL_MS);
+		context.clearRect(0, 0, canvas.width, canvas.height);
+		context.drawImage(image, 0, 0, canvas.width, canvas.height);
+	}
+	return dataUrlToBlob(canvas.toDataURL("image/png"));
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+	return new Promise((resolve, reject) => {
+		const image = new Image();
+		image.decoding = "sync";
+		image.onload = () => resolve(image);
+		image.onerror = () => reject(new Error("card svg"));
+		image.src = src;
+	});
+}
+
+/** blob URL 로 넣으면 캔버스를 읽을 수 없게 되는 브라우저가 있어 data URL 로 넣는다 */
+function svgDataUrl(svg: SVGElement): string {
+	return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xmlSafe(new XMLSerializer().serializeToString(svg)))}`;
+}
+
+/** 사용자가 쓴 글에 XML 에 못 넣는 글자(제어 문자, 짝 없는 서로게이트)가 있으면 이미지가 열리지 않는다 */
+export function xmlSafe(xml: string): string {
+	return xml.replace(/[\u0000-\u0008\v\f\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/gu, "");
+}
+
+export function dataUrlToBlob(dataUrl: string): Blob {
+	const [head = "", body = ""] = dataUrl.split(",");
+	const type = /^data:([^;]+)/.exec(head)?.[1] ?? "";
+	return new Blob([Uint8Array.from(atob(body), (c) => c.charCodeAt(0))], { type });
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+async function fontSheets(): Promise<string> {
+	const links = document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href^="/fonts/"]');
+	const sheets = await Promise.all([...links].map(async (link) => absoluteUrls(await (await fetch(link.href)).text(), link.href)));
+	return sheets.join("\n");
 }
 
 /**
  * 화면에 실제로 쓰인 글꼴 조각만 data URL 로 넣은 @font-face.
  * 한글 글꼴은 조각이 92개(약 3MB)라 다 넣을 수 없다
  */
-async function loadedFontCss(): Promise<string> {
-	const links = document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href^="/fonts/"]');
-	if (links.length === 0) return "";
-	const sheets = await Promise.all([...links].map(async (link) => absoluteUrls(await (await fetch(link.href)).text(), link.href)));
-	const css = sheets.join("\n");
+async function loadedFontCss(css: string): Promise<string> {
 	const loaded: LoadedFace[] = [];
 	document.fonts.forEach((f) => {
 		if (f.status === "loaded") loaded.push(f);

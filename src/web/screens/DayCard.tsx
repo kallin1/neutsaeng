@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import { preloadCapture } from "../cardImage.ts";
 import { fetchCards } from "../cards.ts";
 import { CopyCard } from "../components/CopyCard.tsx";
 import { ShareCardFrame } from "../components/ShareCardFrame.tsx";
@@ -7,6 +8,8 @@ import { ShareImageActions } from "../components/ShareImageActions.tsx";
 import { dayShareCardOf, type DayShareCard } from "../dayCard.ts";
 import { monthDay } from "../format.ts";
 import { fetchHome } from "../home.ts";
+import { rememberReturnPath } from "../returnPath.ts";
+import { needsExternalBrowser } from "../shareApi.ts";
 import { CardPreview } from "./CardPreview.tsx";
 import styles from "./DayCard.module.css";
 
@@ -23,9 +26,13 @@ export function DayCard() {
 
 	useEffect(() => {
 		let alive = true;
+		if (!needsExternalBrowser()) preloadCapture();
 		void Promise.all([fetchHome(), fetchCards()]).then(([home, cards]) => {
 			if (!alive) return;
-			if ((!home.ok && home.error === "unauthorized") || (!cards.ok && cards.error === "unauthorized")) return navigate("/login");
+			if ((!home.ok && home.error === "unauthorized") || (!cards.ok && cards.error === "unauthorized")) {
+				rememberReturnPath(`/card/day?date=${date}`);
+				return navigate("/login");
+			}
 			if (!home.ok || !cards.ok) return setSource({ kind: "error" });
 			const card = dayShareCardOf(date, home.home, cards.view);
 			setSource(card ? { kind: "ready", card } : { kind: "missing" });

@@ -20,14 +20,17 @@ export function preload(kind: CopyKind): void {
 	void fetchFile(kind).catch(() => undefined);
 }
 
-export async function play(ctx: AudioContext, kind: CopyKind, startAt: number): Promise<void> {
+export async function play(ctx: AudioContext, kind: CopyKind, startAt: number, signal: AbortSignal): Promise<void> {
 	const buffer = await decode(ctx, kind);
-	if (ctx.currentTime > startAt + MAX_LATE_S) return;
+	if (signal.aborted || ctx.currentTime > startAt + MAX_LATE_S) return;
 	const at = Math.max(startAt, ctx.currentTime);
 	const source = ctx.createBufferSource();
 	source.buffer = buffer;
 	source.connect(fadeOut(ctx, kind, at + buffer.duration)).connect(ctx.destination);
 	source.start(at);
+	const stop = () => source.stop();
+	signal.addEventListener("abort", stop, { once: true });
+	source.onended = () => signal.removeEventListener("abort", stop);
 }
 
 function fadeOut(ctx: AudioContext, kind: CopyKind, endAt: number): GainNode {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { BetsOnMe } from "../../shared/bet.ts";
+import { SEASON_LAST_DAY } from "../../shared/day.ts";
 import { betDeadlineNotice, fetchBetsOnMe, isBetOpen } from "../bet.ts";
 import { AskFriendsButton } from "./AskFriendsButton.tsx";
 import { BetDeadlineBox, BetPickChip, BetStats } from "./BetParts.tsx";
@@ -54,8 +55,11 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 	const counts = source.kind === "ready" ? source.bets.counts : { success: 0, fail: 0 };
 	const bets = source.kind === "ready" ? source.bets.bets : [];
 	const deadline = betDeadlineNotice(today, startDate, betDeadlineDate);
+	const betOpen = isBetOpen(today, betDeadlineDate);
 	// 마감 뒤에는 더 걸 수 없어 묻지 않는다
-	const canAsk = onAsk !== null && isBetOpen(today, betDeadlineDate);
+	const canAsk = onAsk !== null && betOpen;
+	const seasonOver = today > SEASON_LAST_DAY;
+	const nobody = source.kind === "ready" && bets.length === 0;
 
 	function ask() {
 		setAsked(true);
@@ -84,9 +88,11 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 					<BetStats counts={counts} />
 				</div>
 
-				<p className={styles.revealText}>
-					{counts.fail > 0 && `실패에 건 ${counts.fail}명이 틀렸다는 걸 보여주세요. `}결과는 1/1 새벽 4시에 공개돼요.
-				</p>
+				{!seasonOver && (betOpen || !nobody) && (
+					<p className={styles.revealText}>
+						{counts.fail > 0 && `실패에 건 ${counts.fail}명이 틀렸다는 걸 보여주세요. `}결과는 1/1 새벽 4시에 공개돼요.
+					</p>
+				)}
 
 				{source.kind === "loading" && <p className={styles.emptyText}>불러오는 중…</p>}
 				{source.kind === "error" && (
@@ -94,7 +100,7 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 						베팅을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.
 					</p>
 				)}
-				{source.kind === "ready" && bets.length === 0 && <p className={styles.emptyText}>아직 건 친구가 없어요.</p>}
+				{nobody && <p className={styles.emptyText}>{betOpen ? "아직 건 친구가 없어요." : "아무도 안 걸었어요."}</p>}
 				{bets.length > 0 && (
 					<ul className={styles.list}>
 						{bets.map((b, i) => (

@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, t
 import { createPortal } from "react-dom";
 import { fireConfetti, preloadConfetti } from "../confetti.ts";
 import { isSoundOn, playRevealSound, preloadRevealSound, setSoundOn } from "../sound.ts";
+import { useStopReveal } from "../useStopReveal.ts";
 import { CLAP_RAIN_MS, ClapRain } from "./ClapRain.tsx";
 import type { CopyKind } from "./CopyCard.tsx";
 import styles from "./RevealCard.module.css";
@@ -19,6 +20,8 @@ type Props = {
 	controls?: boolean;
 	/** 부모 높이를 채운다(넘기는 패널에서 카드 높이를 맞춘다) */
 	fill?: boolean;
+	/** 닫힌 면 제목의 id. 팝업이 자기 이름으로 가리킨다 */
+	labelId?: string;
 	ref?: Ref<RevealCardHandle>;
 	onOpenChange?: (open: boolean) => void;
 };
@@ -49,7 +52,7 @@ const REVEAL_EFFECT_DELAY_MS = 200;
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 닫힌 채 흔들리다가 누르면 뒤집혀 열리는 칭찬·돌려까기 카드. 다시 보기를 누르면 닫힌 카드로 돌아간다 */
-export function RevealCard({ kind, ready, revealed, onReveal, children, controls = true, fill = false, ref, onOpenChange }: Props) {
+export function RevealCard({ kind, ready, revealed, onReveal, children, controls = true, fill = false, labelId, ref, onOpenChange }: Props) {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const backRef = useRef<HTMLDivElement>(null);
 	const frontRef = useRef<HTMLButtonElement>(null);
@@ -66,6 +69,8 @@ export function RevealCard({ kind, ready, revealed, onReveal, children, controls
 		onOpenChange?.(open);
 	}, [open, onOpenChange]);
 
+	useStopReveal(() => setBurst(null));
+
 	function playEffect() {
 		const root = rootRef.current;
 		if (!root) return;
@@ -79,7 +84,7 @@ export function RevealCard({ kind, ready, revealed, onReveal, children, controls
 			claps: !praise && !reduced,
 		}));
 		if (reduced) return;
-		if (praise) window.setTimeout(() => void fireConfetti(), REVEAL_EFFECT_DELAY_MS);
+		if (praise) void fireConfetti(REVEAL_EFFECT_DELAY_MS);
 		root.animate(praise ? POP : THUD, { duration: praise ? 360 : 420, delay: REVEAL_EFFECT_DELAY_MS, easing: "ease-out" });
 	}
 
@@ -138,7 +143,7 @@ export function RevealCard({ kind, ready, revealed, onReveal, children, controls
 						{children}
 					</div>
 					<button ref={frontRef} type="button" className={`${styles.face} ${styles.front}`} onClick={reveal} disabled={!ready} inert={open}>
-						<span className={styles.label}>{LABEL[kind]}</span>
+						<span id={labelId} className={styles.label}>{LABEL[kind]}</span>
 						<span className={styles.hint}>{ready ? "눌러서 열기" : "도착 중…"}</span>
 					</button>
 				</div>

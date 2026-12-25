@@ -1,14 +1,30 @@
 .button {
-	display: block;
 	width: 100%;
-	text-align: center;
-	font-family: var(--font-body);
-	font-size: var(--fs-body);
-	font-weight: 900;
-	background: var(--surface);
+	min-height: 44px;
+	padding: 14px 16px;
+	border-radius: 14px;
+	border: 2.5px solid var(--ink);
+	background-color: var(--surface);
 	color: var(--text);
-	border: var(--border);
-	border-radius: var(--radius-md);
-	padding: 13px;
+	font-family: var(--font-body);
+	font-size: 15px;
+	font-weight: 800;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	box-shadow: 0 4px 0 var(--ink);
 	cursor: pointer;
+	transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+}
+
+/* 링크일 때 전역 a:hover 로 흐려지지 않게 한다 */
+.button:hover {
+	opacity: 1;
+	background-color: var(--accent-soft);
+}
+
+.button:active {
+	transform: translateY(3px);
+	box-shadow: 0 1px 0 var(--ink);
 }
