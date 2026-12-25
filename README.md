@@ -116,8 +116,9 @@ public/_headers            정적 파일(화면) 응답 보안 헤더: iframe �
 public/fonts/              직접 제공하는 글꼴과 라이선스(OFL). 파일을 바꾸면 폴더 이름의 버전도 바꾼다
 migrations/                D1 스키마 (0001~)
 scripts/d1-migrate.mjs     D1 마이그레이션 래퍼
+scripts/usage-report.mjs   이용 현황 보고서(D1 읽기 전용, docs/usage-analytics.md)
 design/                    화면 시안(.dc.html)과 tokens.css
-docs/                      status.md(진행 상황·남은 작업), monitoring.md, README.md(문서 링크)
+docs/                      status.md(진행 상황·남은 작업), monitoring.md, usage-analytics.md, README.md(문서 링크)
 .github/workflows/ci.yml   push(main)·PR: npm ci → typecheck → test
 .dev.vars.example          로컬 비밀값 이름 목록
 .claude/agents/            개발용 에이전트 정의 (파일 하나 = 에이전트 하나)
