@@ -40,4 +40,8 @@ export interface MyBetOnShare {
 	myBet: BetView | null;
 	/** 고치기 전 목표에 걸었는데 지금 목표에는 아직 안 걸었으면 true('목표 바뀜', 다시 고를 수 있다) */
 	goalChanged: boolean;
+	/** 보는 사람이 링크 주인인지 */
+	isOwner: boolean;
+	/** 보는 사람에게 등록한 목표가 있는지 */
+	hasGoal: boolean;
 }

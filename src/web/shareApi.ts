@@ -1,8 +1,9 @@
 /**
  * 공유 링크 API 클라이언트
  * - GET /api/share/:id — 공유 페이지 데이터
- * - POST /api/share/:id/view — 링크를 연 기록 남기기
+ * - POST /api/share/:id/view — 링크를 연 기록 남기기, 보는 사람 구분
  */
+import type { BetPick } from "../shared/bet.ts";
 import type { MyBetOnShare, ShareView } from "../shared/share.ts";
 import { inAppBrowserOf } from "./login.ts";
 import { apiFetch } from "./session.ts";
@@ -24,16 +25,36 @@ export async function fetchShare(shareId: string): Promise<ShareResult> {
 	}
 }
 
-/** 링크를 연 기록을 남기고 내 베팅을 받는다. 로그인 안 했거나 실패하면 null(베팅은 걸 때 다시 확인한다). */
-export async function recordShareView(shareId: string): Promise<MyBetOnShare | null> {
+/** 공유 화면을 보는 사람. unknown: 확인하지 못함 */
+export type ShareViewer = "guest" | "noGoal" | "hasGoal" | "owner" | "unknown";
+
+export interface ShareVisit {
+	viewer: ShareViewer;
+	myBet: BetPick | null;
+	goalChanged: boolean;
+}
+
+/** 링크를 연 기록을 남기고 보는 사람이 누구인지와 내 베팅을 받는다. 실패해도 베팅은 걸 때 서버가 다시 확인한다. */
+export async function recordShareView(shareId: string): Promise<ShareVisit> {
 	try {
 		const res = await apiFetch(`/api/share/${encodeURIComponent(shareId)}/view`, { method: "POST" });
-		if (!res.ok) return null;
-		const body = (await res.json()) as Partial<MyBetOnShare>;
-		return { myBet: body.myBet ?? null, goalChanged: body.goalChanged === true };
+		if (!res.ok) return { viewer: res.status === 401 ? "guest" : "unknown", myBet: null, goalChanged: false };
+		const body = (await res.json()) as MyBetOnShare;
+		const viewer = body.isOwner ? "owner" : body.hasGoal ? "hasGoal" : "noGoal";
+		return { viewer, myBet: body.myBet?.pick ?? null, goalChanged: body.goalChanged };
 	} catch {
-		return null;
+		return { viewer: "unknown", myBet: null, goalChanged: false };
 	}
+}
+
+/** 아직 늦생을 시작하지 않은 사람 */
+export function canStart(viewer: ShareViewer): boolean {
+	return viewer === "guest" || viewer === "noGoal";
+}
+
+/** 시즌이 끝나 남은 날이 없으면 서버가 목표 등록을 거절하므로 "나도 해보기"를 보이지 않는다 */
+export function startDaysLeft(viewer: ShareViewer, daysLeft: number): number | null {
+	return canStart(viewer) && daysLeft > 0 ? daysLeft : null;
 }
 
 export function shareUrl(origin: string, shareId: string): string {
