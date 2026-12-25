@@ -19,6 +19,18 @@ export function loginPath(provider: "kakao" | "google", next?: string): string {
 	return next ? `/auth/${provider}?next=${encodeURIComponent(next)}` : `/auth/${provider}`;
 }
 
+let leaving = false;
+
+/** 로그인 화면에서 제공자 화면으로 떠난다. 새 화면이 뜰 때까지 이 화면이 남아 있어, 그동안 다른 곳으로 옮기지 않게 표시한다 */
+export function leaveToLogin(url: string): void {
+	leaving = true;
+	window.location.assign(url);
+}
+
+export function isLeavingToLogin(): boolean {
+	return leaving;
+}
+
 /** 카카오톡이 이 주소를 외부 브라우저로 열게 하는 주소 */
 export function kakaoExternalUrl(url: string): string {
 	return `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`;

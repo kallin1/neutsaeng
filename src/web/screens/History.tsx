@@ -8,10 +8,11 @@ import { CopyCard } from "../components/CopyCard.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
 import { RevealCard, RevealControls, type RevealCardHandle } from "../components/RevealCard.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
-import { TextButton } from "../components/TextButton.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchYesterdayCopy, memeOf } from "../copyApi.ts";
 import { monthDayWeekday } from "../format.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./History.module.css";
 
 type Source = { kind: "loading" } | { kind: "ready"; startDate: string; goalText: string; cards: HistoryCard[] } | { kind: "error" };
@@ -25,6 +26,7 @@ const resultOf = (c: HistoryCard) => (c.kind === "praise" ? "성공" : "실패")
  */
 export function History() {
 	const navigate = useNavigate();
+	const toLogin = useToLogin();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 	const [loadingRoast, setLoadingRoast] = useState(false);
 	const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
@@ -44,7 +46,7 @@ export function History() {
 			const r = await fetchCards();
 			if (!alive) return;
 			if (!r.ok) {
-				if (r.error === "unauthorized") return navigate("/login");
+				if (r.error === "unauthorized") return toLogin();
 				return setSource({ kind: "error" });
 			}
 			const { startDate, goalText } = r.view;
@@ -70,7 +72,7 @@ export function History() {
 		return () => {
 			alive = false;
 		};
-	}, [navigate]);
+	}, [navigate, toLogin]);
 
 	// 그리기 전에 가장 최근 카드(끝)로 옮겨 처음 카드가 지나가는 게 보이지 않게 한다
 	useLayoutEffect(() => {
@@ -137,13 +139,11 @@ export function History() {
 		e.preventDefault();
 	}
 
-	if (source.kind === "loading") return <Screen label="이전 기록 보기">{null}</Screen>;
+	const bar = <TopBar left={<BackButton fallback="/home" />} />;
+	if (source.kind === "loading") return <Screen label="이전 기록 보기" bar={bar}>{null}</Screen>;
 	if (source.kind === "error") {
 		return (
-			<Screen label="이전 기록 보기">
-				<TextButton to="/home" variant="back">
-					← 홈
-				</TextButton>
+			<Screen label="이전 기록 보기" bar={bar}>
 				<p className={styles.notice} role="alert">
 					기록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
 				</p>
@@ -156,10 +156,7 @@ export function History() {
 	const current = cards[currentIndex];
 
 	return (
-		<Screen label="이전 기록 보기">
-			<TextButton to="/home" variant="back">
-				← 홈
-			</TextButton>
+		<Screen label="이전 기록 보기" bar={bar}>
 			<h1 className={styles.title}>이전 기록</h1>
 			{!current ? (
 				<p className={styles.empty}>아직 받은 카드가 없어요.</p>

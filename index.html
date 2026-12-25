@@ -33,5 +33,18 @@
 	<body>
 		<div id="root"></div>
 		<script type="module" src="/src/web/main.tsx"></script>
+		<!--
+			화면 조회수·유입 경로(Cloudflare Web Analytics, docs/usage-analytics.md). 쿠키·기기 저장 없음, 주소의 ? 뒤는 남지 않는다.
+			토큰은 페이지에 실리는 공개 값이다. 로컬 개발 화면은 통계에 섞이지 않게 보내지 않는다.
+		-->
+		<script>
+			if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+				var beacon = document.createElement("script");
+				beacon.defer = true;
+				beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
+				beacon.setAttribute("data-cf-beacon", '{"token": "21cf43b278d647eab5ca0d646f2c3855"}');
+				document.body.appendChild(beacon);
+			}
+		</script>
 	</body>
 </html>

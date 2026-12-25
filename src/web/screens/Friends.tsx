@@ -11,9 +11,10 @@ import { OutlineButton } from "../components/OutlineButton.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import type { DayState } from "../components/RecordBoard.tsx";
 import { Screen } from "../components/Screen.tsx";
-import { TextButton } from "../components/TextButton.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchFriends, friendStatus, hasRevealCandidates, revealErrorMessage, revealGoal } from "../friends.ts";
 import { fetchGoal } from "../goal.ts";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./Friends.module.css";
 
 const DOT_TEXT: Record<DayState, string> = { success: "성공", fail: "실패", today: "오늘", left: "남음", before: "시작 전" };
@@ -26,7 +27,7 @@ type Source =
 
 /** 친구들: 공유 링크로 오간 사람(내가 목표를 볼 수 있는 사람과 나에게 베팅한 사람) */
 export function Friends() {
-	const navigate = useNavigate();
+	const toLogin = useToLogin();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 	const [reload, setReload] = useState(0);
 	const [revealing, setRevealing] = useState(false);
@@ -37,13 +38,13 @@ export function Friends() {
 		void Promise.all([fetchFriends(), fetchGoal()]).then(([friends, goal]) => {
 			if (!alive) return;
 			if (friends.ok) return setSource({ kind: "ready", view: friends.view, hasGoal: goal.ok });
-			if (friends.error === "unauthorized") return navigate("/login");
+			if (friends.error === "unauthorized") return toLogin();
 			setSource({ kind: "error" });
 		});
 		return () => {
 			alive = false;
 		};
-	}, [navigate, reload]);
+	}, [toLogin, reload]);
 
 	const onRevealed = (count: number) => {
 		setRevealing(false);
@@ -52,10 +53,7 @@ export function Friends() {
 	};
 
 	return (
-		<Screen label="친구들">
-			<TextButton to="/account" variant="back">
-				← 내 계정
-			</TextButton>
+		<Screen label="친구들" bar={<TopBar left={<BackButton fallback="/home" />} />}>
 			<div className={styles.head}>
 				<h1 className={styles.title}>친구들</h1>
 				<p className={styles.sub}>공유 링크로 오간 사람들. 베팅은 그 사람의 베팅 마감 전까지 바꿀 수 있어요.</p>

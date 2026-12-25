@@ -3,7 +3,6 @@ import { useNavigate } from "react-router";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
-import { TopBar } from "../components/TopBar.tsx";
 import { fetchGoal } from "../goal.ts";
 import styles from "./Start.module.css";
 
@@ -47,7 +46,6 @@ export function Start() {
 
 	return (
 		<Screen label="시작">
-			<TopBar />
 			<div className={styles.center}>
 				<div className={styles.question}>2026년, 얼마나 남았지?</div>
 				<div className={styles.lines} aria-live="polite">

@@ -1,11 +1,58 @@
-import { describe, expect, it, vi } from "vitest";
-import { canShareFiles, needsExternalBrowser, shareImage, shareLink, shareUrl } from "./shareApi.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { canShareFiles, canStart, needsExternalBrowser, recordShareView, shareImage, shareLink, shareUrl, startDaysLeft } from "./shareApi.ts";
 
 const DATA = { text: "내 목표", url: "https://neutsaeng.conoz.workers.dev/s/AbCdEfGhIjKlMnOpQr_-09" };
 
 describe("shareUrl", () => {
 	it("공유 페이지 주소", () => {
 		expect(shareUrl("https://neutsaeng.conoz.workers.dev", "AbCdEfGhIjKlMnOpQr_-09")).toBe(DATA.url);
+	});
+});
+
+describe("recordShareView", () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	const answer = (status: number, body: unknown) => vi.stubGlobal("fetch", vi.fn(async () => Response.json(body, { status })));
+	const seen = { ok: true, myBet: null, goalChanged: false };
+
+	it("링크 주인, 목표 있는 사람, 목표 없는 사람을 가른다", async () => {
+		answer(200, { ...seen, isOwner: true, hasGoal: true });
+		expect((await recordShareView("a")).viewer).toBe("owner");
+		answer(200, { ...seen, isOwner: false, hasGoal: true });
+		expect((await recordShareView("a")).viewer).toBe("hasGoal");
+		answer(200, { ...seen, isOwner: false, hasGoal: false });
+		expect((await recordShareView("a")).viewer).toBe("noGoal");
+	});
+
+	it("내 베팅과 목표 바뀜을 그대로 넘긴다", async () => {
+		answer(200, { ...seen, myBet: { pick: "fail", updatedAt: 1 }, isOwner: false, hasGoal: true });
+		expect(await recordShareView("a")).toEqual({ viewer: "hasGoal", myBet: "fail", goalChanged: false });
+		answer(200, { ...seen, goalChanged: true, isOwner: false, hasGoal: false });
+		expect(await recordShareView("a")).toEqual({ viewer: "noGoal", myBet: null, goalChanged: true });
+	});
+
+	it("401 은 로그인 안 한 사람, 서버와 네트워크 오류는 모르는 사람", async () => {
+		answer(401, { ok: false });
+		expect((await recordShareView("a")).viewer).toBe("guest");
+		answer(500, { ok: false });
+		expect((await recordShareView("a")).viewer).toBe("unknown");
+		vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
+		expect((await recordShareView("a")).viewer).toBe("unknown");
+	});
+});
+
+describe("canStart", () => {
+	it("로그인 안 한 사람과 목표 없는 사람만", () => {
+		expect((["guest", "noGoal", "hasGoal", "owner", "unknown"] as const).filter(canStart)).toEqual(["guest", "noGoal"]);
+	});
+});
+
+describe("startDaysLeft", () => {
+	it("시작할 수 있는 사람에게 남은 날, 시즌이 끝났으면 없다", () => {
+		expect(startDaysLeft("guest", 6)).toBe(6);
+		expect(startDaysLeft("noGoal", 1)).toBe(1);
+		expect(startDaysLeft("guest", 0)).toBeNull();
+		expect(startDaysLeft("hasGoal", 6)).toBeNull();
 	});
 });
 

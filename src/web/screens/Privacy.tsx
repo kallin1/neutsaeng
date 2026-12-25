@@ -1,8 +1,7 @@
 import { Fragment } from "react";
-import { useLocation, useNavigate } from "react-router";
 import policyMarkdown from "../../../docs/privacy-policy.md?raw";
 import { Screen } from "../components/Screen.tsx";
-import { TextButton } from "../components/TextButton.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { type Inline, parsePolicy } from "../policy.ts";
 import styles from "./Privacy.module.css";
 
@@ -18,16 +17,8 @@ function Inlines({ items }: { items: Inline[] }) {
 
 /** 개인정보처리방침. 로그인 없이 열린다. 내용은 docs/privacy-policy.md 를 그대로 그린다. */
 export function Privacy() {
-	const navigate = useNavigate();
-	const location = useLocation();
-	// 앱 안에서 넘어왔으면 그 화면으로, 링크로 바로 열었으면 첫 화면으로.
-	const back = () => (location.key === "default" ? navigate("/") : navigate(-1));
-
 	return (
-		<Screen label="개인정보처리방침">
-			<TextButton onClick={() => void back()} variant="back">
-				← 뒤로
-			</TextButton>
+		<Screen label="개인정보처리방침" bar={<TopBar left={<BackButton fallback="/" />} />}>
 			<article className={styles.doc}>
 				{blocks.map((b, i) => {
 					switch (b.kind) {

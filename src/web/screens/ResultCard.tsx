@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
 import type { SeasonResult } from "../../shared/result.ts";
 import { preloadCapture } from "../cardImage.ts";
 import { ShareImageActions } from "../components/ShareImageActions.tsx";
 import { monthDay } from "../format.ts";
 import { correctBetsText, fetchResult } from "../result.ts";
-import { rememberReturnPath } from "../returnPath.ts";
 import { needsExternalBrowser } from "../shareApi.ts";
 import { CardPreview } from "./CardPreview.tsx";
 import { Logo } from "../components/Logo.tsx";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./ResultCard.module.css";
 
 type Source =
@@ -20,7 +19,7 @@ type Source =
 
 /** 결과 카드(1/1, 9:16, 기록이 길면 더 길게) — 시즌 결산. 라우터의 로그인 확인 밖이라 직접 세션을 확인한다. */
 export function ResultCard() {
-	const navigate = useNavigate();
+	const toLogin = useToLogin();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 	const cardRef = useRef<HTMLDivElement>(null);
 
@@ -30,10 +29,7 @@ export function ResultCard() {
 		void fetchResult().then((r) => {
 			if (!alive) return;
 			if (!r.ok) {
-				if (r.error === "unauthorized") {
-					rememberReturnPath("/card/result");
-					return navigate("/login");
-				}
+				if (r.error === "unauthorized") return toLogin();
 				return setSource({ kind: r.error === "no_goal" ? "noGoal" : "error" });
 			}
 			setSource(r.view.status === "ready" ? { kind: "ready", result: r.view } : { kind: "pending" });
@@ -41,7 +37,7 @@ export function ResultCard() {
 		return () => {
 			alive = false;
 		};
-	}, [navigate]);
+	}, [toLogin]);
 
 	if (source.kind === "loading") return <CardPreview label="결과 카드" back>{null}</CardPreview>;
 	if (source.kind === "pending") {

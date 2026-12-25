@@ -10,8 +10,9 @@ import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
 import { Avatar } from "../components/Avatar.tsx";
 import { BetDeadlineBox, BetPickChip, BetStats } from "../components/BetParts.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
-import { TextButton } from "../components/TextButton.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchHome } from "../home.ts";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./MyBets.module.css";
 
 type Source =
@@ -30,6 +31,7 @@ interface BetsPage {
 /** 나한테 건 베팅: 친구들이 내 목표에 건 결과 목록 */
 export function MyBets() {
 	const navigate = useNavigate();
+	const toLogin = useToLogin();
 	const name = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 	const askFriends = useAskFriends(source.kind === "real" ? source.goal.text : "", source.kind === "real" ? source.home.shareId : null);
@@ -40,21 +42,19 @@ export function MyBets() {
 			if (!alive) return;
 			if (home.ok && home.home.goal && bets.ok) return setSource({ kind: "real", home: home.home, goal: home.home.goal, bets: bets.bets });
 			if (home.ok && !home.home.goal) return navigate("/goal", { replace: true });
-			if ((!home.ok && home.error === "unauthorized") || (!bets.ok && bets.error === "unauthorized")) return navigate("/login");
+			if ((!home.ok && home.error === "unauthorized") || (!bets.ok && bets.error === "unauthorized")) return toLogin();
 			setSource({ kind: "error" });
 		});
 		return () => {
 			alive = false;
 		};
-	}, [navigate]);
+	}, [navigate, toLogin]);
 
-	if (source.kind === "loading") return <Screen label="나한테 건 베팅">{null}</Screen>;
+	const bar = <TopBar left={<BackButton fallback="/home" />} />;
+	if (source.kind === "loading") return <Screen label="나한테 건 베팅" bar={bar}>{null}</Screen>;
 	if (source.kind === "error") {
 		return (
-			<Screen label="나한테 건 베팅">
-				<TextButton to="/home" variant="back">
-					← 홈
-				</TextButton>
+			<Screen label="나한테 건 베팅" bar={bar}>
 				<p className={styles.error} role="alert">
 					베팅을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
 				</p>
@@ -69,10 +69,7 @@ export function MyBets() {
 	const canAsk = betDeadlineDate !== null && isBetOpen(source.home.today, betDeadlineDate);
 
 	return (
-		<Screen label="나한테 건 베팅">
-			<TextButton to="/home" variant="back">
-				← 홈
-			</TextButton>
+		<Screen label="나한테 건 베팅" bar={bar}>
 			<div className={styles.head}>
 				<div className={styles.meta}>
 					{page.name} · {page.goal}
