@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
-import type { AccountView } from "../../shared/me.ts";
+import { useNavigate } from "react-router";
 import { isSharePath, previousPath } from "../back.ts";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
 import { BackButton, BarLogo, MenuButton, TopBar } from "../components/TopBar.tsx";
 import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
-import { nameErrorMessage, updateDisplayName } from "../me.ts";
 import { useToLogin } from "../useToLogin.ts";
 import styles from "./Goal.module.css";
 
@@ -17,11 +15,7 @@ const GOAL_CHIPS = ["하루 30분 운동", "책 20쪽 읽기", "물 2리터 마�
 export function Goal() {
 	const navigate = useNavigate();
 	const toLogin = useToLogin();
-	// 서버에 저장된 이름으로 시작한다.
-	const savedName = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
-	const revalidator = useRevalidator();
 	const [goal, setGoal] = useState("");
-	const [name, setName] = useState(savedName);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	// 이미 목표가 있는지 확인하기 전에는 입력 화면을 그리지 않는다(있으면 홈으로 보낸다).
@@ -45,17 +39,6 @@ export function Goal() {
 	const confirm = async () => {
 		if (saving) return;
 		setSaving(true);
-		// 이름을 바꿨으면 먼저 저장한다. 이름이 막히면 목표도 등록하지 않고 고치게 한다.
-		const trimmedName = name.trim();
-		if (trimmedName && trimmedName !== savedName) {
-			const named = await updateDisplayName(trimmedName);
-			if (!named.ok) {
-				setSaving(false);
-				if (named.error === "unauthorized") return toLogin();
-				return setNotice(nameErrorMessage(named.error));
-			}
-			await revalidator.revalidate();
-		}
 		const result = await saveGoal("POST", goal);
 		setSaving(false);
 		if (!result.ok) {
@@ -94,7 +77,6 @@ export function Goal() {
 				</div>
 				<FieldHint>매일 할 수 있는 크기로. 어차피 12/31이면 끝나요.</FieldHint>
 			</TextField>
-			<TextField id="nick" label="친구에게 보일 이름" value={name} onChange={setName} maxLength={10} accent="muted" />
 			<ScreenFooter gap="sm">
 				{notice && (
 					<p className={styles.notice} role="alert">
