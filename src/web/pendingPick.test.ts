@@ -35,9 +35,18 @@ describe("takePick", () => {
 		expect(takePick(ID, visitor(), true, NOW, store)).toBe("success");
 	});
 
-	it("이미 걸었거나 마감됐거나 본인 링크거나 다른 링크면 버린다", () => {
+	it("이미 건 사람이 반대쪽을 골랐으면 한 번만 돌려준다", () => {
+		const { store, values } = memoryStore();
+		rememberPick(ID, "fail", NOW, store);
+		expect(takePick(ID, visitor({ myBet: "success" }), true, NOW, store)).toBe("fail");
+		expect(values.size).toBe(0);
+		expect(takePick(ID, visitor({ myBet: "success" }), true, NOW, store)).toBeNull();
+	});
+
+	it("이미 건 쪽과 같거나 마감됐거나 본인 링크거나 다른 링크면 버린다", () => {
 		const cases = [
-			[ID, visitor({ myBet: "success" }), true],
+			[ID, visitor({ myBet: "fail" }), true],
+			[ID, visitor({ myBet: "success" }), false],
 			[ID, visitor(), false],
 			[ID, visitor({ viewer: "owner" }), true],
 			["ZbCdEfGhIjKlMnOpQr_-09", visitor(), true],

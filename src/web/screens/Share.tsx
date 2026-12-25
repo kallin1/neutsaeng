@@ -251,6 +251,7 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 			counts={counts}
 			saved={saved}
 			picked={picked}
+			betBefore={picked && visit.myBet}
 			place={place}
 			shareId={shareId}
 			goalChanged={changed}
@@ -270,6 +271,8 @@ interface BetOpenProps {
 	saved: BetPick | null;
 	/** 로그인하러 가기 전에 고른 쪽 */
 	picked: BetPick | null;
+	/** picked 가 있을 때만, 로그인하러 가기 전에 이미 건 쪽. 고른 쪽이 건 쪽처럼 보이지 않게 알린다 */
+	betBefore: BetPick | null;
 	place: (pick: BetPick) => Promise<PlaceOutcome>;
 	shareId: string;
 	/** 고치기 전 목표에만 걸었음 */
@@ -280,8 +283,8 @@ interface BetOpenProps {
 }
 
 /** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 비율을 보여 주고 다른 쪽을 고르면 "이걸로 바꾼다". */
-function BetOpen({ name, counts, saved, picked, place, shareId, goalChanged, showStart, deadlineNote }: BetOpenProps) {
-	const [pick, setPick] = useState<BetPick | null>(saved ?? picked);
+function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalChanged, showStart, deadlineNote }: BetOpenProps) {
+	const [pick, setPick] = useState<BetPick | null>(picked ?? saved);
 	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
@@ -346,6 +349,9 @@ function BetOpen({ name, counts, saved, picked, place, shareId, goalChanged, sho
 					<p className={styles.notice} role="alert">
 						{notice}
 					</p>
+				)}
+				{betBefore && saved === betBefore && pick !== saved && (
+					<div className={styles.note}>전에 {betBefore === "success" ? "성공" : "실패"}에 걸었어요.</div>
 				)}
 				{pick && pick !== saved && (
 					<PrimaryButton size="md" onClick={() => void confirm()} disabled={busy}>

@@ -13,7 +13,7 @@ export function forgetPick(store: OnceStore | null = tabStore()): void {
 	dropOnce(KEY, store);
 }
 
-/** 로그인하고 돌아온 사람에게 되돌릴 쪽. 아직 로그인 전이면 꺼내지 않고 두고, 걸 수 없는 사람이면 버린다 */
+/** 로그인하고 돌아온 사람에게 되돌릴 쪽. 아직 로그인 전이면 꺼내지 않고 두고, 걸 수 없거나 이미 건 쪽과 같으면 버린다 */
 export function takePick(
 	shareId: string,
 	visit: ShareVisit,
@@ -23,6 +23,6 @@ export function takePick(
 ): BetPick | null {
 	if (visit.viewer === "guest" || visit.viewer === "unknown") return null;
 	const saved = takeOnce(KEY, now, store);
-	if (saved?.shareId !== shareId || visit.viewer === "owner" || visit.myBet !== null || !betOpen) return null;
+	if (saved?.shareId !== shareId || visit.viewer === "owner" || !betOpen || saved.pick === visit.myBet) return null;
 	return saved.pick === "success" || saved.pick === "fail" ? saved.pick : null;
 }
