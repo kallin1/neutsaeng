@@ -28,7 +28,8 @@ export async function fireConfetti(delayMs = 0): Promise<void> {
 		// 캔버스는 CSS 변수를 못 읽어서 토큰 값을 꺼내 넘긴다
 		const style = getComputedStyle(document.documentElement);
 		const colors = TOKEN_COLORS.map((name) => style.getPropertyValue(name).trim());
-		const shot = { particleCount: 70, spread: 60, startVelocity: 70, gravity: 1.1, ticks: 250, colors, zIndex: 10 };
+		// zIndex: 팝업 막(60) 위, 토스트(90) 아래
+		const shot = { particleCount: 70, spread: 60, startVelocity: 70, gravity: 1.1, ticks: 250, colors, zIndex: 70 };
 		void confetti({ ...shot, angle: 65, origin: { x: 0, y: 1 } });
 		void confetti({ ...shot, angle: 115, origin: { x: 1, y: 1 } });
 	} catch {
