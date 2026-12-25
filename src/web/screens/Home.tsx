@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
@@ -19,8 +19,8 @@ import { fetchHome } from "../home.ts";
 import { cardKeyOf, homeCardOf, shouldAutoOpen, type HomeCard } from "../homeCard.ts";
 import { fetchResult } from "../result.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
-import { Logo } from "../components/Logo.tsx";
 import { ManualCopy } from "../components/ManualCopy.tsx";
+import { BarLogo, MenuButton, TopBar } from "../components/TopBar.tsx";
 import styles from "./Home.module.css";
 
 /** 마감 4시간 전(= 한국 시간 밤 12시)부터는 재촉 문구를 보여준다. */
@@ -164,14 +164,14 @@ export function Home() {
 		setTodayCopy(copy);
 	}
 
-	if (source.kind === "loading") return <main className={styles.page} aria-label="홈" />;
+	if (source.kind === "loading") return <HomePage>{null}</HomePage>;
 	if (source.kind === "error") {
 		return (
-			<main className={styles.page} aria-label="홈">
+			<HomePage>
 				<p className={styles.notice} role="alert">
 					홈을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
 				</p>
-			</main>
+			</HomePage>
 		);
 	}
 
@@ -195,22 +195,11 @@ export function Home() {
 	}
 
 	return (
-		<main className={styles.page} aria-label="홈">
+		<HomePage today={todayDate}>
 			<section className={styles.card} aria-label="내 목표">
-				<header className={styles.cardHeader}>
-					<div className={styles.brand}>
-						<Logo className={styles.logo} />
-						<span className={styles.brandSub}>{seasonDday(todayDate)}</span>
-					</div>
-					<div className={styles.headerEnd}>
-						<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
-						<Link to="/account" className={styles.menu} aria-label="내 계정">
-							<svg viewBox="0 0 20 20" aria-hidden="true">
-								<path d="M2 5h16M2 10h16M2 15h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-							</svg>
-						</Link>
-					</div>
-				</header>
+				<div className={styles.cardHeader}>
+					<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
+				</div>
 
 				<Candle level={flame.level} pop={pop} />
 				<p className={styles.candleCopy} aria-live="polite">
@@ -387,7 +376,19 @@ export function Home() {
 					onClose={() => setPopupOpen(false)}
 				/>
 			)}
-		</main>
+		</HomePage>
+	);
+}
+
+/** today: 서버가 정한 판정일. 받기 전에는 D-day 만 비운다 */
+function HomePage({ today, children }: { today?: string; children: ReactNode }) {
+	return (
+		<>
+			<TopBar left={<BarLogo>{today && seasonDday(today)}</BarLogo>} right={<MenuButton />} />
+			<main className={styles.page} aria-label="홈">
+				{children}
+			</main>
+		</>
 	);
 }
 

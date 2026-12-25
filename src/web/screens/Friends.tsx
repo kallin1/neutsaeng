@@ -11,7 +11,7 @@ import { OutlineButton } from "../components/OutlineButton.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import type { DayState } from "../components/RecordBoard.tsx";
 import { Screen } from "../components/Screen.tsx";
-import { TextButton } from "../components/TextButton.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchFriends, friendStatus, hasRevealCandidates, revealErrorMessage, revealGoal } from "../friends.ts";
 import { fetchGoal } from "../goal.ts";
 import styles from "./Friends.module.css";
@@ -52,10 +52,7 @@ export function Friends() {
 	};
 
 	return (
-		<Screen label="친구들">
-			<TextButton to="/account" variant="back">
-				← 내 계정
-			</TextButton>
+		<Screen label="친구들" bar={<TopBar left={<BackButton fallback="/home" />} />}>
 			<div className={styles.head}>
 				<h1 className={styles.title}>친구들</h1>
 				<p className={styles.sub}>공유 링크로 오간 사람들. 베팅은 그 사람의 베팅 마감 전까지 바꿀 수 있어요.</p>

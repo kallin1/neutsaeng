@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { SocialButton } from "../components/SocialButton.tsx";
-import { TextButton } from "../components/TextButton.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
+import { isPublicPath, previousPath } from "../back.ts";
 import { googleLogin, loginErrorMessage } from "../login.ts";
 import styles from "./Login.module.css";
 
@@ -21,10 +22,7 @@ export function Login() {
 	};
 
 	return (
-		<Screen label="로그인">
-			<TextButton to="/" variant="back">
-				← 뒤로
-			</TextButton>
+		<Screen label="로그인" bar={<TopBar left={<BackButton fallback="/" blocked={!isPublicPath(previousPath())} />} />}>
 			<div className={styles.intro}>
 				<h1 className={styles.title}>
 					목표 걸기 전에

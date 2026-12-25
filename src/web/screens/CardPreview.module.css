@@ -9,7 +9,6 @@
 	gap: 24px;
 }
 
-.top {
-	width: 360px;
-	display: flex;
+.withBar {
+	min-height: calc(100dvh - var(--top-bar-height));
 }

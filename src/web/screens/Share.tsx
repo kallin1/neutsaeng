@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { boardStartOf } from "../../shared/day.ts";
 import type { BetPick } from "../../shared/bet.ts";
 import type { ShareView } from "../../shared/share.ts";
+import { historyIndex } from "../back.ts";
 import { betDeadlineText, betErrorMessage, betPercents, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
 import { boardCells, type DayResult } from "../board.ts";
 import { BetStats } from "../components/BetParts.tsx";
@@ -12,7 +13,7 @@ import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { RecordBoard } from "../components/RecordBoard.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { SocialButton } from "../components/SocialButton.tsx";
-import { TopBar } from "../components/TopBar.tsx";
+import { BackButton, BarLogo, TopBar } from "../components/TopBar.tsx";
 import { googleLogin, loginPath } from "../login.ts";
 import { fetchShare, recordShareView } from "../shareApi.ts";
 import styles from "./Share.module.css";
@@ -29,6 +30,7 @@ type Source =
 export function Share() {
 	const { id = "" } = useParams();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
+	const [fromApp] = useState(() => historyIndex() > 0);
 
 	useEffect(() => {
 		let alive = true;
@@ -51,11 +53,11 @@ export function Share() {
 		};
 	}, [id]);
 
-	if (source.kind === "loading") return <Screen label="친구 목표" variant="share">{null}</Screen>;
+	const left = fromApp ? <BackButton fallback="/home" /> : <BarLogo />;
+	if (source.kind === "loading") return <Screen label="친구 목표" variant="share" bar={<TopBar left={left} />}>{null}</Screen>;
 	if (source.kind === "missing") {
 		return (
-			<Screen label="없는 링크" variant="share">
-				<TopBar size="sm" />
+			<Screen label="없는 링크" variant="share" bar={<TopBar left={left} />}>
 				<p className={styles.notice} role="alert">
 					없거나 지워진 링크예요.
 				</p>
@@ -69,7 +71,7 @@ export function Share() {
 	}
 	if (source.kind === "error") {
 		return (
-			<Screen label="친구 목표" variant="share">
+			<Screen label="친구 목표" variant="share" bar={<TopBar left={left} />}>
 				<p className={styles.notice} role="alert">
 					목표를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
 				</p>
@@ -87,16 +89,20 @@ export function Share() {
 	});
 
 	return (
-		<Screen label={`${page.name}의 목표`} variant="share">
-			<TopBar
-				size="sm"
-				right={
-					<Link to="/" className={styles.what}>
-						늦생이 뭔데?
-					</Link>
-				}
-			/>
-
+		<Screen
+			label={`${page.name}의 목표`}
+			variant="share"
+			bar={
+				<TopBar
+					left={left}
+					right={
+						<Link to="/" className={styles.what}>
+							늦생이 뭔데?
+						</Link>
+					}
+				/>
+			}
+		>
 			<Card as="section" label={`${page.name}의 목표`} radius="lg" padding="18px" gap={14}>
 				<div className={styles.goalHead}>
 					<CardLabel>{page.name}의 목표</CardLabel>

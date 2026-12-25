@@ -1,5 +1,7 @@
-import { createBrowserRouter, Navigate, Outlet, redirect, redirectDocument, ScrollRestoration, type LoaderFunctionArgs } from "react-router";
+import { useEffect } from "react";
+import { createBrowserRouter, Navigate, Outlet, redirect, redirectDocument, ScrollRestoration, useLocation, type LoaderFunctionArgs } from "react-router";
 import type { AccountView } from "../shared/me.ts";
+import { rememberPath } from "./back.ts";
 import { takeReturnPath } from "./returnPath.ts";
 import { Account } from "./screens/Account.tsx";
 import { DayCard } from "./screens/DayCard.tsx";
@@ -20,6 +22,8 @@ import { Start } from "./screens/Start.tsx";
 import { loadAccount } from "./session.ts";
 
 function Layout() {
+	const location = useLocation();
+	useEffect(() => rememberPath(location.pathname), [location]);
 	return (
 		<>
 			<Outlet />

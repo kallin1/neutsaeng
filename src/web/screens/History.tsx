@@ -8,7 +8,7 @@ import { CopyCard } from "../components/CopyCard.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
 import { RevealCard, RevealControls, type RevealCardHandle } from "../components/RevealCard.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
-import { TextButton } from "../components/TextButton.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchYesterdayCopy, memeOf } from "../copyApi.ts";
 import { monthDayWeekday } from "../format.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
@@ -137,13 +137,11 @@ export function History() {
 		e.preventDefault();
 	}
 
-	if (source.kind === "loading") return <Screen label="이전 기록 보기">{null}</Screen>;
+	const bar = <TopBar left={<BackButton fallback="/home" />} />;
+	if (source.kind === "loading") return <Screen label="이전 기록 보기" bar={bar}>{null}</Screen>;
 	if (source.kind === "error") {
 		return (
-			<Screen label="이전 기록 보기">
-				<TextButton to="/home" variant="back">
-					← 홈
-				</TextButton>
+			<Screen label="이전 기록 보기" bar={bar}>
 				<p className={styles.notice} role="alert">
 					기록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
 				</p>
@@ -156,10 +154,7 @@ export function History() {
 	const current = cards[currentIndex];
 
 	return (
-		<Screen label="이전 기록 보기">
-			<TextButton to="/home" variant="back">
-				← 홈
-			</TextButton>
+		<Screen label="이전 기록 보기" bar={bar}>
 			<h1 className={styles.title}>이전 기록</h1>
 			{!current ? (
 				<p className={styles.empty}>아직 받은 카드가 없어요.</p>

@@ -3,8 +3,8 @@ import { Link, useNavigate, useRevalidator, useRouteLoaderData } from "react-rou
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
-import { TextButton } from "../components/TextButton.tsx";
 import { TextField } from "../components/TextField.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { monthDay } from "../format.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
 import type { AccountView } from "../../shared/me.ts";
@@ -60,10 +60,7 @@ export function Account() {
 	};
 
 	return (
-		<Screen label="내 계정">
-			<TextButton to="/home" variant="back">
-				← 홈
-			</TextButton>
+		<Screen label="내 계정" bar={<TopBar left={<BackButton fallback="/home" />} />}>
 			<h1 className={styles.title}>내 계정</h1>
 
 			<section className={styles.profileCard}>

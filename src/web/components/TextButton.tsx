@@ -4,8 +4,8 @@ import styles from "./TextButton.module.css";
 
 type Props = {
 	children: ReactNode;
-	/** back: "← 뒤로"(왼쪽 정렬) · plain: "그냥 둘래요" · underline: "다시 보기" */
-	variant?: "back" | "plain" | "underline";
+	/** plain: "그냥 둘래요", underline: "다시 보기" */
+	variant?: "plain" | "underline";
 } & ({ to: string; onClick?: never } | { to?: never; onClick: () => void });
 
 /** 보조 링크 버튼: 테두리 없는 글자 버튼. */

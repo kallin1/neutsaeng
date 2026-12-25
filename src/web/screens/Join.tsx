@@ -2,8 +2,8 @@ import { type ReactNode, useState } from "react";
 import { useNavigate } from "react-router";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
-import { TextButton } from "../components/TextButton.tsx";
 import { TextField } from "../components/TextField.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { nameErrorMessage } from "../me.ts";
 import { join, type JoinConsent } from "../session.ts";
 import styles from "./Join.module.css";
@@ -47,10 +47,7 @@ export function Join() {
 	};
 
 	return (
-		<Screen label="가입">
-			<TextButton to="/login" variant="back">
-				← 뒤로
-			</TextButton>
+		<Screen label="가입" bar={<TopBar left={<BackButton fallback="/" />} />}>
 			<h1 className={styles.title}>친구에게 보일 이름</h1>
 			<TextField id="display-name" label="이름 (10자)" value={name} onChange={setName} maxLength={10} accent="muted" />
 

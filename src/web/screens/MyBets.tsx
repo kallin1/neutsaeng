@@ -10,7 +10,7 @@ import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
 import { Avatar } from "../components/Avatar.tsx";
 import { BetDeadlineBox, BetPickChip, BetStats } from "../components/BetParts.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
-import { TextButton } from "../components/TextButton.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchHome } from "../home.ts";
 import styles from "./MyBets.module.css";
 
@@ -48,13 +48,11 @@ export function MyBets() {
 		};
 	}, [navigate]);
 
-	if (source.kind === "loading") return <Screen label="나한테 건 베팅">{null}</Screen>;
+	const bar = <TopBar left={<BackButton fallback="/home" />} />;
+	if (source.kind === "loading") return <Screen label="나한테 건 베팅" bar={bar}>{null}</Screen>;
 	if (source.kind === "error") {
 		return (
-			<Screen label="나한테 건 베팅">
-				<TextButton to="/home" variant="back">
-					← 홈
-				</TextButton>
+			<Screen label="나한테 건 베팅" bar={bar}>
 				<p className={styles.error} role="alert">
 					베팅을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
 				</p>
@@ -69,10 +67,7 @@ export function MyBets() {
 	const canAsk = betDeadlineDate !== null && isBetOpen(source.home.today, betDeadlineDate);
 
 	return (
-		<Screen label="나한테 건 베팅">
-			<TextButton to="/home" variant="back">
-				← 홈
-			</TextButton>
+		<Screen label="나한테 건 베팅" bar={bar}>
 			<div className={styles.head}>
 				<div className={styles.meta}>
 					{page.name} · {page.goal}

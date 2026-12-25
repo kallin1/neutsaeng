@@ -5,6 +5,7 @@ import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
 import { fetchHome } from "../home.ts";
 import styles from "./EditGoal.module.css";
@@ -60,10 +61,7 @@ export function EditGoal() {
 	};
 
 	return (
-		<Screen label="목표 고치기">
-			<TextButton to="/home" variant="back">
-				← 홈
-			</TextButton>
+		<Screen label="목표 고치기" bar={<TopBar left={<BackButton fallback="/home" />} />}>
 			<div className={styles.head}>
 				<h1 className={styles.title}>목표 고치기</h1>
 				<div className={styles.sub}>베팅 마감일까지 한 번만 고칠 수 있어요.</div>
