@@ -2,7 +2,28 @@
 	font-size: var(--fs-caption);
 	font-weight: 700;
 	color: var(--text-muted);
-	padding: 6px 0;
+	min-height: 44px;
+	padding: 0;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+.aboutLead {
+	margin: var(--gap-lg) 0;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+}
+
+.about {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-sm);
+	margin: 0 0 var(--gap);
+	padding-left: 1.2em;
+	font-size: var(--fs-body-sm);
+	line-height: var(--lh-body);
+	color: var(--ink);
 }
 
 .goalHead {

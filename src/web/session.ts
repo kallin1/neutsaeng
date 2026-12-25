@@ -2,14 +2,38 @@
  * 세션(로그인 상태) 클라이언트. 세션 토큰은 HttpOnly 쿠키라 화면에서 읽지 않고, API 응답으로만 판단한다.
  */
 import type { AccountView } from "../shared/me.ts";
+import { forgetPick } from "./pendingPick.ts";
+import { forgetReturnPath } from "./returnPath.ts";
 
 let refreshing: Promise<boolean> | null = null;
+
+/** 다른 탭이 멈춰 잠금을 놓지 않아도 이만큼만 기다린다 */
+const LOCK_WAIT_MS = 5000;
+
+/** 세션 쿠키를 바꾸는 요청은 탭끼리도 한 번에 하나만. 뒤에 온 탭은 앞 탭이 받은 새 쿠키로 보낸다 */
+async function oneTabAtATime<T>(send: () => Promise<T>): Promise<T> {
+	const locks = globalThis.navigator?.locks;
+	if (!locks) return send();
+	const waiting = new AbortController();
+	const timer = setTimeout(() => waiting.abort(), LOCK_WAIT_MS);
+	let sent: Promise<T> | null = null;
+	const sendOnce = () => {
+		clearTimeout(timer);
+		return (sent ??= send());
+	};
+	try {
+		await locks.request("ns_session", { signal: waiting.signal }, sendOnce);
+	} catch {
+		// 잠금을 얻지 못하면 잠금 없이 보낸다
+	}
+	return sendOnce();
+}
 
 /**
  * 세션 갱신. 리프레시 토큰은 한 번 쓰면 없어지므로, 여러 요청이 동시에 401 을 받아도 갱신은 한 번만 보낸다.
  */
 export function refreshSession(): Promise<boolean> {
-	refreshing ??= fetch("/auth/refresh", { method: "POST", credentials: "same-origin" })
+	refreshing ??= oneTabAtATime(() => fetch("/auth/refresh", { method: "POST", credentials: "same-origin" }))
 		.then(
 			(res) => res.ok,
 			() => false,
@@ -60,14 +84,21 @@ export async function loadAccount(): Promise<AccountView | null> {
 	return knownAccount;
 }
 
+/** 직접 나간 사람은 다시 로그인해도 보던 화면이나 고른 쪽으로 돌아가지 않는다 */
+function leave(): void {
+	knownAccount = null;
+	forgetReturnPath();
+	forgetPick();
+}
+
 /** 이름 저장에 성공하면 기억한 값도 바꾼다. 바로 뒤 revalidate 가 실패해도 새 이름이 보이게. */
 export function rememberDisplayName(displayName: string): void {
 	if (knownAccount) knownAccount = { ...knownAccount, displayName };
 }
 
 export async function logout(): Promise<void> {
-	knownAccount = null;
-	await fetch("/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+	leave();
+	await oneTabAtATime(() => fetch("/auth/logout", { method: "POST", credentials: "same-origin" })).catch(() => undefined);
 }
 
 export type JoinResult = { ok: true; next: string } | { ok: false; error: string };
@@ -95,7 +126,7 @@ export async function join(displayName: string, consent: JoinConsent): Promise<J
 export async function withdraw(): Promise<boolean> {
 	try {
 		const ok = (await apiFetch("/auth/withdraw", { method: "POST" })).ok;
-		if (ok) knownAccount = null;
+		if (ok) leave();
 		return ok;
 	} catch {
 		return false;

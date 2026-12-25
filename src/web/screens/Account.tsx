@@ -3,18 +3,20 @@ import { Link, useNavigate, useRevalidator, useRouteLoaderData } from "react-rou
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
-import { TextButton } from "../components/TextButton.tsx";
 import { TextField } from "../components/TextField.tsx";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { monthDay } from "../format.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
 import type { AccountView } from "../../shared/me.ts";
 import { logout, withdraw } from "../session.ts";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./Account.module.css";
 
 const PROVIDER_LABEL = { kakao: "카카오", google: "Google" } as const;
 
 export function Account() {
 	const navigate = useNavigate();
+	const toLogin = useToLogin();
 	const session = useRouteLoaderData("session") as AccountView | undefined;
 	const revalidator = useRevalidator();
 	const name = session?.displayName ?? "";
@@ -40,7 +42,7 @@ export function Account() {
 		const result = await updateDisplayName(draftName);
 		if (!result.ok) {
 			setSavingName(false);
-			if (result.error === "unauthorized") return navigate("/login");
+			if (result.error === "unauthorized") return toLogin();
 			return setNameNotice(nameErrorMessage(result.error));
 		}
 		await revalidator.revalidate();
@@ -60,10 +62,7 @@ export function Account() {
 	};
 
 	return (
-		<Screen label="내 계정">
-			<TextButton to="/home" variant="back">
-				← 홈
-			</TextButton>
+		<Screen label="내 계정" bar={<TopBar left={<BackButton fallback="/home" />} />}>
 			<h1 className={styles.title}>내 계정</h1>
 
 			<section className={styles.profileCard}>

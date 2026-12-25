@@ -99,6 +99,7 @@
 
   /* ── 레이아웃 ───────────────────────────── */
   --app-max-width: 430px;  /* 시안 기준 폭은 390px */
+  --top-bar-height: calc(52px + env(safe-area-inset-top, 0px)); /* 상단 바. 노치를 피한 높이 */
   --card-width: 320px;     /* 칭찬, 실패 카드. 공유 이미지(360) 안의 카드 폭에 맞춘다 */
 
   /* ── 시안에 쓰였지만 design/tokens.css 에 없던 값 ── */

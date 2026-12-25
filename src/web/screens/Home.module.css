@@ -1,11 +1,11 @@
 /* 홈: 가운데 포스터 카드 하나(시안 그대로) */
 .page {
-	min-height: 100dvh;
+	min-height: calc(100dvh - var(--top-bar-height));
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	padding: 32px 20px;
+	padding: 20px 20px 32px;
 	background-color: var(--bg);
 	color: var(--text);
 }
@@ -25,29 +25,8 @@
 .cardHeader {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	margin-bottom: 10px;
-}
-
-.brand {
-	font-size: 17px;
-	font-weight: 900;
-	letter-spacing: -0.02em;
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
-
-.logo {
-	font-size: 22px;
-}
-
-.brandSub {
-	font-family: var(--font-mono);
-	font-size: 11px;
-	font-weight: 800;
-	color: var(--accent);
-	letter-spacing: 0.04em;
 }
 
 .rateBadge {
@@ -65,29 +44,6 @@
 .rateBadge.isDone {
 	background-color: var(--pink-soft);
 	color: var(--pink);
-}
-
-.headerEnd {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-}
-
-/* 터치 영역은 44px, 아이콘은 카드 안쪽 끝에 맞춘다 */
-.menu {
-	flex: none;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 44px;
-	height: 44px;
-	margin: -10px -12px -10px 0;
-	color: var(--text);
-}
-
-.menu svg {
-	width: 20px;
-	height: 20px;
 }
 
 .candleCopy {

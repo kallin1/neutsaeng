@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { SocialButton } from "../components/SocialButton.tsx";
-import { TextButton } from "../components/TextButton.tsx";
-import { googleLogin, loginErrorMessage } from "../login.ts";
+import { BackButton, TopBar } from "../components/TopBar.tsx";
+import { isPublicPath, previousPath } from "../back.ts";
+import { googleLogin, leaveToLogin, loginErrorMessage } from "../login.ts";
 import styles from "./Login.module.css";
 
 export function Login() {
@@ -13,18 +14,15 @@ export function Login() {
 	);
 
 	// OAuth 는 제공자 화면을 거쳐 돌아오므로 fetch 가 아니라 페이지를 이동한다.
-	const kakao = () => window.location.assign("/auth/kakao");
+	const kakao = () => leaveToLogin("/auth/kakao");
 	const google = () => {
 		const target = googleLogin(navigator.userAgent, window.location.origin);
-		if (target.kind === "navigate") window.location.assign(target.url);
+		if (target.kind === "navigate") leaveToLogin(target.url);
 		else setNotice("이 앱 안의 브라우저에서는 Google 로그인이 막혀 있어요. 메뉴에서 '다른 브라우저로 열기'를 눌러 주세요.");
 	};
 
 	return (
-		<Screen label="로그인">
-			<TextButton to="/" variant="back">
-				← 뒤로
-			</TextButton>
+		<Screen label="로그인" bar={<TopBar left={<BackButton fallback="/" blocked={!isPublicPath(previousPath())} />} />}>
 			<div className={styles.intro}>
 				<h1 className={styles.title}>
 					목표 걸기 전에

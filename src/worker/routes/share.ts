@@ -87,7 +87,7 @@ export async function handleShareView(request: Request, env: AppEnv, shareId: st
 
 	const db = env.DB;
 	// 탈퇴 뒤 남은 토큰은 users 조인으로 걸러 외래 키 오류를 막는다.
-	const [, link, bet] = await db.batch<unknown>([
+	const [, viewer, bet] = await db.batch<unknown>([
 		db
 			.prepare(
 				`INSERT OR IGNORE INTO views (viewer_id, owner_id, first_viewed_at)
@@ -95,7 +95,12 @@ export async function handleShareView(request: Request, env: AppEnv, shareId: st
 				 WHERE s.id = ? AND s.user_id <> u.id`,
 			)
 			.bind(now.getTime(), viewerId, shareId),
-		db.prepare("SELECT 1 AS found FROM share_links WHERE id = ?").bind(shareId),
+		db
+			.prepare(
+				`SELECT s.user_id = ? AS is_owner, EXISTS (SELECT 1 FROM goals WHERE user_id = ?) AS has_goal
+				 FROM share_links s WHERE s.id = ?`,
+			)
+			.bind(viewerId, viewerId, shareId),
 		// 지금 목표와 고치기 전 목표에 건 베팅을 함께 읽어 '목표 바뀜'을 가린다.
 		db
 			.prepare(
@@ -106,12 +111,15 @@ export async function handleShareView(request: Request, env: AppEnv, shareId: st
 			)
 			.bind(viewerId, shareId),
 	]);
-	if (!link?.results[0]) return notFound();
+	const viewing = rows<{ is_owner: number; has_goal: number }>(viewer)[0];
+	if (!viewing) return notFound();
 	const bets = rows<BetRow & { current: number }>(bet);
 	const myBet = bets.find((b) => b.current === 1);
 	const body: MyBetOnShare = {
 		myBet: myBet ? betViewOf(myBet) : null,
 		goalChanged: !myBet && bets.length > 0,
+		isOwner: viewing.is_owner === 1,
+		hasGoal: viewing.has_goal === 1,
 	};
 	return json({ ok: true, ...body });
 }
