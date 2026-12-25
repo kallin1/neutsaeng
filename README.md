@@ -85,15 +85,18 @@ index.html                 웹앱 진입 HTML
 src/
   web/                     React 웹앱
     screens/               화면 (시안 design/*.dc.html 과 1:1, 가입 화면 Join·개인정보처리방침 Privacy 는 시안 없음)
-    components/            공용 UI (칭찬과 실패 카드 CopyCard, 베팅 표시 BetParts, 카드 공개 RevealCard, 돌려까기 박수 ClapRain 포함)
+    components/            공용 UI (고정 상단 바 TopBar, 가운데 모달 틀 Popup, 칭찬과 실패 카드 CopyCard, 베팅 표시 BetParts, 카드 공개 RevealCard, 돌려까기 박수 ClapRain 포함)
     me.ts home.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts result.ts cards.ts session.ts login.ts
                            API 호출 (화면에서 fetch 를 직접 하지 않는다)
     reveal.ts sound.ts     카드를 연 판정일·소리 끄기 기기 저장, 효과음 재생 시작
     confetti.ts revealSound.ts
                            칭찬 컨페티·효과음 재생 (처음 쓸 때 받는다)
     useStopReveal.ts       화면을 벗어나면 카드 효과와 소리 정지
-    homeCard.ts dayCard.ts cardImage.ts askFriends.ts returnPath.ts
-                           홈 카드 고르기, 공유할 일일 카드, 공유 카드 PNG(공유 화면에서만 받는다), 내 공유 링크 보내기, 로그인 뒤 보던 공유 카드로 돌아가기
+    homeCard.ts dayCard.ts cardImage.ts askFriends.ts
+                           홈 카드 고르기, 공유할 일일 카드, 공유 카드 PNG(공유 화면에서만 받는다), 내 공유 링크 보내기
+    back.ts                상단 바의 뒤로 버튼이 갈 곳
+    returnPath.ts pendingPick.ts tabOnce.ts useToLogin.ts
+                           로그인 뒤 보던 화면으로 돌아가기, 고른 쪽 되돌리기, 둘이 쓰는 탭 저장(10분, 한 번), 로그인 화면으로 보내기
     assets/sounds/         효과음 파일과 출처(CREDITS.md)
     mock.ts                시안 예시 데이터(짤 카드 미리보기만)
     styles/                tokens.css, global.css
