@@ -5,6 +5,8 @@ import { preloadCapture } from "../cardImage.ts";
 import { ShareImageActions } from "../components/ShareImageActions.tsx";
 import { monthDay } from "../format.ts";
 import { correctBetsText, fetchResult } from "../result.ts";
+import { rememberReturnPath } from "../returnPath.ts";
+import { needsExternalBrowser } from "../shareApi.ts";
 import { CardPreview } from "./CardPreview.tsx";
 import { Logo } from "../components/Logo.tsx";
 import styles from "./ResultCard.module.css";
@@ -24,11 +26,14 @@ export function ResultCard() {
 
 	useEffect(() => {
 		let alive = true;
-		preloadCapture();
+		if (!needsExternalBrowser()) preloadCapture();
 		void fetchResult().then((r) => {
 			if (!alive) return;
 			if (!r.ok) {
-				if (r.error === "unauthorized") return navigate("/login");
+				if (r.error === "unauthorized") {
+					rememberReturnPath("/card/result");
+					return navigate("/login");
+				}
 				return setSource({ kind: r.error === "no_goal" ? "noGoal" : "error" });
 			}
 			setSource(r.view.status === "ready" ? { kind: "ready", result: r.view } : { kind: "pending" });

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { captureCard } from "../cardImage.ts";
-import { shareImage } from "../shareApi.ts";
+import { kakaoExternalUrl } from "../login.ts";
+import { isKakaoTalk, needsExternalBrowser, shareImage } from "../shareApi.ts";
 import { PrimaryButton } from "./PrimaryButton.tsx";
 import styles from "./ShareImageActions.module.css";
 
@@ -18,11 +19,12 @@ type Props = {
 export function ShareImageActions({ target, fileName, alt }: Props) {
 	const [image, setImage] = useState<Image>({ kind: "making" });
 	const [notice, setNotice] = useState<"preview" | "download" | null>(null);
+	const [external, setExternal] = useState(() => needsExternalBrowser());
 	const previewRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		const node = target.current;
-		if (!node) return;
+		if (!node || external) return;
 		let alive = true;
 		let url: string | null = null;
 		captureCard(node).then(
@@ -39,7 +41,7 @@ export function ShareImageActions({ target, fileName, alt }: Props) {
 			alive = false;
 			if (url) URL.revokeObjectURL(url);
 		};
-	}, [target, fileName]);
+	}, [target, fileName, external]);
 
 	useEffect(() => {
 		if (notice === "preview") previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -49,8 +51,22 @@ export function ShareImageActions({ target, fileName, alt }: Props) {
 		if (image.kind !== "ready") return;
 		void shareImage(image.file).then((outcome) => {
 			if (outcome === "download") download(image.url, fileName);
+			if (outcome === "preview" && isKakaoTalk()) return setExternal(true);
 			if (outcome === "preview" || outcome === "download") setNotice(outcome);
 		});
+	}
+
+	if (external) {
+		return (
+			<div className={styles.actions}>
+				<PrimaryButton key="external" onClick={openOutside}>
+					브라우저에서 열어 공유하기
+				</PrimaryButton>
+				<p className={styles.notice} role="status">
+					카카오톡에서는 이미지를 바로 공유할 수 없어요. 열린 브라우저에서 로그인이 필요할 수 있어요.
+				</p>
+			</div>
+		);
 	}
 
 	return (
@@ -80,6 +96,11 @@ export function ShareImageActions({ target, fileName, alt }: Props) {
 			)}
 		</div>
 	);
+}
+
+function openOutside() {
+	const { origin, pathname, search } = window.location;
+	window.location.assign(kakaoExternalUrl(`${origin}${pathname}${search}`));
 }
 
 function download(url: string, fileName: string) {

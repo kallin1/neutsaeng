@@ -4,6 +4,7 @@
  * - POST /api/share/:id/view — 링크를 연 기록 남기기
  */
 import type { MyBetOnShare, ShareView } from "../shared/share.ts";
+import { inAppBrowserOf } from "./login.ts";
 import { apiFetch } from "./session.ts";
 
 export type ShareResult = { ok: true; share: ShareView } | { ok: false; error: string };
@@ -80,6 +81,20 @@ export type ImageShareOutcome = "shared" | "cancelled" | "preview" | "download";
 export interface ImageShareTarget {
 	share?: (data: ShareData) => Promise<void>;
 	canShare?: (data?: ShareData) => boolean;
+}
+
+/** 이미지를 만들기 전에 작은 파일로 미리 물어본다 */
+export function canShareFiles(nav: ImageShareTarget = navigator): boolean {
+	return !!nav.share && !!nav.canShare?.({ files: [new File(["x"], "x.png", { type: "image/png" })] });
+}
+
+export function isKakaoTalk(userAgent: string = navigator.userAgent): boolean {
+	return inAppBrowserOf(userAgent) === "kakaotalk";
+}
+
+/** 카카오톡에서 파일 공유가 안 되면 길게 눌러 저장하는 것도 안 돼서 외부 브라우저로 연다 */
+export function needsExternalBrowser(userAgent: string = navigator.userAgent, nav: ImageShareTarget = navigator): boolean {
+	return isKakaoTalk(userAgent) && !canShareFiles(nav);
 }
 
 /**

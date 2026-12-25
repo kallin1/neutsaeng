@@ -19,10 +19,15 @@ export function loginPath(provider: "kakao" | "google", next?: string): string {
 	return next ? `/auth/${provider}?next=${encodeURIComponent(next)}` : `/auth/${provider}`;
 }
 
+/** 카카오톡이 이 주소를 외부 브라우저로 열게 하는 주소 */
+export function kakaoExternalUrl(url: string): string {
+	return `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`;
+}
+
 export function googleLogin(userAgent: string, origin: string, next?: string): GoogleLogin {
 	const loginUrl = `${origin}${loginPath("google", next)}`;
 	const inApp = inAppBrowserOf(userAgent);
-	if (inApp === "kakaotalk") return { kind: "navigate", url: `kakaotalk://web/openExternal?url=${encodeURIComponent(loginUrl)}` };
+	if (inApp === "kakaotalk") return { kind: "navigate", url: kakaoExternalUrl(loginUrl) };
 	if (inApp === "other") return { kind: "open-external-browser" };
 	return { kind: "navigate", url: loginUrl };
 }

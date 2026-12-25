@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleLogin, inAppBrowserOf, loginErrorMessage, loginPath } from "./login.ts";
+import { googleLogin, inAppBrowserOf, kakaoExternalUrl, loginErrorMessage, loginPath } from "./login.ts";
 
 const ORIGIN = "https://neutsaeng.conoz.workers.dev";
 const CHROME = "Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
@@ -15,6 +15,14 @@ describe("inAppBrowserOf", () => {
 		expect(inAppBrowserOf(ANDROID_WEBVIEW)).toBe("other");
 		expect(inAppBrowserOf(CHROME)).toBeNull();
 		expect(inAppBrowserOf(SAFARI)).toBeNull();
+	});
+});
+
+describe("kakaoExternalUrl", () => {
+	it("쿼리까지 한 값으로 묶는다", () => {
+		expect(kakaoExternalUrl(`${ORIGIN}/card/day?date=2026-12-24`)).toBe(
+			"kakaotalk://web/openExternal?url=https%3A%2F%2Fneutsaeng.conoz.workers.dev%2Fcard%2Fday%3Fdate%3D2026-12-24",
+		);
 	});
 });
 
