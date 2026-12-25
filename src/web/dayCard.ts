@@ -6,6 +6,7 @@ import type { CardsView } from "../shared/cards.ts";
 import { daysBetween } from "../shared/day.ts";
 import type { HomeView } from "../shared/home.ts";
 import type { CopyKind } from "./components/CopyCard.tsx";
+import { memeOf } from "./copyApi.ts";
 
 export interface DayShareCard {
 	judgeDate: string;
@@ -13,6 +14,7 @@ export interface DayShareCard {
 	text: string;
 	/** 실패한 날은 체크가 없어 null */
 	note: string | null;
+	meme?: { memeId: string; top: string; bottom: string };
 	goal: string;
 	/** 참여 며칠째인지 */
 	dayNumber: number;
@@ -20,7 +22,7 @@ export interface DayShareCard {
 	successDays: number;
 }
 
-type CardFace = Pick<DayShareCard, "kind" | "text" | "note">;
+type CardFace = Pick<DayShareCard, "kind" | "text" | "note" | "meme">;
 
 /** 그 판정일 카드. 받은 카드가 없는 날이면 null */
 export function dayShareCardOf(date: string, home: HomeView, cards: CardsView): DayShareCard | null {
@@ -41,7 +43,11 @@ export function dayShareCardOf(date: string, home: HomeView, cards: CardsView): 
 /** 저장된 카드. 없으면 홈 카드가 보여 준 공용 문구(오늘 칭찬, 어제 실패 카드를 못 받았을 때) */
 function cardFaceOf(date: string, home: HomeView, cards: CardsView): CardFace | null {
 	const stored = cards.cards.find((c) => c.judgeDate === date);
-	if (stored) return { kind: stored.copy.kind, text: stored.copy.text, note: stored.copy.kind === "praise" ? stored.note || null : null };
+	if (stored) {
+		const { kind, text } = stored.copy;
+		const meme = memeOf(stored.copy);
+		return { kind, text, note: kind === "praise" ? stored.note || null : null, ...(meme ? { meme } : {}) };
+	}
 	if (date === home.today && home.todayCheck) return fallbackFace("praise", date, home.todayCheck.note || null);
 	if (date === home.yesterday?.judgeDate && home.yesterday.result === "fail") return fallbackFace("roast", date, null);
 	return null;

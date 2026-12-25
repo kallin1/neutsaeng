@@ -4,4 +4,5 @@
 | --- | --- |
 | 진행 상황·남은 작업·일정 | [status.md](status.md) |
 | 모니터링 설정·알림 | [monitoring.md](monitoring.md) |
+| AI 문구 말투 개선 전후 비교 | [copy-tone-report.md](copy-tone-report.md) |
 | 개인정보처리방침(화면 `/privacy` 원본) | [privacy-policy.md](privacy-policy.md) |

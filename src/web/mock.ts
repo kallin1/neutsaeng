@@ -8,7 +8,7 @@ export const cardGoal = {
 	startDate: "2026-12-22",
 };
 
-/** 짤 붙은 카드 두 장 */
+/** 짤 붙은 카드 두 장과 문자 화면 짤 두 장 */
 export const memeCards = [
 	{
 		kind: "praise",
@@ -22,6 +22,20 @@ export const memeCards = [
 		judgeDate: "2026-12-23",
 		meme: { top: "오늘 운동", bottom: "마음속으로 함" },
 		text: "어제 하루를 온전히 휴식에 바친 그 결단력, 존경합니다.",
+		note: null,
+	},
+	{
+		kind: "roast",
+		judgeDate: "2026-12-25",
+		meme: { memeId: "chat-no-reply", top: "24시간째 연락 없네", bottom: "잘 살아" },
+		text: "어제 러닝화가 보낸 마지막 문자예요.",
+		note: null,
+	},
+	{
+		kind: "roast",
+		judgeDate: "2026-12-26",
+		meme: { memeId: "chat-changed-mind", top: "운동 포기하겠습니다", bottom: "운동을 하겠습니다" },
+		text: "1분 만의 은퇴 번복, 운동화도 놀랐어요.",
 		note: null,
 	},
 ] as const;

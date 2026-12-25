@@ -13,7 +13,7 @@ import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
 import { hms, monthDay, seasonDday } from "../format.ts";
 import { checkErrorMessage, saveCheck } from "../check.ts";
-import { fetchTodayCopy, fetchYesterdayCopy, type CopyView } from "../copyApi.ts";
+import { fetchTodayCopy, fetchYesterdayCopy, memeOf, type CopyView } from "../copyApi.ts";
 import { flameOf } from "../flame.ts";
 import { fetchHome } from "../home.ts";
 import { cardKeyOf, homeCardOf, shouldAutoOpen, type HomeCard } from "../homeCard.ts";
@@ -383,6 +383,7 @@ export function Home() {
 					judgeDate={card.judgeDate}
 					text={cardLoading ? null : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate)))}
 					note={card.kind === "praise" ? card.note || null : null}
+					meme={card.copy ? memeOf(card.copy) : undefined}
 					onReveal={() => markRevealed(card.kind, card.judgeDate)}
 					onClose={() => setPopupOpen(false)}
 				/>

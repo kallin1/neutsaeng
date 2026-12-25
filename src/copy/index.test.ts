@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FALLBACK_COPIES, pickFallback } from "./fallback.ts";
 import {
 	commonCopy,
@@ -9,7 +9,7 @@ import {
 	type CopyDeps,
 	type RealtimeCopyInput,
 } from "./index.ts";
-import { COPY_MODEL, MODERATION_MODEL, OPENAI_RESPONSES_URL, REALTIME_REASONING_EFFORT, REALTIME_TIMEOUT_MS } from "./openai.ts";
+import { COPY_MODEL, MODERATION_MODEL, OPENAI_RESPONSES_URL, REALTIME_REASONING_EFFORT, REALTIME_TEMPERATURE, REALTIME_TIMEOUT_MS } from "./openai.ts";
 
 const context: CopyContext = {
 	goal: "매일 기타 연습 20분",
@@ -53,6 +53,14 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+// 말투는 무작위로 고르므로 테스트에서는 주접(hype)으로 고정한다
+beforeEach(() => {
+	vi.spyOn(Math, "random").mockReturnValue(0.99);
+});
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
 describe("generateRealtimeCopy", () => {
 	it("AI 문구가 검사를 통과하면 그대로 쓴다", async () => {
 		const deps = depsWith(aiResponse(praiseJson));
@@ -61,23 +69,22 @@ describe("generateRealtimeCopy", () => {
 	});
 
 	describe("칭찬 스타일", () => {
-		const sentStyle = (deps: ReturnType<typeof depsWith>) =>
-			JSON.parse(JSON.parse(deps.fetch.mock.calls[0]![1]!.body as string).input.at(-1).content).style;
+		const sentTone = (deps: ReturnType<typeof depsWith>) =>
+			JSON.parse(JSON.parse(deps.fetch.mock.calls[0]![1]!.body as string).input.at(-1).content).tone;
 
-		it("정해 둔 스타일로 프롬프트를 만들고 결과에 같은 스타일을 싣는다", async () => {
+		it("정해 둔 스타일에 맞는 말투로 프롬프트를 만들고 결과에 같은 스타일을 싣는다", async () => {
 			for (const style of ["note", "meme"] as const) {
 				const deps = depsWith(aiResponse(praiseJson));
 				const out = await generateRealtimeCopy({ ...realtime, style }, deps);
-				expect(sentStyle(deps)).toBe(style);
+				expect(["meme", "naruto"].includes(sentTone(deps))).toBe(style === "meme");
 				expect(out.copy.style).toBe(style);
 			}
 		});
 
-		it("정해 두지 않으면 서버가 고른 스타일이 프롬프트와 결과에 똑같이 들어간다", async () => {
+		it("정해 두지 않으면 서버가 고른 말투의 스타일이 결과에 들어간다", async () => {
 			const deps = depsWith(aiResponse(praiseJson));
 			const out = await generateRealtimeCopy(realtime, deps);
-			expect(["note", "meme"]).toContain(out.copy.style);
-			expect(sentStyle(deps)).toBe(out.copy.style);
+			expect(out.copy.style).toBe(["meme", "naruto"].includes(sentTone(deps)) ? "meme" : "note");
 		});
 
 		it("한 줄 기록이 없거나 돌려까기면 스타일이 없다", async () => {
@@ -106,6 +113,7 @@ describe("generateRealtimeCopy", () => {
 		expect((init!.headers as Record<string, string>).authorization).toBe("Bearer test-key");
 		expect(init!.signal).toBeInstanceOf(AbortSignal);
 		expect(body.reasoning).toEqual({ effort: REALTIME_REASONING_EFFORT });
+		expect(body.temperature).toBe(REALTIME_TEMPERATURE);
 		expect(body.safety_identifier).toBeUndefined();
 	});
 
@@ -197,8 +205,32 @@ describe("generateRealtimeCopy", () => {
 		expect(output.copy.reason).toBe("bad_output");
 	});
 
-	it("60자를 넘거나 금칙어가 있거나 형식이 틀리면 bad_output", async () => {
-		const long = await generateRealtimeCopy(realtime, depsWith(aiResponse({ text: "가".repeat(61), meme: null })));
+	it("길이 상한은 말투마다 다르다(브로 80자, 나머지 60자)", async () => {
+		const run = async (tone: "hype" | "bro" | "meme", length: number) =>
+			(await generateRealtimeCopy({ ...realtime, tone }, depsWith(aiResponse({ text: "가".repeat(length), meme: null })))).copy.source;
+		expect(await run("bro", 80)).toBe("ai");
+		expect(await run("bro", 81)).toBe("common");
+		expect(await run("hype", 61)).toBe("common");
+		expect(await run("meme", 61)).toBe("common");
+	});
+
+	it("나루토 말투는 길면 버리지 않고 말줄임표 없이 그대로 끊는다", async () => {
+		const out = await generateRealtimeCopy({ ...realtime, tone: "naruto" }, depsWith(aiResponse({ text: "가".repeat(120), meme: null })));
+		expect(out.copy).toMatchObject({ source: "ai", text: "가".repeat(80), style: "meme" });
+	});
+
+	it("문자 화면 짤은 말풍선 두 개가 다 있을 때만 쓴다", async () => {
+		const run = async (meme: unknown) =>
+			(await generateRealtimeCopy({ ...context, kind: "roast", tone: "chat" }, depsWith(aiResponse({ text: "기타가 보낸 문자예요", meme })))).copy;
+		const chat = { memeId: "chat-no-reply", top: "24시간째 연락 없네", bottom: "잘 살아" };
+		expect(await run(chat)).toMatchObject({ source: "ai", meme: chat });
+		expect(await run(null)).toMatchObject({ source: "common", reason: "bad_output" });
+		expect(await run({ ...chat, bottom: "" })).toMatchObject({ source: "common" });
+		expect(await run({ ...chat, memeId: "m1" })).toMatchObject({ source: "common" });
+	});
+
+	it("너무 길거나 금칙어가 있거나 형식이 틀리면 bad_output", async () => {
+		const long = await generateRealtimeCopy(realtime, depsWith(aiResponse({ text: "가".repeat(81), meme: null })));
 		expect(long.copy.reason).toBe("bad_output");
 		const banned = await generateRealtimeCopy(realtime, depsWith(aiResponse({ text: "상금 드려요", meme: null })));
 		expect(banned.copy.reason).toBe("bad_output");
@@ -219,6 +251,8 @@ describe("generatePregenCopies", () => {
 		await generatePregenCopies(context, deps);
 		const body = JSON.parse(deps.fetch.mock.calls[0]![1]!.body as string);
 		expect(body.reasoning).toBeUndefined();
+		// 추론과 함께 보내면 400 으로 거절된다
+		expect(body.temperature).toBeUndefined();
 	});
 
 	it("AI 1번으로 그날의 칭찬과 돌려까기를 함께 받는다", async () => {
@@ -240,7 +274,7 @@ describe("generatePregenCopies", () => {
 		expect(missingRoast).toEqual({ ok: false, reason: "bad_output", aiCalls: 1 });
 		const longRoast = await generatePregenCopies(
 			context,
-			depsWith(aiResponse({ praise: praiseJson, roast: { text: "가".repeat(61), meme: null } })),
+			depsWith(aiResponse({ praise: praiseJson, roast: { text: "가".repeat(81), meme: null } })),
 		);
 		expect(longRoast).toMatchObject({ ok: false, reason: "bad_output" });
 	});

@@ -109,6 +109,52 @@
 	overflow-wrap: anywhere;
 }
 
+/* 문자 화면 짤 */
+.chat {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 14px 12px;
+	margin: 4px 0 14px;
+	background-color: var(--bg);
+	border: var(--border);
+	border-radius: var(--radius-sm);
+}
+
+.chatRow {
+	display: flex;
+	align-items: flex-end;
+	gap: 6px;
+}
+
+.chatMine .chatRow {
+	flex-direction: row-reverse;
+}
+
+.bubble {
+	padding: 8px 12px;
+	border-radius: 16px 16px 16px 4px;
+	background-color: var(--track);
+	color: var(--ink);
+	font-size: var(--fs-body-sm);
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: left;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+.chatMine .bubble {
+	border-radius: 16px 16px 4px;
+	background-color: var(--sub);
+}
+
+.chatTime {
+	flex-shrink: 0;
+	font-size: var(--fs-tiny);
+	color: var(--text-muted);
+}
+
 .meme {
 	position: relative;
 	width: 100%;

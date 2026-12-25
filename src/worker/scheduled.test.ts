@@ -79,6 +79,14 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+// 말투는 무작위로 고르므로 테스트에서는 주접(hype)으로 고정한다
+beforeEach(() => {
+	vi.spyOn(Math, "random").mockReturnValue(0.99);
+});
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
 describe("handleScheduled", () => {
 	it("사전 생성 cron 이면 그날 문구를 만든다", async () => {
 		addCandidate("u1");

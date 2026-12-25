@@ -11,6 +11,12 @@
 export type CopyKind = "praise" | "roast";
 
 /**
+ * 말투. hype: 과한 주접 / bro: 번역투 "헤이 브로" / meme: 인터넷 밈 /
+ * naruto: "미안하다 이거 보여주려고 어그로 끌었다" 장문 패러디(칭찬만) / chat: 문자 화면 짤(돌려까기만)
+ */
+export type CopyTone = "hype" | "bro" | "meme" | "naruto" | "chat";
+
+/**
  * 지금까지의 달성 현황.
  * successDays·streak 은 문구를 쓸 그날의 전날까지 확정된 값이다(그날은 아직 판정 전이라 넣지 않는다).
  */
@@ -62,10 +68,12 @@ export interface RealtimeCopyInput extends CopyContext {
 	fallbackSeed?: number;
 	/** 한 줄 기록이 있는 칭찬의 스타일을 정해 둔다(로컬 개발 도구용). 없으면 서버가 비율대로 고른다. */
 	style?: PraiseStyle;
+	/** 말투를 정해 둔다. 없으면 서버가 비율대로 고른다(style 이 있으면 그에 맞는 말투 중에서). */
+	tone?: CopyTone;
 }
 
 /**
- * 한 줄 기록이 있는 칭찬의 스타일. note: 기록을 중심 재료로 / meme: 기록 대신 밈으로만.
+ * 한 줄 기록이 있는 칭찬의 스타일. 말투에서 정해진다. note: 기록이 중심 재료(주접·브로) / meme: 밈이 중심(밈 말투).
  * 기록이 없거나 칭찬이 아니면 스타일이 없다.
  */
 export type PraiseStyle = "note" | "meme";
@@ -79,7 +87,7 @@ export interface MemeCaption {
 
 /** 문구 한 장의 내용 */
 export interface CopyText {
-	/** 60자 이하 */
+	/** 말투별 상한(limits.ts) 이하 */
 	text: string;
 	/** 짤이 붙는 날만 */
 	meme?: MemeCaption;

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pickFallback } from "./fallback.ts";
 import { fallbackSeed, type CopyContext, type CopyDeps, type CopyResult, type PregenCopyResult } from "./index.ts";
 import {
@@ -51,6 +51,14 @@ function aiDeps(text = "새 칭찬"): CopyDeps & { fetch: ReturnType<typeof vi.f
 		aiAllowed: true,
 	};
 }
+
+// 말투는 무작위로 고르므로 테스트에서는 주접(hype)으로 고정한다
+beforeEach(() => {
+	vi.spyOn(Math, "random").mockReturnValue(0.99);
+});
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe("progressOf", () => {
 	it("등록한 날이 1일째, 참여 일수는 시작~끝 포함", () => {

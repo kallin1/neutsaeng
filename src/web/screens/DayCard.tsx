@@ -66,12 +66,13 @@ export function DayCard() {
 					goal={card.goal}
 					text={card.text}
 					note={card.note}
+					meme={card.meme}
 				/>
 			</ShareCardFrame>
 			<ShareImageActions
 				target={frameRef}
 				fileName={`neutsaeng-day-${card.judgeDate}.png`}
-				alt={`늦생 ${label}, 이날은 ${result}: ${card.text}`}
+				alt={`늦생 ${label}, 이날은 ${result}: ${card.meme ? `${card.meme.top} / ${card.meme.bottom}. ` : ""}${card.text}`}
 			/>
 		</CardPreview>
 	);

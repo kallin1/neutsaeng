@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TONE_EXAMPLES } from "./examples.ts";
 import { FALLBACK_COPIES } from "./fallback.ts";
+import { MAX_COPY_LENGTH, MAX_LENGTH_BY_TONE } from "./limits.ts";
 import { isCaptionAllowed, isCopyTextAllowed, isDangerousGoal, isInputAllowed, isNameAllowed } from "./filter.ts";
 import { readModeration, readOutputText } from "./openai.ts";
 import { resultComment } from "./result.ts";
@@ -81,6 +82,10 @@ describe("금칙어 검사", () => {
 		expect(isCopyTextAllowed("연속 6일째, 대단해요")).toBe(true);
 	});
 
+	it("화면이 쓰는 최대 길이는 가장 긴 말투의 상한과 같다", () => {
+		expect(MAX_COPY_LENGTH).toBe(Math.max(...Object.values(MAX_LENGTH_BY_TONE)));
+	});
+
 	it("자막은 20자 이하", () => {
 		expect(isCaptionAllowed("")).toBe(true);
 		expect(isCaptionAllowed("가".repeat(21))).toBe(false);
@@ -88,7 +93,15 @@ describe("금칙어 검사", () => {
 
 	it("공용 문구와 톤 예시는 모두 출력 검사를 통과한다", () => {
 		for (const t of [...FALLBACK_COPIES.praise, ...FALLBACK_COPIES.roast]) expect(isCopyTextAllowed(t), t).toBe(true);
-		for (const t of [...TONE_EXAMPLES.praise, ...TONE_EXAMPLES.roast]) expect(isCopyTextAllowed(t), t).toBe(true);
+		for (const tone of ["hype", "bro", "meme", "naruto", "chat"] as const) {
+			const { praise, roast } = TONE_EXAMPLES[tone];
+			// 나루토는 상한보다 길게 쓰게 하고 서버가 자른다
+			const max = tone === "naruto" ? Infinity : MAX_LENGTH_BY_TONE[tone];
+			for (const { text, chat } of [...praise, ...roast]) {
+				expect(isCopyTextAllowed(text, max), text).toBe(true);
+				if (chat) for (const line of [chat.top, chat.bottom]) expect(isCaptionAllowed(line), line).toBe(true);
+			}
+		}
 	});
 });
 
