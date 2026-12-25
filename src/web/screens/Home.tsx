@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
@@ -16,10 +16,9 @@ import { checkErrorMessage, saveCheck } from "../check.ts";
 import { fetchTodayCopy, fetchYesterdayCopy, type CopyView } from "../copyApi.ts";
 import { flameOf } from "../flame.ts";
 import { fetchHome } from "../home.ts";
-import { homeCardOf, type HomeCard } from "../homeCard.ts";
+import { cardKeyOf, homeCardOf, shouldAutoOpen, type HomeCard } from "../homeCard.ts";
 import { fetchResult } from "../result.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
-import { primeRevealSound } from "../sound.ts";
 import { Logo } from "../components/Logo.tsx";
 import { ManualCopy } from "../components/ManualCopy.tsx";
 import styles from "./Home.module.css";
@@ -35,9 +34,6 @@ type Today = { done: false } | { done: true; note: string };
 
 /** 시즌이 끝난 뒤 결과 집계 상태. 못 받았으면 결과 카드가 다시 알려 주므로 ready 로 둔다. */
 type ResultStatus = "loading" | "pending" | "ready";
-
-/** 열린 AI 팝업. pressed: 사용자가 누른 직후에 열렸는지(소리는 그때만) */
-type Popup = { pressed: boolean } | null;
 
 const DAY_ICON: Record<string, string> = { success: "✓", fail: "✕", today: "·", left: "·" };
 const DAY_STATE: Record<string, string> = { success: "성공", fail: "실패", today: "오늘", left: "남은 날" };
@@ -57,7 +53,8 @@ export function Home() {
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [pop, setPop] = useState(0);
-	const [popup, setPopup] = useState<Popup>(null);
+	const [popupOpen, setPopupOpen] = useState(false);
+	const shownCardKey = useRef<string | null>(null);
 	const [betsOpen, setBetsOpen] = useState(false);
 	const toLogin = useCallback(() => void navigate("/login"), [navigate]);
 	const askFriends = useAskFriends(source.kind === "ready" ? source.goal.text : "", source.kind === "ready" ? source.home.shareId : null);
@@ -131,19 +128,18 @@ export function Home() {
 		if (msLeft <= 0) window.location.reload();
 	}, [msLeft]);
 
-	// 이 기기에서 아직 안 본 카드(어제 돌려까기 등)는 들어오자마자 팝업으로 한 번 띄운다(문구가 오기 전엔 두구두구). 누른 게 아니라 소리는 없다
+	// 이 기기에서 아직 안 연 카드(어제 돌려까기 등)는 들어오자마자 팝업으로 한 번 띄운다
 	const cardKind = card?.kind;
 	const cardDate = card?.judgeDate;
 	useEffect(() => {
-		if (!cardKind || !cardDate || popup || isRevealed(cardKind, cardDate)) return;
-		markRevealed(cardKind, cardDate);
-		setPopup({ pressed: false });
-	}, [cardKind, cardDate, popup]);
+		if (!cardKind || !cardDate) return;
+		const cardKey = cardKeyOf({ kind: cardKind, judgeDate: cardDate });
+		if (shouldAutoOpen({ cardKey, shownKey: shownCardKey.current, popupOpen, revealed: isRevealed(cardKind, cardDate) })) setPopupOpen(true);
+		if (popupOpen) shownCardKey.current = cardKey;
+	}, [cardKind, cardDate, popupOpen]);
 
 	async function complete() {
 		if (saving) return;
-		// 문구는 몇 초 뒤에 오므로 누른 지금 소리를 깨워 둔다
-		primeRevealSound("praise");
 		setSaving(true);
 		setNotice(null);
 		const result = await saveCheck(note.trim());
@@ -152,13 +148,10 @@ export function Home() {
 			if (result.error === "unauthorized") return navigate("/login");
 			return setNotice(checkErrorMessage(result.error));
 		}
-		const judgeDate = ready?.home.today;
 		setToday({ done: true, note: result.check.note ?? "" });
 		setPop((n) => n + 1);
-		// 문구가 올 때까지 팝업은 두구두구로 기다렸다가 한 번에 공개한다
-		if (judgeDate) markRevealed("praise", judgeDate);
 		setLoadingToday(true);
-		setPopup({ pressed: true });
+		setPopupOpen(true);
 		// 체크 저장과 별도 요청. 실패하거나 10초(COPY_WAIT_MS)를 넘기면 공용 문구.
 		const copy = await fetchTodayCopy();
 		setLoadingToday(false);
@@ -347,15 +340,8 @@ export function Home() {
 			</section>
 
 			<nav className={styles.links} aria-label="더 보기">
-				{card && !popup && (
-					<button
-						type="button"
-						className={styles.link}
-						onClick={() => {
-							primeRevealSound(card.kind);
-							setPopup({ pressed: true });
-						}}
-					>
+				{card && !popupOpen && (
+					<button type="button" className={styles.link} onClick={() => setPopupOpen(true)}>
 						{card.title === "오늘의 카드" ? "오늘" : "어제"}의 {card.kind === "praise" ? "칭찬" : "돌려까기"} 다시 보기
 					</button>
 				)}
@@ -384,15 +370,15 @@ export function Home() {
 				/>
 			)}
 
-			{card && popup && (
+			{card && popupOpen && (
 				<AiPopup
-					key={`${card.kind}:${card.judgeDate}`}
+					key={cardKeyOf(card)}
 					kind={card.kind}
 					judgeDate={card.judgeDate}
 					text={cardLoading ? null : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate)))}
 					note={card.kind === "praise" ? card.note || null : null}
-					pressed={popup.pressed}
-					onClose={() => setPopup(null)}
+					onReveal={() => markRevealed(card.kind, card.judgeDate)}
+					onClose={() => setPopupOpen(false)}
 				/>
 			)}
 		</main>

@@ -47,16 +47,6 @@ function contextInGesture(): AudioContext | null {
 	}
 }
 
-/**
- * 누른 그 순간(클릭 처리 안)에 소리를 깨우고 파일을 받아 둔다. 문구를 기다렸다가 나중에 playRevealSound 를 불러도 소리가 난다
- * (한 번 깨운 AudioContext 는 계속 쓸 수 있다)
- */
-export function primeRevealSound(kind: CopyKind): void {
-	if (!isSoundOn()) return;
-	contextInGesture();
-	preloadRevealSound(kind);
-}
-
 let playback = new AbortController();
 
 /** 나는 소리를 멈추고, 받는 중이거나 예약한 소리도 취소한다. 다음 재생에는 영향이 없다 */
