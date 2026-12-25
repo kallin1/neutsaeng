@@ -38,7 +38,7 @@
 .emoji {
 	font-size: 46px;
 	line-height: 1;
-	margin-bottom: 12px;
+	margin-bottom: 18px;
 	display: block;
 }
 
@@ -79,9 +79,24 @@
 	flex: 1;
 }
 
-/* 짧은 카드는 남은 높이의 가운데에 둔다 */
-.body {
-	margin: auto 0;
+/* 남은 높이를 모두 가져가고 제목과 글을 묶어 그 가운데에 둔다 */
+.words {
+	flex: 1 0 auto;
+	display: grid;
+	align-items: center;
+}
+
+.words > * {
+	grid-area: 1 / 1;
+}
+
+/* 기록이 없어도 글 아래 여백이 이모지 아래(18px)와 같아야 가운데로 보인다 */
+.even .msg:last-child {
+	margin-bottom: 18px;
+}
+
+.longest {
+	visibility: hidden;
 }
 
 .goal {

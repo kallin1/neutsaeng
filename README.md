@@ -92,8 +92,8 @@ src/
     confetti.ts revealSound.ts
                            칭찬 컨페티·효과음 재생 (처음 쓸 때 받는다)
     useStopReveal.ts       화면을 벗어나면 카드 효과와 소리 정지
-    homeCard.ts dayCard.ts cardImage.ts askFriends.ts
-                           홈 카드 고르기, 공유할 일일 카드, 공유 카드 PNG(공유 화면에서만 받는다), 내 공유 링크 보내기
+    homeCard.ts dayCard.ts cardImage.ts askFriends.ts returnPath.ts
+                           홈 카드 고르기, 공유할 일일 카드, 공유 카드 PNG(공유 화면에서만 받는다), 내 공유 링크 보내기, 로그인 뒤 보던 공유 카드로 돌아가기
     assets/sounds/         효과음 파일과 출처(CREDITS.md)
     mock.ts                시안 예시 데이터(짤 카드 미리보기만)
     styles/                tokens.css, global.css

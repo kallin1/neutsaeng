@@ -15,6 +15,17 @@ export interface HomeCard {
 	note: string | null;
 }
 
+/** 카드 한 장을 가리키는 이름 */
+export const cardKeyOf = (card: Pick<HomeCard, "kind" | "judgeDate">): string => `${card.kind}:${card.judgeDate}`;
+
+/**
+ * 카드 팝업을 저절로 띄울지. 이 기기에서 연 적 없는 카드를 홈에 들어올 때마다 한 번 띄운다.
+ * shownKey(이번 화면에서 이미 띄운 카드)가 없으면 열지 않고 닫은 카드나 저장소를 못 쓰는 기기에서 닫자마자 다시 뜬다
+ */
+export function shouldAutoOpen(input: { cardKey: string; shownKey: string | null; popupOpen: boolean; revealed: boolean }): boolean {
+	return !input.popupOpen && !input.revealed && input.shownKey !== input.cardKey;
+}
+
 export function homeCardOf(input: {
 	today: string;
 	todayDone: boolean;
