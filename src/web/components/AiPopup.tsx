@@ -42,9 +42,12 @@ export function AiPopup({ kind, judgeDate, text, note, onReveal, onClose }: Prop
 	const ready = text !== null;
 	const waiting = WAITING[kind];
 
-	// 카드에 바로 포커스를 주면 테두리가 오류처럼 보여 팝업이 받는다.
+	// 카드에 바로 포커스를 주면 테두리가 오류처럼 보여 팝업이 받는다. 뒤 화면은 inert 로 막아 Tab 이 빠져나가지 않게 한다
 	useEffect(() => {
+		const root = document.getElementById("root");
+		root?.toggleAttribute("inert", true);
 		dialogRef.current?.focus({ preventScroll: true });
+		return () => void root?.toggleAttribute("inert", false);
 	}, []);
 
 	// 기다리는 동안 줄을 바꾼다

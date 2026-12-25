@@ -55,6 +55,7 @@ export function Home() {
 	const [pop, setPop] = useState(0);
 	const [popupOpen, setPopupOpen] = useState(false);
 	const shownCardKey = useRef<string | null>(null);
+	const reopenRef = useRef<HTMLButtonElement>(null);
 	const [betsOpen, setBetsOpen] = useState(false);
 	const toLogin = useCallback(() => void navigate("/login"), [navigate]);
 	const askFriends = useAskFriends(source.kind === "ready" ? source.goal.text : "", source.kind === "ready" ? source.home.shareId : null);
@@ -137,6 +138,11 @@ export function Home() {
 		if (shouldAutoOpen({ cardKey, shownKey: shownCardKey.current, popupOpen, revealed: isRevealed(cardKind, cardDate) })) setPopupOpen(true);
 		if (popupOpen) shownCardKey.current = cardKey;
 	}, [cardKind, cardDate, popupOpen]);
+
+	// 팝업을 연 버튼은 그사이 사라지거나 꺼져서, 닫으면 다시 보기로 포커스를 돌려준다
+	useEffect(() => {
+		if (!popupOpen && shownCardKey.current) reopenRef.current?.focus({ preventScroll: true });
+	}, [popupOpen]);
 
 	async function complete() {
 		if (saving) return;
@@ -341,7 +347,7 @@ export function Home() {
 
 			<nav className={styles.links} aria-label="더 보기">
 				{card && !popupOpen && (
-					<button type="button" className={styles.link} onClick={() => setPopupOpen(true)}>
+					<button ref={reopenRef} type="button" className={styles.link} onClick={() => setPopupOpen(true)}>
 						{card.title === "오늘의 카드" ? "오늘" : "어제"}의 {card.kind === "praise" ? "칭찬" : "돌려까기"} 다시 보기
 					</button>
 				)}
