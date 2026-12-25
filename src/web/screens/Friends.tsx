@@ -14,6 +14,7 @@ import { Screen } from "../components/Screen.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchFriends, friendStatus, hasRevealCandidates, revealErrorMessage, revealGoal } from "../friends.ts";
 import { fetchGoal } from "../goal.ts";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./Friends.module.css";
 
 const DOT_TEXT: Record<DayState, string> = { success: "성공", fail: "실패", today: "오늘", left: "남음", before: "시작 전" };
@@ -26,7 +27,7 @@ type Source =
 
 /** 친구들: 공유 링크로 오간 사람(내가 목표를 볼 수 있는 사람과 나에게 베팅한 사람) */
 export function Friends() {
-	const navigate = useNavigate();
+	const toLogin = useToLogin();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 	const [reload, setReload] = useState(0);
 	const [revealing, setRevealing] = useState(false);
@@ -37,13 +38,13 @@ export function Friends() {
 		void Promise.all([fetchFriends(), fetchGoal()]).then(([friends, goal]) => {
 			if (!alive) return;
 			if (friends.ok) return setSource({ kind: "ready", view: friends.view, hasGoal: goal.ok });
-			if (friends.error === "unauthorized") return navigate("/login");
+			if (friends.error === "unauthorized") return toLogin();
 			setSource({ kind: "error" });
 		});
 		return () => {
 			alive = false;
 		};
-	}, [navigate, reload]);
+	}, [toLogin, reload]);
 
 	const onRevealed = (count: number) => {
 		setRevealing(false);

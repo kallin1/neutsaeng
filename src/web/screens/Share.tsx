@@ -20,13 +20,15 @@ import { SocialButton } from "../components/SocialButton.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { BackButton, BarLogo, TopBar } from "../components/TopBar.tsx";
 import { googleLogin, loginPath } from "../login.ts";
+import { rememberPick, takePick } from "../pendingPick.ts";
+import { forgetReturnPath } from "../returnPath.ts";
 import { canStart, fetchShare, recordShareView, startDaysLeft, type ShareVisit } from "../shareApi.ts";
 import styles from "./Share.module.css";
 
-/** visit: 보는 사람과 내 베팅. 받기 전이면 null 이고, 그동안 사람마다 다른 버튼은 그리지 않는다 */
+/** visit: 보는 사람과 내 베팅. 받기 전이면 null 이고, 그동안 사람마다 다른 버튼은 그리지 않는다. picked: 로그인하러 가기 전에 고른 쪽 */
 type Source =
 	| { kind: "loading" }
-	| { kind: "real"; share: ShareView; visit: ShareVisit | null }
+	| { kind: "real"; share: ShareView; visit: ShareVisit | null; picked: BetPick | null }
 	| { kind: "missing" }
 	| { kind: "error" };
 
@@ -48,9 +50,11 @@ export function Share() {
 			if (!alive) return;
 			if (r.ok) {
 				void visiting.then((visit) => {
-					if (alive) setSource({ kind: "real", share: r.share, visit });
+					if (!alive) return;
+					const picked = takePick(id, visit, isBetOpen(r.share.today, r.share.betDeadlineDate));
+					setSource({ kind: "real", share: r.share, visit, picked });
 				});
-				return setSource({ kind: "real", share: r.share, visit: null });
+				return setSource({ kind: "real", share: r.share, visit: null, picked: null });
 			}
 			setSource(r.error === "not_found" ? { kind: "missing" } : { kind: "error" });
 		});
@@ -137,7 +141,7 @@ export function Share() {
 				(visit.viewer === "owner" ? (
 					<OwnerBets shareId={id} share={source.share} />
 				) : (
-					<RealBet shareId={id} share={source.share} visit={visit} />
+					<RealBet shareId={id} share={source.share} visit={visit} picked={source.picked} />
 				))}
 			{aboutOpen && <AboutPopup onClose={() => setAboutOpen(false)} />}
 		</Screen>
@@ -214,7 +218,7 @@ function OwnerBets({ shareId, share }: { shareId: string; share: ShareView }) {
 	);
 }
 
-function RealBet({ shareId, share, visit }: { shareId: string; share: ShareView; visit: ShareVisit }) {
+function RealBet({ shareId, share, visit, picked }: { shareId: string; share: ShareView; visit: ShareVisit; picked: BetPick | null }) {
 	const [counts, setCounts] = useState(share.betCounts);
 	const [saved, setSaved] = useState(visit.myBet);
 	const [closed, setClosed] = useState(!isBetOpen(share.today, share.betDeadlineDate));
@@ -246,8 +250,9 @@ function RealBet({ shareId, share, visit }: { shareId: string; share: ShareView;
 			name={share.displayName}
 			counts={counts}
 			saved={saved}
+			picked={picked}
 			place={place}
-			next={`/s/${shareId}`}
+			shareId={shareId}
 			goalChanged={changed}
 			showStart={startDays !== null}
 			deadlineNote={`마감 전까지 바꿀 수 있어요 · ${betDeadlineText(share.betDeadlineDate)} 마감`}
@@ -263,9 +268,10 @@ interface BetOpenProps {
 	counts: BetCounts;
 	/** 내가 지금 건 쪽 */
 	saved: BetPick | null;
+	/** 로그인하러 가기 전에 고른 쪽 */
+	picked: BetPick | null;
 	place: (pick: BetPick) => Promise<PlaceOutcome>;
-	/** 로그인 뒤 돌아올 공유 페이지 */
-	next: string;
+	shareId: string;
 	/** 고치기 전 목표에만 걸었음 */
 	goalChanged: boolean;
 	/** "나도 해보기"를 보일지 */
@@ -274,8 +280,8 @@ interface BetOpenProps {
 }
 
 /** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 비율을 보여 주고 다른 쪽을 고르면 "이걸로 바꾼다". */
-function BetOpen({ name, counts, saved, place, next, goalChanged, showStart, deadlineNote }: BetOpenProps) {
-	const [pick, setPick] = useState<BetPick | null>(saved);
+function BetOpen({ name, counts, saved, picked, place, shareId, goalChanged, showStart, deadlineNote }: BetOpenProps) {
+	const [pick, setPick] = useState<BetPick | null>(saved ?? picked);
 	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
@@ -291,10 +297,17 @@ function BetOpen({ name, counts, saved, place, next, goalChanged, showStart, dea
 		else if (outcome !== "saved") setNotice(outcome.notice);
 	};
 	// OAuth 는 제공자 화면을 거쳐 돌아오므로 fetch 가 아니라 페이지를 이동한다.
-	const kakao = () => window.location.assign(loginPath("kakao", next));
+	const next = `/s/${shareId}`;
+	const goLogin = (url: string) => {
+		if (pick) rememberPick(shareId, pick);
+		// 이 화면으로 돌아오므로 전에 보던 화면은 잊는다
+		forgetReturnPath();
+		window.location.assign(url);
+	};
+	const kakao = () => goLogin(loginPath("kakao", next));
 	const google = () => {
 		const target = googleLogin(navigator.userAgent, window.location.origin, next);
-		if (target.kind === "navigate") window.location.assign(target.url);
+		if (target.kind === "navigate") goLogin(target.url);
 		else setNotice("이 앱 안의 브라우저에서는 Google 로그인이 막혀 있어요. 메뉴에서 '다른 브라우저로 열기'를 눌러 주세요.");
 	};
 

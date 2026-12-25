@@ -12,6 +12,7 @@ import { BetDeadlineBox, BetPickChip, BetStats } from "../components/BetParts.ts
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchHome } from "../home.ts";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./MyBets.module.css";
 
 type Source =
@@ -30,6 +31,7 @@ interface BetsPage {
 /** 나한테 건 베팅: 친구들이 내 목표에 건 결과 목록 */
 export function MyBets() {
 	const navigate = useNavigate();
+	const toLogin = useToLogin();
 	const name = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 	const askFriends = useAskFriends(source.kind === "real" ? source.goal.text : "", source.kind === "real" ? source.home.shareId : null);
@@ -40,13 +42,13 @@ export function MyBets() {
 			if (!alive) return;
 			if (home.ok && home.home.goal && bets.ok) return setSource({ kind: "real", home: home.home, goal: home.home.goal, bets: bets.bets });
 			if (home.ok && !home.home.goal) return navigate("/goal", { replace: true });
-			if ((!home.ok && home.error === "unauthorized") || (!bets.ok && bets.error === "unauthorized")) return navigate("/login");
+			if ((!home.ok && home.error === "unauthorized") || (!bets.ok && bets.error === "unauthorized")) return toLogin();
 			setSource({ kind: "error" });
 		});
 		return () => {
 			alive = false;
 		};
-	}, [navigate]);
+	}, [navigate, toLogin]);
 
 	const bar = <TopBar left={<BackButton fallback="/home" />} />;
 	if (source.kind === "loading") return <Screen label="나한테 건 베팅" bar={bar}>{null}</Screen>;

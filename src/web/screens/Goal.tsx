@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
 import type { AccountView } from "../../shared/me.ts";
 import { isSharePath, previousPath } from "../back.ts";
@@ -8,6 +8,7 @@ import { FieldHint, TextField } from "../components/TextField.tsx";
 import { BackButton, BarLogo, MenuButton, TopBar } from "../components/TopBar.tsx";
 import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
 import { nameErrorMessage, updateDisplayName } from "../me.ts";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./Goal.module.css";
 
 /** 추천 칩 */
@@ -15,6 +16,7 @@ const GOAL_CHIPS = ["하루 30분 운동", "책 20쪽 읽기", "물 2리터 마�
 
 export function Goal() {
 	const navigate = useNavigate();
+	const toLogin = useToLogin();
 	// 서버에 저장된 이름으로 시작한다.
 	const savedName = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
 	const revalidator = useRevalidator();
@@ -25,8 +27,6 @@ export function Goal() {
 	// 이미 목표가 있는지 확인하기 전에는 입력 화면을 그리지 않는다(있으면 홈으로 보낸다).
 	const [checking, setChecking] = useState(true);
 	const [fromShare] = useState(() => isSharePath(previousPath()));
-	// 이 화면을 남기면 로그인 화면의 ← 가 보던 공유 화면으로 가지 못한다
-	const toLogin = useCallback(() => void navigate("/login", { replace: true }), [navigate]);
 
 	useEffect(() => {
 		let active = true;

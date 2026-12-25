@@ -91,6 +91,12 @@ describe("loadAccount", () => {
 		await logout();
 		expect(await loadAccount()).toBeNull();
 	});
+
+	it("액세스 쿠키가 만료됐어도 갱신되면 로그인한 사람, 갱신도 안 되면 아니다", async () => {
+		stubFetch({ "/api/me": [401, 200, 401], "/auth/refresh": [200, 401] });
+		expect(await loadAccount()).not.toBeNull();
+		expect(await loadAccount()).toBeNull();
+	});
 });
 
 describe("withdraw", () => {
@@ -106,5 +112,96 @@ describe("withdraw", () => {
 		expect(await withdraw()).toBe(false);
 		vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
 		expect(await withdraw()).toBe(false);
+	});
+});
+
+describe("탭 여러 개", () => {
+	type Session = typeof import("./session.ts");
+
+	/** 탭마다 모듈을 따로 읽는다. 쿠키와 잠금은 함께 쓴다 */
+	async function openTab(): Promise<Session> {
+		vi.resetModules();
+		return import("./session.ts");
+	}
+
+	/** 한 번 쓰면 없어지는 리프레시 토큰. 요청은 보낼 때의 쿠키를 싣고, 진 쪽의 응답은 쿠키를 지운다 */
+	function stubServer() {
+		const jar = { access: "", refresh: "r0" };
+		const usable = new Set(["r0"]);
+		let issued = 0;
+		const refreshes: number[] = [];
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+			const path = String(input);
+			const sent = { ...jar };
+			await new Promise((resolve) => setTimeout(resolve, 5));
+			if (path === "/auth/logout") {
+				usable.delete(sent.refresh);
+				Object.assign(jar, { access: "", refresh: "" });
+				return Response.json({ ok: true });
+			}
+			if (path === "/auth/refresh") {
+				const ok = usable.delete(sent.refresh);
+				if (ok) usable.add(`r${++issued}`);
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				Object.assign(jar, ok ? { access: "a", refresh: `r${issued}` } : { access: "", refresh: "" });
+				refreshes.push(ok ? 200 : 401);
+				return Response.json({ ok }, { status: ok ? 200 : 401 });
+			}
+			return Response.json({ ok: true, user: { displayName: "참여자" } }, { status: sent.access ? 200 : 401 });
+		});
+		return { jar, refreshes };
+	}
+
+	/** 이름이 같은 요청을 순서대로 실행하는 navigator.locks */
+	function stubLocks() {
+		let last: Promise<unknown> = Promise.resolve();
+		const request = (_name: string, _options: unknown, run: () => Promise<unknown>) => {
+			const mine = last.then(run);
+			last = mine.catch(() => undefined);
+			return mine;
+		};
+		vi.stubGlobal("navigator", { locks: { request } });
+	}
+
+	it("동시에 갱신해도 뒤에 온 탭이 새 쿠키로 갱신해 둘 다 로그인이 남는다", async () => {
+		stubLocks();
+		const { jar, refreshes } = stubServer();
+		const [a, b] = [await openTab(), await openTab()];
+		const results = await Promise.all([a.fetchMe(), b.fetchMe()]);
+		expect(results.map((r) => r.ok)).toEqual([true, true]);
+		expect(refreshes).toEqual([200, 200]);
+		expect(jar).toEqual({ access: "a", refresh: "r2" });
+	});
+
+	it("다른 탭이 갱신하는 동안 로그아웃해도 로그아웃된 채로 남는다", async () => {
+		stubLocks();
+		const { jar } = stubServer();
+		const [a, b] = [await openTab(), await openTab()];
+		await Promise.all([a.refreshSession(), b.logout()]);
+		expect(jar).toEqual({ access: "", refresh: "" });
+	});
+
+	it("잠금이 없는 브라우저는 바로 보낸다", async () => {
+		vi.stubGlobal("navigator", {});
+		stubServer();
+		expect(await (await openTab()).refreshSession()).toBe(true);
+	});
+
+	it("다른 탭이 잠금을 놓지 않으면 5초 뒤 한 번만 보낸다", async () => {
+		vi.useFakeTimers();
+		try {
+			const request = (_name: string, { signal }: { signal: AbortSignal }) =>
+				new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+			vi.stubGlobal("navigator", { locks: { request } });
+			const fetch = stubFetch({ "/auth/refresh": [200] });
+			const refreshed = (await openTab()).refreshSession();
+			await vi.advanceTimersByTimeAsync(4999);
+			expect(fetch).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(1);
+			expect(await refreshed).toBe(true);
+			expect(fetch).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

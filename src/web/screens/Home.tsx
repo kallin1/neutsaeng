@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
@@ -21,6 +21,7 @@ import { fetchResult } from "../result.ts";
 import { isRevealed, markRevealed } from "../reveal.ts";
 import { ManualCopy } from "../components/ManualCopy.tsx";
 import { BarLogo, MenuButton, TopBar } from "../components/TopBar.tsx";
+import { useToLogin } from "../useToLogin.ts";
 import styles from "./Home.module.css";
 
 /** 마감 4시간 전(= 한국 시간 밤 12시)부터는 재촉 문구를 보여준다. */
@@ -57,7 +58,7 @@ export function Home() {
 	const shownCardKey = useRef<string | null>(null);
 	const reopenRef = useRef<HTMLButtonElement>(null);
 	const [betsOpen, setBetsOpen] = useState(false);
-	const toLogin = useCallback(() => void navigate("/login"), [navigate]);
+	const toLogin = useToLogin();
 	const askFriends = useAskFriends(source.kind === "ready" ? source.goal.text : "", source.kind === "ready" ? source.home.shareId : null);
 	// 직접 복사할 주소는 누른 버튼 쪽에만 보여준다
 	const [askedIn, setAskedIn] = useState<"panel" | "popup">("panel");
@@ -69,7 +70,7 @@ export function Home() {
 		void fetchHome().then(async (r) => {
 			if (!alive) return;
 			if (!r.ok) {
-				if (r.error === "unauthorized") return navigate("/login");
+				if (r.error === "unauthorized") return toLogin();
 				return setSource({ kind: "error" });
 			}
 			const { home } = r;
@@ -103,13 +104,13 @@ export function Home() {
 		async function loadResult() {
 			const result = await fetchResult();
 			if (!alive) return;
-			if (!result.ok && result.error === "unauthorized") return navigate("/login");
+			if (!result.ok && result.error === "unauthorized") return toLogin();
 			setResultStatus(result.ok && result.view.status === "pending" ? "pending" : "ready");
 		}
 		return () => {
 			alive = false;
 		};
-	}, [navigate]);
+	}, [navigate, toLogin]);
 
 	const ready = source.kind === "ready" ? source : null;
 	const msLeft = ready ? deadlineOf(ready.home.today).getTime() - now.getTime() : Infinity;
@@ -151,7 +152,7 @@ export function Home() {
 		const result = await saveCheck(note.trim());
 		setSaving(false);
 		if (!result.ok) {
-			if (result.error === "unauthorized") return navigate("/login");
+			if (result.error === "unauthorized") return toLogin();
 			return setNotice(checkErrorMessage(result.error));
 		}
 		setToday({ done: true, note: result.check.note ?? "" });
