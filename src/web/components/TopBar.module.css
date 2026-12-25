@@ -18,6 +18,13 @@
 	gap: 6px;
 }
 
+.logoLink {
+	display: flex;
+	align-items: center;
+	min-width: 44px;
+	height: 44px;
+}
+
 .logo {
 	font-size: 22px;
 }

@@ -49,7 +49,8 @@ export function Goal() {
 		navigate("/start");
 	};
 
-	const bar = <TopBar left={fromShare ? <BackButton fallback="/home" /> : <BarLogo />} right={<MenuButton />} />;
+	// 목표가 없으면 홈이 다시 이 화면으로 보내 쓰던 목표가 지워진다. 로고를 눌러도 제자리에 둔다
+	const bar = <TopBar left={fromShare ? <BackButton fallback="/home" /> : <BarLogo to="/goal" />} right={<MenuButton />} />;
 	if (checking) return <Screen label="목표 등록" bar={bar}>{null}</Screen>;
 
 	return (
