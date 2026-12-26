@@ -3,6 +3,7 @@
  */
 import type { AccountView } from "../shared/me.ts";
 import { forgetPick } from "./pendingPick.ts";
+import { forgetShare } from "./pendingShare.ts";
 import { forgetReturnPath } from "./returnPath.ts";
 
 let refreshing: Promise<boolean> | null = null;
@@ -84,11 +85,12 @@ export async function loadAccount(): Promise<AccountView | null> {
 	return knownAccount;
 }
 
-/** 직접 나간 사람은 다시 로그인해도 보던 화면이나 고른 쪽으로 돌아가지 않는다 */
+/** 직접 나간 사람은 다시 로그인해도 보던 화면이나 고른 쪽, 공유하려던 친구로 돌아가지 않는다 */
 function leave(): void {
 	knownAccount = null;
 	forgetReturnPath();
 	forgetPick();
+	forgetShare();
 }
 
 /** 이름 저장에 성공하면 기억한 값도 바꾼다. 바로 뒤 revalidate 가 실패해도 새 이름이 보이게. */
