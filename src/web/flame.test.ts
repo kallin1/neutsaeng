@@ -18,6 +18,21 @@ describe("flameOf", () => {
 		}
 	});
 
+	it("6일 참여면 성공할 때마다 문구가 바뀐다", () => {
+		expect(new Set([0, 1, 2, 3, 4, 5, 6].map((n) => flameOf(n, 6).copy)).size).toBe(7);
+		expect(flameOf(5, 6).copy).toContain("직전");
+	});
+
+	it("참여 기간이 며칠이든 올클리어 문구는 전부 성공했을 때만, 첫 문구는 0일일 때만 나온다", () => {
+		for (let joined = 1; joined <= 9; joined++) {
+			for (let n = 0; n <= joined; n++) {
+				const { copy } = flameOf(n, joined);
+				expect(copy.includes("올클리어")).toBe(n === joined);
+				expect(copy.includes("아직 불씨가")).toBe(n === 0);
+			}
+		}
+	});
+
 	it("배지는 성공 비율, 전부 성공이면 올클리어", () => {
 		expect(flameOf(0, 6).badge).toBe("0% 타오르는 중");
 		expect(flameOf(3, 6)).toMatchObject({ percent: 50, badge: "50% 타오르는 중" });
