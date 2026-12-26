@@ -27,7 +27,7 @@ export function joinedDaysOf(period: { startDate: string; endDate: string }): nu
 }
 
 /**
- * 등록하거나 고친 판정일의 참여 기간. 시즌이 끝난 뒤면 null.
+ * 등록한 판정일의 참여 기간. 시즌이 끝난 뒤면 null.
  * 베팅 마감은 참여 일수의 절반(내림)째 날. 목표 수정 기간은 베팅 기간과 같다.
  */
 export function goalPeriodFrom(startDate: string): GoalPeriod | null {
@@ -36,4 +36,11 @@ export function goalPeriodFrom(startDate: string): GoalPeriod | null {
 	const period = { startDate, endDate: SEASON_LAST_DAY, joinedDays };
 	if (joinedDays === 1) return { ...period, betDeadlineDate: null };
 	return { ...period, betDeadlineDate: addDays(startDate, Math.floor(joinedDays / 2) - 1) };
+}
+
+/** 고친 판정일의 참여 기간. 친구가 새 목표에 걸 시간이 있도록 고친 날에는 마감하지 않는다 */
+export function editedGoalPeriodFrom(editDate: string): GoalPeriod | null {
+	const period = goalPeriodFrom(editDate);
+	if (period?.betDeadlineDate !== editDate) return period;
+	return { ...period, betDeadlineDate: addDays(editDate, 1) };
 }
