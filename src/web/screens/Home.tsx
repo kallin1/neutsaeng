@@ -219,7 +219,7 @@ export function Home() {
 				!seasonOver && (
 					// 오늘 결과를 남긴 뒤에는 같은 새벽 4시가 마감이 아니라 다음 판이 열리는 때다
 					<span className={`${styles.clock} ${lateNight ? styles.hintLate : ""}`}>
-						{settled ? "내일 시작까지" : "마감까지"} <strong className={styles.countdown}>{hms(Math.max(0, msLeft))}</strong>
+						{settled ? "내일 시작까지" : "오늘 목표 마감까지"} <strong className={styles.countdown}>{hms(Math.max(0, msLeft))}</strong>
 					</span>
 				)
 			}
@@ -285,21 +285,7 @@ export function Home() {
 					</div>
 				</div>
 
-				{/* 한 줄 기록은 체크와 같이 보내야 해서(체크 뒤엔 못 붙임) 버튼 위에 늘 둔다. 체크 뒤엔 그 자리에 쓴 기록 */}
-				{!seasonOver &&
-					!today.failed &&
-					(today.done ? (
-						today.note && <p className={styles.noteDone}>“{today.note}”</p>
-					) : (
-						<input
-							className={styles.noteInput}
-							value={note}
-							onChange={(e) => setNote(e.target.value)}
-							maxLength={40}
-							placeholder="오늘 한 줄 기록 (선택 · 40자)"
-							aria-label="오늘 한 줄 기록 (선택, 40자)"
-						/>
-					))}
+				{today.done && today.note && !seasonOver && <p className={styles.noteDone}>“{today.note}”</p>}
 				{notice && (
 					<p className={styles.notice} role="alert">
 						{notice}
@@ -400,10 +386,21 @@ export function Home() {
 				cancelLabel="아직이에요"
 				confirmLabel="네, 해냈어요"
 				tone="success"
+				// 한 줄 기록은 체크와 같이 보내야 해서(체크 뒤엔 못 붙임) 확인할 때 받는다
+				input={
+					<input
+						className={styles.noteInput}
+						value={note}
+						onChange={(e) => setNote(e.target.value)}
+						maxLength={40}
+						placeholder="오늘 한 줄 기록 (선택 · 40자)"
+						aria-label="오늘 한 줄 기록 (선택, 40자)"
+					/>
+				}
 				onCancel={() => setConfirming(null)}
 				onConfirm={() => void settleToday("success")}
 			>
-				{note.trim() ? "기록하면 오늘 결과와 한 줄 기록은 바꿀 수 없어요." : "기록하면 오늘 결과는 바꿀 수 없고, 한 줄 기록도 더 못 남겨요."}
+				저장하면 오늘 결과와 한 줄 기록은 바꿀 수 없어요.
 			</ConfirmSheet>
 			<ConfirmSheet
 				open={confirming === "fail"}

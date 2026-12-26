@@ -209,7 +209,6 @@
 .noteInput {
 	width: 100%;
 	min-height: 44px;
-	margin-bottom: 12px;
 	padding: 11px 14px;
 	border: 1px solid var(--line-dark);
 	border-radius: 12px;
@@ -277,25 +276,20 @@
 	box-shadow: none;
 }
 
-/* 주 버튼보다 눈에 덜 띄게 */
+/* 큰 버튼은 달성 하나만 남게 밑줄 글자로 둔다 */
 .failBtn {
-	display: block;
-	width: 100%;
 	min-height: 44px;
-	margin-top: 8px;
-	padding: 11px 18px;
-	border: 1px solid var(--line-dark);
-	border-radius: 14px;
-	background-color: var(--surface);
-	color: var(--orange-deep);
+	margin: 4px auto -10px;
+	padding: 0 16px;
+	border: 0;
+	background: none;
+	color: var(--text-muted);
 	font-family: var(--font-body);
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
 	cursor: pointer;
-}
-
-.failBtn:active:not(:disabled) {
-	transform: translateY(1px);
 }
 
 .failBtn:disabled {
