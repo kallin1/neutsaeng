@@ -15,6 +15,6 @@ export function resultComment(successDays: number, joinedDays: number): string {
 	}
 
 	if (successDays === 0) return "올해는 쉬는 게 목표였던 걸로 할게요. 그건 완벽하게 해냈어요.";
-	if (successDays * 2 >= joinedDays) return "절반은 넘겼어요. 성공은 아니지만 실패라고 부르기엔 아까워요.";
+	if (successDays * 2 >= joinedDays) return "절반은 해냈어요. 성공은 아니지만 실패라고 부르기엔 아까워요.";
 	return "그래도 해낸 날이 있어요. 0이 아니라는 게 제일 중요하죠.";
 }
