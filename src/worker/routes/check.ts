@@ -1,5 +1,6 @@
 // POST /api/check — 오늘 체크 저장. body { note?: string }(한 줄 기록, 선택).
 // 판정일은 서버 시각으로 정한다. 1인 1일 1회이고, 이미 체크했으면 오류 대신 저장된 체크를 돌려준다.
+// 오늘을 실패로 남겼으면(POST /api/fail) 409 already_failed.
 // 문구는 별도 요청(POST /api/copy)이라 문구가 실패해도 체크는 남는다.
 // 응답 { ok, created, check: CheckView }. 실패하면 { ok: false, error } 와 상태 코드.
 
@@ -30,10 +31,11 @@ export async function handleCheck(request: Request, env: AppEnv, now = new Date(
 	const inserted = await env.DB.prepare(
 		`INSERT INTO checks (user_id, judge_date, checked_at, note)
 		 SELECT user_id, ?, ?, ? FROM goals WHERE user_id = ? AND start_date <= ? AND end_date >= ?
+		   AND NOT EXISTS (SELECT 1 FROM day_fails f WHERE f.user_id = goals.user_id AND f.judge_date = ?)
 		 ON CONFLICT(user_id, judge_date) DO NOTHING
 		 RETURNING ${CHECK_COLUMNS}`,
 	)
-		.bind(today, now.getTime(), note, userId, today, today)
+		.bind(today, now.getTime(), note, userId, today, today, today)
 		.first<CheckRow>();
 	if (inserted) return json({ ok: true, created: true, check: toView(inserted) });
 
@@ -42,12 +44,14 @@ export async function handleCheck(request: Request, env: AppEnv, now = new Date(
 
 /** 저장이 안 된 이유. 이미 체크했으면 그 체크를 돌려준다. */
 async function checkRejection(db: D1Database, userId: string, today: string): Promise<Response> {
-	const [existing, goal] = await db.batch<unknown>([
+	const [existing, goal, failed] = await db.batch<unknown>([
 		db.prepare(`SELECT ${CHECK_COLUMNS} FROM checks WHERE user_id = ? AND judge_date = ?`).bind(userId, today),
 		db.prepare("SELECT 1 FROM goals WHERE user_id = ?").bind(userId),
+		db.prepare("SELECT 1 FROM day_fails WHERE user_id = ? AND judge_date = ?").bind(userId, today),
 	]);
 	const row = existing?.results[0] as CheckRow | undefined;
 	if (row) return json({ ok: true, created: false, check: toView(row) });
+	if (failed?.results.length) return fail(409, "already_failed");
 	if (!goal?.results.length) return fail(404, "no_goal");
 	return fail(400, "not_in_period");
 }

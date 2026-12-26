@@ -1,3 +1,4 @@
+import { sameDayText } from "./sameDay.ts";
 import type { CopyKind } from "./types.ts";
 
 /**
@@ -45,8 +46,11 @@ export function fallbackSeed(...parts: readonly string[]): number {
 	return h;
 }
 
-/** 대체 문구 하나를 고른다. seed 가 같으면 같은 문구. */
-export function pickFallback(kind: CopyKind, seed = 0): string {
-	const pool = FALLBACK_COPIES[kind];
+/** 실패를 그날 바로 남겼을 때의 돌려까기 풀. "어제"를 "오늘"로 바꿀 수 없는 문구는 뺀다 */
+const SAME_DAY_ROASTS: readonly string[] = FALLBACK_COPIES.roast.flatMap((t) => sameDayText(t) ?? []);
+
+/** 대체 문구 하나를 고른다. seed 가 같으면 같은 문구. sameDay: 그날 바로 보여주는 돌려까기 */
+export function pickFallback(kind: CopyKind, seed = 0, sameDay = false): string {
+	const pool = sameDay && kind === "roast" ? SAME_DAY_ROASTS : FALLBACK_COPIES[kind];
 	return pool[Math.abs(Math.trunc(seed)) % pool.length]!;
 }

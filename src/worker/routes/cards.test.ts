@@ -80,9 +80,9 @@ describe("GET /api/cards", () => {
 			startDate: "2026-12-22",
 			goalText: "매일 기타",
 			cards: [
-				{ judgeDate: "2026-12-25", copy: { kind: "praise", text: "오늘 칭찬", source: "ai" }, note: null },
-				{ judgeDate: "2026-12-24", copy: { kind: "roast", text: "어제는 쉬었대요", source: "ai" }, note: null },
-				{ judgeDate: "2026-12-22", copy: { kind: "praise", text: "첫날 칭찬", source: "ai" }, note: "첫날" },
+				{ judgeDate: "2026-12-25", copy: { kind: "praise", text: "오늘 칭찬", source: "ai" }, note: null, opened: false },
+				{ judgeDate: "2026-12-24", copy: { kind: "roast", text: "어제는 쉬었대요", source: "ai" }, note: null, opened: false },
+				{ judgeDate: "2026-12-22", copy: { kind: "praise", text: "첫날 칭찬", source: "ai" }, note: "첫날", opened: false },
 			],
 			pendingRoast: null,
 		});

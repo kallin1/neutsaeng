@@ -20,14 +20,14 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 	const today = judgeDateOf(now);
 	const yesterday = addDays(today, -1);
 	// 1번 왕복으로 다 읽는다.
-	const [user, goal, checks, judgments, copies, bets, share] = await db.batch<unknown>([
+	const [user, goal, checks, judgments, copies, bets, share, dayFail] = await db.batch<unknown>([
 		db.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId),
 		db.prepare(`SELECT ${GOAL_COLUMNS} FROM goals WHERE user_id = ?`).bind(userId),
 		db.prepare("SELECT judge_date, checked_at, note FROM checks WHERE user_id = ?").bind(userId),
 		db.prepare("SELECT judge_date, success FROM judgments WHERE user_id = ?").bind(userId),
 		db
 			.prepare(
-				`SELECT judge_date, kind, text, image_id, meme_top, meme_bottom, source, reason, style
+				`SELECT judge_date, kind, text, image_id, meme_top, meme_bottom, source, reason, style, opened
 				 FROM copies WHERE user_id = ? AND judge_date IN (?, ?)`,
 			)
 			.bind(userId, today, yesterday),
@@ -38,6 +38,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 			)
 			.bind(userId),
 		db.prepare("SELECT id FROM share_links WHERE user_id = ?").bind(userId),
+		db.prepare("SELECT 1 FROM day_fails WHERE user_id = ? AND judge_date = ?").bind(userId, today),
 	]);
 
 	// 탈퇴한 뒤 남은 액세스 토큰
@@ -52,10 +53,10 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 
 	const checkRows = rows<{ judge_date: string; checked_at: number; note: string | null }>(checks);
 	const todayCheckRow = checkRows.find((c) => c.judge_date === today);
-	const copyRows = rows<CopyDbRow & { judge_date: string }>(copies);
-	const copyOf = (date: string): StoredCopyView | null => {
-		const row = copyRows.find((c) => c.judge_date === date);
-		return row ? toCopyResult(row) : null;
+	const copyRows = rows<CopyDbRow & { judge_date: string; opened: number }>(copies);
+	const cardOf = (date: string, kind: StoredCopyView["kind"]): { copy: StoredCopyView | null; opened: boolean } => {
+		const row = copyRows.find((c) => c.judge_date === date && c.kind === kind);
+		return row ? { copy: toCopyResult(row), opened: row.opened === 1 } : { copy: null, opened: false };
 	};
 
 	const results = dayResultsOf({
@@ -68,25 +69,28 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 	const todayCheck: CheckView | null = todayCheckRow
 		? { judgeDate: today, checkedAt: todayCheckRow.checked_at, note: todayCheckRow.note }
 		: null;
-	const todayCopy = copyOf(today);
+	const todayFailed = !todayCheck && rows(dayFail).length > 0;
+	// 오늘 체크도 실패도 안 남겼으면 카드가 있을 수 없다.
+	const todayCard = todayCheck || todayFailed ? cardOf(today, todayCheck ? "praise" : "roast") : { copy: null, opened: false };
 	const yesterdayResult = results[yesterday];
-	const yesterdayCopy = copyOf(yesterday);
-	const yesterdayKind = yesterdayResult === "success" ? "praise" : "roast";
+	const yesterdayCard = cardOf(yesterday, yesterdayResult === "success" ? "praise" : "roast");
 
 	const view: HomeView = {
 		...home,
 		goal: goalViewOf(goalRow, today),
 		shareId: rows<{ id: string }>(share)[0]?.id ?? null,
 		todayCheck,
-		// 오늘 체크를 안 했으면 칭찬이 있을 수 없다.
-		todayCopy: todayCheck && todayCopy?.kind === "praise" ? todayCopy : null,
+		todayFailed,
+		todayCopy: todayCard.copy,
+		todayOpened: todayCard.opened,
 		results,
 		yesterday: yesterdayResult
 			? {
 					judgeDate: yesterday,
 					result: yesterdayResult,
-					copy: yesterdayCopy?.kind === yesterdayKind ? yesterdayCopy : null,
+					copy: yesterdayCard.copy,
 					note: yesterdayResult === "success" ? (checkRows.find((c) => c.judge_date === yesterday)?.note ?? null) : null,
+					opened: yesterdayCard.opened,
 				}
 			: null,
 	};
@@ -94,7 +98,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 }
 
 function emptyHome(today: string): HomeView {
-	return { today, goal: null, todayCheck: null, todayCopy: null, results: {}, yesterday: null, betCounts: { success: 0, fail: 0 }, shareId: null };
+	return { today, goal: null, todayCheck: null, todayFailed: false, todayCopy: null, todayOpened: false, results: {}, yesterday: null, betCounts: { success: 0, fail: 0 }, shareId: null };
 }
 
 function betCountsOf(counts: { pick: BetPick; n: number }[]): Record<BetPick, number> {

@@ -107,7 +107,7 @@ describe("GET /api/home 홈 데이터", () => {
 	it("어제 실패인데 돌려까기를 아직 안 봤으면 roast 는 null", async () => {
 		const u = await setup();
 		judge(u, "2026-12-23", false);
-		expect((await home(u)).yesterday).toEqual({ judgeDate: "2026-12-23", result: "fail", copy: null, note: null });
+		expect((await home(u)).yesterday).toEqual({ judgeDate: "2026-12-23", result: "fail", copy: null, note: null, opened: false });
 	});
 
 	it("어제 성공이고 칭찬을 받았으면 어제의 칭찬", async () => {

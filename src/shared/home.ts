@@ -21,6 +21,8 @@ export interface YesterdayView {
 	result: DayResult;
 	copy: StoredCopyView | null;
 	note: string | null;
+	/** 어느 기기에서든 이 카드를 눌러 열었는지 */
+	opened: boolean;
 }
 
 /** GET /api/home 응답. 홈 화면이 쓰는 값을 한 번에 준다(AI 는 부르지 않는다). */
@@ -31,8 +33,12 @@ export interface HomeView {
 	goal: GoalView | null;
 	/** 오늘 체크(안 했으면 null) */
 	todayCheck: CheckView | null;
-	/** 오늘 이미 보여준 칭찬(없으면 null — 화면이 /api/copy 로 받는다) */
+	/** 오늘은 실패라고 남겼는지(체크와 함께일 수 없다) */
+	todayFailed: boolean;
+	/** 오늘 이미 보여준 칭찬이나 돌려까기(없으면 null — 화면이 /api/copy 로 받는다) */
 	todayCopy: StoredCopyView | null;
+	/** 어느 기기에서든 오늘 카드를 눌러 열었는지 */
+	todayOpened: boolean;
 	/** 참여 시작일부터 어제까지 날짜별 결과 */
 	results: Record<string, DayResult>;
 	/** 어제가 참여 기간이 아니면 null */

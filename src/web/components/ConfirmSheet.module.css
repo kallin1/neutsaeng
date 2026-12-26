@@ -1,0 +1,26 @@
+.buttons {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--gap-sm);
+}
+
+.confirm {
+	min-height: 48px;
+	padding: 10px 14px;
+	border: 0;
+	border-radius: var(--radius-md);
+	color: var(--white);
+	font-family: var(--font-body);
+	font-size: var(--fs-body);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+/* 흰 글자가 읽히게 진한 쪽 색 */
+.success {
+	background-color: var(--pink-deep);
+}
+
+.fail {
+	background-color: var(--orange-deep);
+}

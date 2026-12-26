@@ -18,10 +18,10 @@ description: D1 스키마 변경, migrations/*.sql 작성, 쿼리 검토가 필�
 - 구글 리프레시 토큰은 암호화해 accounts.refresh_token_enc 에만 둔다.
 - 0001_init.sql 주석 중 옛 내용: "새벽 2시 경계"(지금은 새벽 4시), "베팅·응원 테이블은 아직 미정"(베팅만 만든다. 응원 테이블 없음).
 
-## 지금 테이블 (migrations/0001~0015)
+## 지금 테이블 (migrations/0001~0017)
 - 사용자·인증: users, accounts(구글 리프레시 토큰 암호화), refresh_sessions, last_seen(마지막 접속 판정일)
-- 목표·기록: goals(참여 기간, 베팅 마감일, 수정 여부), checks, judgments, results(지금 목표에 건 성공·실패 베팅 수 포함)
-- 문구: copies(표시한 문구), pregen_copies(사전 생성·재시도 상태), pregen_metrics(판정일별 지표), ai_usage(하루 호출 수), copy_claims(문구 생성 중 표시)
+- 목표·기록: goals(참여 기간, 베팅 마감일, 수정 여부), checks, day_fails(마감 전에 본인이 남긴 실패), judgments, results(지금 목표에 건 성공·실패 베팅 수 포함)
+- 문구: copies(표시한 문구, 카드를 열었는지), pregen_copies(사전 생성·재시도 상태), pregen_metrics(판정일별 지표), ai_usage(하루 호출 수), copy_claims(문구 생성 중 표시)
 - 공유: share_links, views(링크를 연 기록)
 - 베팅·친구: bets(목표 회차별, 탈퇴한 사람은 bettor_id NULL), reveals(내 목표 공개 허용)
 - 감시: cron_runs(완료 기록), cron_alerts, monitor_alerts
