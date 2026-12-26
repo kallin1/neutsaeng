@@ -28,7 +28,10 @@ export async function generatePregenCopies(input: PregenCopyInput, deps: CopyDep
 	}
 
 	// 말투마다 길이 상한이 달라 여기서 정해 프롬프트와 출력 검사에 같이 쓴다.
-	const tones = { praise: pickTone("praise"), roast: pickTone("roast") };
+	const tones = {
+		praise: pickTone("praise", Math.random, undefined, input.recent),
+		roast: pickTone("roast", Math.random, undefined, input.recent),
+	};
 	const res = await callOpenAI(buildPregenPrompt(input, tones, deps.memes), PREGEN_SCHEMA, deps, {
 		timeoutMs: PREGEN_TIMEOUT_MS,
 	});
@@ -36,8 +39,8 @@ export async function generatePregenCopies(input: PregenCopyInput, deps: CopyDep
 	if (typeof res.json !== "object" || res.json === null) return { ok: false, reason: "bad_output", aiCalls: 1 };
 
 	const { praise, roast } = res.json as Record<string, unknown>;
-	const praiseItem = parseCopyItem(praise, tones.praise, deps.memes);
-	const roastItem = parseCopyItem(roast, tones.roast, deps.memes);
+	const praiseItem = parseCopyItem(praise, "praise", tones.praise, deps.memes);
+	const roastItem = parseCopyItem(roast, "roast", tones.roast, deps.memes);
 	if (!praiseItem || !roastItem) return { ok: false, reason: "bad_output", aiCalls: 1 };
 	return { ok: true, praise: praiseItem, roast: roastItem, aiCalls: 1 };
 }
@@ -55,7 +58,7 @@ export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyD
 	}
 
 	// 말투를 여기서 정해 프롬프트·출력 검사에 쓰고, 스타일은 결과에도 싣는다(무엇으로 만들었는지 저장해 확인할 수 있게).
-	const tone = input.tone ?? pickTone(input.kind, Math.random, input.kind === "praise" ? input.style : undefined);
+	const tone = input.tone ?? pickTone(input.kind, Math.random, input.kind === "praise" ? input.style : undefined, input.recent);
 	const style = praiseStyleOf(input, tone);
 	const res = await callOpenAI(buildRealtimePrompt(input, tone, deps.memes), REALTIME_SCHEMA, deps, {
 		timeoutMs: REALTIME_TIMEOUT_MS,
@@ -63,7 +66,7 @@ export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyD
 		temperature: REALTIME_TEMPERATURE,
 	});
 	if (!res.ok) return { copy: fallbackFor(input, res.reason), aiCalls: 1 };
-	const item = parseCopyItem(res.json, tone, deps.memes);
+	const item = parseCopyItem(res.json, input.kind, tone, deps.memes);
 	if (!item) return { copy: fallbackFor(input, "bad_output"), aiCalls: 1 };
 	return { copy: { ...item, kind: input.kind, source: "ai", ...(style ? { style } : {}) }, aiCalls: 1 };
 }

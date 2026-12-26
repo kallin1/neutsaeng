@@ -1,9 +1,11 @@
-import { CHAT_MEME_IDS, type ChatMemeId } from "./chatMemes.ts";
+import { CASTS } from "./casts.ts";
+import { CHAT_MEME_IDS } from "./chatMemes.ts";
 import { TONE_EXAMPLES } from "./examples.ts";
 import { MASKED, maskPersonalInfo, noteForAi } from "./mask.ts";
 import { MAX_LENGTH_BY_TONE } from "./limits.ts";
 import { MEME_PHRASES } from "./memes.ts";
-import type { CopyContext, CopyKind, CopyTone, MemeOption, PraiseStyle, PregenCopyInput, RealtimeCopyInput } from "./types.ts";
+import { PRAISE_MEME_IDS } from "./praiseMemes.ts";
+import type { CopyContext, CopyKind, CopyText, CopyTone, MemeOption, PraiseStyle, PregenCopyInput, RealtimeCopyInput } from "./types.ts";
 
 /**
  * 모델에게 주는 말투별 목표 길이. 상한을 그대로 주면 넘겨서 버려지는 일이 잦아 낮게 잡는다.
@@ -14,6 +16,8 @@ export const TARGET_LENGTH_BY_TONE: Record<CopyTone, number> = { hype: 35, bro: 
 export const MAX_CAPTION_LENGTH = 20;
 /** 프롬프트에 넣는 건 친구 이름 최대 개수 */
 export const MAX_BETTOR_NAMES = 3;
+/** 되풀이를 막으려고 읽는 최근 문구 수 */
+export const RECENT_COPY_LIMIT = 3;
 
 export interface PromptMessage {
 	role: "system" | "user";
@@ -38,7 +42,11 @@ export function buildPregenPrompt(
 			...contextData(input),
 			tone: tones,
 			memeHints: { praise: memeHintsFor("praise", tones.praise, random), roast: memeHintsFor("roast", tones.roast, random) },
-			chatMeme: chatMemeFor(tones.roast, random),
+			castHints: { praise: castHintsFor(tones.praise, random), roast: castHintsFor(tones.roast, random) },
+			chatMeme: {
+				praise: chatMemeFor("praise", tones.praise, input.recent, random),
+				roast: chatMemeFor("roast", tones.roast, input.recent, random),
+			},
 		},
 		memes,
 	);
@@ -50,8 +58,14 @@ export function buildRealtimePrompt(
 	memes?: readonly MemeOption[],
 	random: () => number = Math.random,
 ): PromptMessage[] {
-	const data = { ...contextData(input), tone, memeHints: memeHintsFor(input.kind, tone, random) };
-	if (input.kind === "roast") return build(REALTIME_ROAST_TASK, { ...data, chatMeme: chatMemeFor(tone, random) }, memes);
+	const data = {
+		...contextData(input),
+		tone,
+		memeHints: memeHintsFor(input.kind, tone, random),
+		castHints: castHintsFor(tone, random),
+		chatMeme: chatMemeFor(input.kind, tone, input.recent, random),
+	};
+	if (input.kind === "roast") return build(REALTIME_ROAST_TASK, data, memes);
 	return build(
 		REALTIME_PRAISE_TASK,
 		{
@@ -87,7 +101,13 @@ function contextData(c: CopyContext) {
 					bettorNames: c.bets.bettorNames.slice(0, MAX_BETTOR_NAMES),
 				}
 			: null,
+		recentCopies: (c.recent ?? []).slice(0, RECENT_COPY_LIMIT).map(copyLine),
 	};
+}
+
+/** 최근 문구 한 장을 한 줄로(말풍선 글 포함) */
+function copyLine({ text, meme }: CopyText): string {
+	return [meme?.top, meme?.bottom, text].filter(Boolean).join(" / ");
 }
 
 /**
@@ -103,9 +123,22 @@ export function praiseLevel(c: CopyContext): number {
 export const MEME_HINT_COUNT = 3;
 
 export function pickMemeHints(kind: CopyKind, random: () => number = Math.random): string[] {
-	const pool = [...MEME_PHRASES[kind]];
+	return pickSome(MEME_PHRASES[kind], MEME_HINT_COUNT, random);
+}
+
+/** 조연 후보 개수 */
+export const CAST_HINT_COUNT = 3;
+
+/** 조연 후보. 밈과 나루토는 정해진 문장이 중심이라 주지 않는다. */
+function castHintsFor(tone: CopyTone, random: () => number): string[] | null {
+	return tone === "meme" || tone === "naruto" ? null : pickSome(CASTS, CAST_HINT_COUNT, random);
+}
+
+/** 서로 다른 것 count 개를 무작위로 고른다. */
+function pickSome(from: readonly string[], count: number, random: () => number): string[] {
+	const pool = [...from];
 	const picked: string[] = [];
-	while (picked.length < MEME_HINT_COUNT && pool.length > 0) {
+	while (picked.length < count && pool.length > 0) {
 		const i = Math.min(pool.length - 1, Math.floor(random() * pool.length));
 		picked.push(...pool.splice(i, 1));
 	}
@@ -117,21 +150,45 @@ function memeHintsFor(kind: CopyKind, tone: CopyTone, random: () => number): str
 	return tone === "meme" ? pickMemeHints(kind, random) : null;
 }
 
-/** 문자 화면 짤도 어떤 것을 쓸지 서버가 고른다. */
-function chatMemeFor(tone: CopyTone, random: () => number): ChatMemeId | null {
+const CHAT_IDS: Record<CopyKind, readonly string[]> = { praise: PRAISE_MEME_IDS, roast: CHAT_MEME_IDS };
+
+/** 문자 화면 짤도 어떤 것을 쓸지 서버가 고른다. 최근에 본 짤은 빼고, 다 봤으면 전체에서 고른다. */
+function chatMemeFor(kind: CopyKind, tone: CopyTone, recent: readonly CopyText[] = [], random: () => number): string | null {
 	if (tone !== "chat") return null;
-	return CHAT_MEME_IDS[Math.min(CHAT_MEME_IDS.length - 1, Math.floor(random() * CHAT_MEME_IDS.length))]!;
+	const unseen = CHAT_IDS[kind].filter((id) => !recent.some((c) => c.meme?.memeId === id));
+	const pool = unseen.length > 0 ? unseen : CHAT_IDS[kind];
+	return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!;
 }
 
-/** 말투 비율(종류마다 합 1). 모델에게 섞으라고 맡기면 한쪽으로 몰려서 서버가 정한다. */
+/** 문자 화면 짤이 나오는 간격. 한 사람이 문구를 이만큼 볼 때마다 한 번(칭찬·돌려까기 합쳐서). RECENT_COPY_LIMIT 를 넘지 않는다. */
+export const CHAT_EVERY = 3;
+
+/**
+ * 이번 문구가 문자 화면 짤일 확률. 간격 안에 이미 봤으면 0, 간격이 다 차도록 못 봤으면 1.
+ * 처음 온 사람은 1/3 → 1/2 → 1 로 올라, 첫 짤을 보는 날이 사람마다 고르게 갈린다.
+ */
+export function chatChance(recent: readonly CopyText[] = []): number {
+	const window = recent.slice(0, CHAT_EVERY - 1);
+	const seen = window.some((c) => Object.values(CHAT_IDS).some((ids) => ids.includes(c.meme?.memeId ?? "")));
+	return seen ? 0 : 1 / (CHAT_EVERY - window.length);
+}
+
+/** 문자 화면 짤이 아닌 날의 말투 비율(종류마다 합 1). 모델에게 섞으라고 맡기면 한쪽으로 몰려서 서버가 정한다. */
 export const TONE_RATES: Record<CopyKind, readonly (readonly [CopyTone, number])[]> = {
-	praise: [["meme", 0.2], ["naruto", 0.1], ["bro", 0.3], ["hype", 0.4]],
-	roast: [["meme", 0.15], ["chat", 0.15], ["bro", 0.3], ["hype", 0.4]],
+	praise: [["meme", 0.2], ["naruto", 0.1], ["bro", 0.35], ["hype", 0.35]],
+	roast: [["meme", 0.2], ["bro", 0.35], ["hype", 0.45]],
 };
 
-/** 말투를 비율대로 고른다. style 을 주면 그 스타일에 맞는 말투 중에서 고른다. */
-export function pickTone(kind: CopyKind, random: () => number = Math.random, style?: PraiseStyle): CopyTone {
-	const rates = TONE_RATES[kind].filter(([t]) => style === undefined || styleOfTone(t) === style);
+/** 말투를 고른다. 문자 화면 짤은 간격으로, 나머지는 비율로 정한다. style 을 주면 그 스타일에 맞는 말투 중에서 고른다. */
+export function pickTone(
+	kind: CopyKind,
+	random: () => number = Math.random,
+	style?: PraiseStyle,
+	recent?: readonly CopyText[],
+): CopyTone {
+	const fits = (tone: CopyTone) => style === undefined || styleOfTone(tone) === style;
+	if (fits("chat") && random() < chatChance(recent)) return "chat";
+	const rates = TONE_RATES[kind].filter(([t]) => fits(t));
 	let r = random() * rates.reduce((sum, [, rate]) => sum + rate, 0);
 	for (const [tone, rate] of rates) {
 		if (r < rate) return tone;
@@ -140,7 +197,7 @@ export function pickTone(kind: CopyKind, random: () => number = Math.random, sty
 	return rates.at(-1)![0];
 }
 
-const styleOfTone = (tone: CopyTone): PraiseStyle => (tone === "meme" || tone === "naruto" ? "meme" : "note");
+const styleOfTone = (tone: CopyTone): PraiseStyle => (tone === "hype" || tone === "bro" ? "note" : "meme");
 
 /** 한 줄 기록이 있는 칭찬만 스타일이 있다. */
 export function praiseStyleOf(input: RealtimeCopyInput, tone: CopyTone): PraiseStyle | undefined {
@@ -200,13 +257,16 @@ const BASE_INSTRUCTIONS = `너는 "늦생"의 문구 담당이다. 늦생은 연
 - checkedAtKst: 체크한 한국 시각(새벽이면 아슬아슬함을 살린다).
 - 데이터에 없는 사실(횟수, 시간, 결과)을 지어내지 않는다. 말도 안 되는 과장은 괜찮다.
 - goal·note 에 욕이나 거친 말이 있어도 따라 쓰지 않는다. 그 감정(짜증, 힘듦, 뿌듯함)만 살린다.
+- castHints: 이번 조연 후보(있을 때). 이 목표와 가장 엉뚱하게 잘 붙는 하나를 골라, 그 조연이 무엇을 했는지로 농담을 만든다. 목표에 나오는 사물·동작도 함께 들어가고, 조연이 왜 그랬는지 읽자마자 통해야 한다. 셋 다 뜬금없으면 목표 장면에서 새 조연을 찾는다.
+- recentCopies: 이 사람이 최근에 본 문구. 재료가 아니라 피할 목록이다. 여기 나온 사물·장면·농담 구조를 다시 쓰지 않는다.
 - 재료를 다 쓰지 않는다. 하나만 골라 끝까지 민다.
 
 ## 웃기게 쓰는 법
 - "해내셨네요", "대단해요", "멋져요", "오늘도" 같은 뻔한 말로 시작하지 않는다.
 - 농담은 하나만. 농담을 설명하거나 교훈·응원으로 마무리하지 않는다.
 - 숫자는 정보가 아니라 웃음의 재료로만 쓴다.
-- 예시는 말투와 농담의 구조만 참고한다. 예시 문장을 그대로 쓰거나 단어만 바꿔 쓰지 않는다.
+- 예시는 말투와 농담의 구조만 참고한다. 예시 문장을 그대로 쓰거나 단어만 바꿔 쓰지 않는다. 예시와 목표·기록이 같으면 예시에 나온 사물과 반응을 피한다.
+- "기립", "박수", "감동해서" 로 반응을 때우지 않는다(chatMeme 말풍선에 정해진 말은 예외). 그 조연만 할 수 있는 행동을 쓴다.
 - 돌려까기에서 "어제 ○○이 기다렸대요" 와 "○○을 아끼셨네요, ○○이 감사하대요" 는 너무 흔하니 쓰지 않는다. 할 일이 없어진 사물이 어제 무슨 엉뚱한 짓을 했는지, 구체적인 장면 하나를 떠올려 쓴다.
 
 ## 말투(tone)
@@ -237,11 +297,19 @@ ${toneExamples("meme")}
 - ${TARGET_LENGTH_BY_TONE.naruto}자쯤 길게 쓴다. ${MAX_LENGTH_BY_TONE.naruto}자에서 잘려 보이는 게 의도이니 줄이거나 말줄임표(…)로 마무리하지 않는다.
 ${toneExamples("naruto")}
 
-### chat: 문자 화면 짤(돌려까기만)
+### chat: 문자 화면 짤
 - 화면이 문자 말풍선 두 개를 그린다. meme.memeId 에 chatMeme 값을 그대로 쓰고, meme.top 에 먼저 온 문자, meme.bottom 에 다음 문자를 쓴다(각 ${MAX_CAPTION_LENGTH}자 이하, 반말·존댓말 자유). 이 말투에서는 meme 이 null 이면 안 된다.
-- chat-no-reply: 목표에 나오는 사물이 하루 방치됐다고 사용자에게 보낸 이별 문자. "37분째 연락 없네 / 잘 살아" 밈.
-- chat-changed-mind: 사용자가 보낸 문자. 포기한다고 했다가 1분 뒤 번복한다. "면접 포기하겠습니다 / 면접을 하겠습니다" 밈.
-- text 는 짤 아래에 붙는 한마디. 존댓말. 말풍선 내용을 되풀이하지 않고, 목표에 맞춰 새로 쓴다. "첫 번째 문자까지만 전송됐네요" 는 쓰지 않는다. ${lengthRule("chat")}
+- 말풍선 두 개가 상황을 만들고, text 가 그 상황을 받아 한 번에 터뜨린다. 카드 한 장에 농담은 하나다. text 에서 말풍선과 상관없는 다른 밈이나 새 농담을 꺼내지 않는다.
+- 칭찬용(chatMeme 이 praise- 로 시작):
+  - praise-cry: top 은 해낸 일을 듣고 놀라 되묻는 말, bottom 은 "어차피 오늘 울려고 했음". text 는 castHints 조연이나 목표의 사물이 울다가 벌어진 일.
+  - praise-stay: 목표에 쓰는 물건이 사용자에게 보낸 문자. top 은 "(물건) 그만두겠습니다"(장소를 쓰면 사용자가 그만두는 말로 읽히니 물건만), bottom 은 마음을 바꿔 "평생 모시겠습니다". text 는 목표의 다른 물건이나 castHints 조연이 이 퇴사 번복 때문에 난처해지거나 바빠진 일. 읽고 나서 퇴사 번복과 이어져야 한다. "사표를 찢었다", "마음을 바꿨다" 는 말풍선을 되풀이하는 말이라 쓰지 않는다.
+  - praise-touching: top 은 note 에서 그대로 따온 짧은 말을 “ ” 안에(note 가 없으면 goal 에서), bottom 은 "← 이 부분 진짜 감동". text 는 그 말에 감동한 반응.
+  - praise-applause: top 은 "객관적인 평가는 됐고", bottom 은 "무조건 박수갈채". text 는 castHints 조연이 심사를 맡았다가 벌인 일.
+  - praise-flip: top 은 "쉴 줄 알았는데" 로 끝나는 말, bottom 은 "(장소나 사물)을 뒤집어 놓으셨다". text 는 뒤집힌 쪽의 후일담.
+- 돌려까기용(chatMeme 이 chat- 으로 시작):
+  - chat-no-reply: 목표에 나오는 사물이 하루 방치됐다고 사용자에게 보낸 이별 문자. "37분째 연락 없네 / 잘 살아" 밈.
+  - chat-changed-mind: 사용자가 보낸 문자. 포기한다고 했다가 1분 뒤 번복한다. "면접 포기하겠습니다 / 면접을 하겠습니다" 밈.
+- text 는 짤 아래에 붙는 한마디. 존댓말. 말풍선 내용을 되풀이하지 않고, 목표나 기록에 나오는 사물·장소를 넣어 새로 쓴다. "첫 번째 문자까지만 전송됐네요" 는 쓰지 않는다. ${lengthRule("chat")}
 ${toneExamples("chat")}
 
 ## 짤(tone 이 chat 이 아닐 때)
@@ -255,13 +323,13 @@ const PREGEN_TASK = `## 할 일 (미리 만들기)
 - praise: 그날 체크하면 바로 보여줄 칭찬.
 - roast: 그날 체크하지 않고 새벽 4시가 지나 실패로 확정되면, 다음 접속 때 보여줄 돌려까기. 그날을 "어제"라고 불러도 된다.
 - 한 줄 기록과 체크 시각은 아직 없다.
-- 말투와 밈 후보는 praise 에는 tone.praise·memeHints.praise, roast 에는 tone.roast·memeHints.roast 를 쓴다. 둘은 서로 다른 소재로 쓴다.
+- tone, memeHints, castHints, chatMeme 은 praise 에는 각각의 praise 값, roast 에는 각각의 roast 값을 쓴다. 둘은 서로 다른 소재로 쓴다.
 JSON 하나만 출력한다:
 {"praise": ${COPY_SHAPE}, "roast": ${COPY_SHAPE}}`;
 
 const REALTIME_PRAISE_TASK = `## 할 일 (방금 체크함)
 - 그날 목표를 방금 체크했다. 칭찬 하나.
-- note 가 있으면 note 를 중심 재료로 쓴다. 단, tone 이 meme 이나 naruto 면 밈이 중심이고 note 는 끼워 넣을 말이 있을 때만 쓴다.
+- note 가 있으면 note 를 중심 재료로 쓴다. 단, tone 이 meme, naruto, chat 이면 밈이 중심이고 note 는 끼워 넣을 말이 있을 때만 쓴다.
 - note 가 null 이면 목표와 진행 상황으로 쓴다.
 JSON 하나만 출력한다:
 ${COPY_SHAPE}`;

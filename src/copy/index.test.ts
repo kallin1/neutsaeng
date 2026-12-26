@@ -227,6 +227,7 @@ describe("generateRealtimeCopy", () => {
 		expect(await run(null)).toMatchObject({ source: "common", reason: "bad_output" });
 		expect(await run({ ...chat, bottom: "" })).toMatchObject({ source: "common" });
 		expect(await run({ ...chat, memeId: "m1" })).toMatchObject({ source: "common" });
+		expect(await run({ ...chat, memeId: "praise-cry" })).toMatchObject({ source: "common" });
 	});
 
 	it("너무 길거나 금칙어가 있거나 형식이 틀리면 bad_output", async () => {
