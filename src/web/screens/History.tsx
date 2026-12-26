@@ -185,6 +185,7 @@ export function History() {
 						>
 							{cards.map((c, i) => {
 								const key = keyOf(c);
+								const day = daysBetween(startDate, c.judgeDate) + 1;
 								const loading = c.copy === null && loadingRoast;
 								return (
 									<div
@@ -192,10 +193,11 @@ export function History() {
 										className={styles.slide}
 										role="group"
 										aria-roledescription="slide"
-										aria-label={`${monthDayWeekday(c.judgeDate)} DAY ${daysBetween(startDate, c.judgeDate) + 1} ${resultOf(c)}`}
+										aria-label={`${monthDayWeekday(c.judgeDate)} DAY ${day} ${resultOf(c)}`}
 									>
 										<RevealCard
 											kind={c.kind}
+											day={day}
 											ready={!loading}
 											revealed={revealed.has(key)}
 											onReveal={() => {
@@ -216,7 +218,7 @@ export function History() {
 												goal={goalText}
 												meme={c.copy ? memeOf(c.copy) : undefined}
 												// 문구를 못 받으면(네트워크 오류) 공용 문구
-												text={loading ? "돌려까기 만드는 중…" : (c.copy?.text ?? pickFallback(c.kind, fallbackSeed(c.judgeDate)))}
+												text={loading ? "리뷰 준비하는 중…" : (c.copy?.text ?? pickFallback(c.kind, fallbackSeed(c.judgeDate)))}
 												// 실패한 날은 체크가 없어 한 줄 기록도 없다
 												note={c.kind === "praise" ? c.note : null}
 												fill

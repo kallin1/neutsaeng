@@ -366,7 +366,7 @@ export function Home() {
 			<nav className={styles.links} aria-label="더 보기">
 				{card && !popupOpen && (
 					<button ref={reopenRef} type="button" className={styles.link} onClick={() => setPopupOpen(true)}>
-						{card.title === "오늘의 카드" ? "오늘" : "어제"}의 {card.kind === "praise" ? "칭찬" : "돌려까기"} 다시 보기
+						{card.title === "오늘의 카드" ? "오늘" : "어제"}의 리뷰 다시 보기
 					</button>
 				)}
 				<Link to="/history" className={styles.link}>
@@ -433,6 +433,7 @@ export function Home() {
 					key={cardKeyOf(card)}
 					kind={card.kind}
 					judgeDate={card.judgeDate}
+					day={daysBetween(startDate, card.judgeDate) + 1}
 					text={cardLoading ? null : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate), card.title === "오늘의 카드"))}
 					note={card.kind === "praise" ? card.note || null : null}
 					meme={card.copy ? memeOf(card.copy) : undefined}
