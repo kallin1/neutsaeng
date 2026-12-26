@@ -340,7 +340,7 @@ export function Home() {
 							</span>
 							{betLine === null ? (
 								<span className={styles.betEmpty}>
-									{betOpen ? "내가 해낼지 친구에게 물어봐요!" : "아무도 안 걸었어요. 베팅은 마감됐어요."}
+									{betOpen ? "내가 얼마나 해낼지 친구에게 물어봐요!" : "아무도 안 걸었어요. 베팅은 마감됐어요."}
 								</span>
 							) : (
 								<>

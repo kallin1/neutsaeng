@@ -30,7 +30,7 @@ interface BetChoice {
 	onPick: (side: BetPick) => void;
 }
 
-/** 50% 이상과 미만 카드 두 장. choice 가 있으면 눌러서 고르고, 걸기 전에는 사람 수와 비율을 보여 주지 않는다 */
+/** 2/3 이상과 미만 카드 두 장. choice 가 있으면 눌러서 고르고, 걸기 전에는 사람 수와 비율을 보여 주지 않는다 */
 export function BetCards({ counts, choice }: { counts: BetCounts; choice?: BetChoice }) {
 	const showCounts = !choice || choice.saved !== null;
 	return (

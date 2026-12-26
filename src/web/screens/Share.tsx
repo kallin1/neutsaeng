@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { boardStartOf } from "../../shared/day.ts";
-import { betLabel, type BetPick } from "../../shared/bet.ts";
+import { BET_RATE, betLabel, type BetPick } from "../../shared/bet.ts";
 import { joinedDaysOf } from "../../shared/goal.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { useAskFriends } from "../askFriends.ts";
@@ -158,7 +158,7 @@ function AboutPopup({ onClose }: { onClose: () => void }) {
 			</p>
 			<ul className={styles.about}>
 				<li>목표 하나를 정하고, 했는지 매일 체크해요</li>
-				<li>친구들은 내가 참여한 날의 50% 이상 해낼지 미만일지 걸어요</li>
+				<li>{`친구들은 내가 참여한 날의 ${BET_RATE} 이상 해낼지 미만일지 걸어요`}</li>
 			</ul>
 		</Popup>
 	);
@@ -405,7 +405,7 @@ function ChangedNotes({ goal, rule, open }: { goal: boolean; rule: boolean; open
 			)}
 			{rule && (
 				<p className={styles.notice} role="status">
-					이제 참여일의 50%를 기준으로 해요.
+					{`이제 참여일의 ${BET_RATE}를 기준으로 해요.`}
 				</p>
 			)}
 		</>

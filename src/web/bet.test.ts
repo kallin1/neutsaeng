@@ -25,9 +25,9 @@ describe("betDeadlineDayNumber", () => {
 });
 
 describe("betRuleText", () => {
-	it("절반을 올림한 날부터", () => {
-		expect(betRuleText(5)).toBe("5일 중 3일부터 50% 이상");
-		expect(betRuleText(6)).toBe("6일 중 3일부터 50% 이상");
+	it("2/3를 올림한 날부터", () => {
+		expect(betRuleText(5)).toBe("5일 중 4일부터 2/3 이상");
+		expect(betRuleText(6)).toBe("6일 중 4일부터 2/3 이상");
 	});
 });
 
@@ -67,17 +67,17 @@ describe("betSummary", () => {
 		return s && s.before + betLabel(s.pick) + s.after;
 	};
 	it("양쪽 다 있으면 미만이 더 많아도 이상 쪽을 말한다", () => {
-		expect(text(2, 1)).toBe("3명 중 2명이 50% 이상에 걸었어요");
-		expect(text(1, 2)).toBe("3명 중 1명이 50% 이상에 걸었어요");
-		expect(text(1, 1)).toBe("2명 중 1명이 50% 이상에 걸었어요");
+		expect(text(2, 1)).toBe("3명 중 2명이 2/3 이상에 걸었어요");
+		expect(text(1, 2)).toBe("3명 중 1명이 2/3 이상에 걸었어요");
+		expect(text(1, 1)).toBe("2명 중 1명이 2/3 이상에 걸었어요");
 	});
 	it("한쪽만 있으면 모두", () => {
-		expect(text(3, 0)).toBe("3명 모두 50% 이상에 걸었어요");
-		expect(text(0, 3)).toBe("3명 모두 50% 미만에 걸었어요");
+		expect(text(3, 0)).toBe("3명 모두 2/3 이상에 걸었어요");
+		expect(text(0, 3)).toBe("3명 모두 2/3 미만에 걸었어요");
 	});
 	it("1명뿐이면 '모두'를 쓰지 않는다", () => {
-		expect(text(1, 0)).toBe("1명이 50% 이상에 걸었어요");
-		expect(text(0, 1)).toBe("1명이 50% 미만에 걸었어요");
+		expect(text(1, 0)).toBe("1명이 2/3 이상에 걸었어요");
+		expect(text(0, 1)).toBe("1명이 2/3 미만에 걸었어요");
 	});
 	it("아무도 안 걸었으면 없다", () => {
 		expect(text(0, 0)).toBeNull();

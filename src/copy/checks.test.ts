@@ -197,14 +197,15 @@ describe("resultComment", () => {
 		expect(resultComment(2, 2)).toContain("짧고 굵게");
 	});
 
-	it("그 밖에는 0일, 50% 이상, 50% 미만으로 나눈다", () => {
+	it("그 밖에는 0일, 2/3 이상, 2/3 미만으로 나눈다", () => {
 		expect(resultComment(0, 10)).toContain("쉬는 게 목표");
 		expect(resultComment(0, 1)).toContain("쉬는 게 목표");
 		expect(resultComment(8, 10)).toContain("이만큼 해낸 사람");
-		expect(resultComment(5, 10)).toContain("이만큼 해낸 사람");
-		expect(resultComment(1, 2)).toContain("이만큼 해낸 사람");
-		expect(resultComment(4, 10)).toContain("0이 아니라는 게");
-		expect(resultComment(2, 5)).toContain("0이 아니라는 게");
+		expect(resultComment(7, 10)).toContain("이만큼 해낸 사람");
+		expect(resultComment(4, 6)).toContain("이만큼 해낸 사람");
+		expect(resultComment(6, 10)).toContain("0이 아니라는 게");
+		expect(resultComment(1, 2)).toContain("0이 아니라는 게");
+		expect(resultComment(3, 5)).toContain("0이 아니라는 게");
 	});
 
 	it("두 문장을 한 줄씩, 두 줄로 나눈다", () => {

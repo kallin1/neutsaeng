@@ -70,13 +70,13 @@ export function betDeadlineDayNumber(startDate: string, betDeadlineDate: string)
 	return daysBetween(startDate, betDeadlineDate) + 1;
 }
 
-/** 어디부터 50% 이상인지. "5일 중 3일부터 50% 이상" */
+/** 어디부터 2/3 이상인지. "5일 중 4일부터 2/3 이상" */
 export function betRuleText(joinedDays: number): string {
 	return `${joinedDays}일 중 ${seasonPassDays(joinedDays)}일부터 ${betLabel("success")}`;
 }
 
-/** 베팅 기준을 50%로 바꾼 시각. 새 기준을 배포하는 시각과 맞춘다 */
-export const BET_RULE_CHANGED_AT = Date.parse("2026-12-28T04:00:00+09:00");
+/** 베팅 기준을 2/3로 바꾼 시각. 새 기준을 배포하는 시각과 맞춘다 */
+export const BET_RULE_CHANGED_AT = Date.parse("2026-12-27T04:00:00+09:00");
 
 /** 기준이 바뀌기 전에 건 베팅인지. at 은 마지막으로 걸거나 바꾼 시각 */
 export function isBetBeforeRuleChange(at: number | null): boolean {

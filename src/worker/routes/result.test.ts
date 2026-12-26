@@ -123,7 +123,7 @@ describe("GET /api/result", () => {
 		});
 	});
 
-	it("50% 미만이면 미만에 건 베팅이 적중하고, 판정이 빠진 날은 실패로 보인다", async () => {
+	it("2/3 미만이면 미만에 건 베팅이 적중하고, 판정이 빠진 날은 실패로 보인다", async () => {
 		const u = await newUser();
 		addGoal(u, "매일 기타", "2026-12-27");
 		addDay(u, "2026-12-27", false);
@@ -189,8 +189,8 @@ describe("GET /api/result", () => {
 		addDay(a, "2026-12-30", true, "a 기록");
 		addDay(b, "2026-12-30", true, "b 기록");
 		addDay(b, "2026-12-31", true, "b 기록 2");
-		addResult(a, 1, 2, 4, 0);
-		addResult(b, 2, 2, 0, 5);
+		addResult(a, 1, 2, 0, 4);
+		addResult(b, 2, 2, 5, 0);
 		expect((await result(a)).body).toMatchObject({
 			goal: "매일 기타",
 			successDays: 1,
@@ -198,7 +198,7 @@ describe("GET /api/result", () => {
 				{ date: "2026-12-30", result: "success", note: "a 기록" },
 				{ date: "2026-12-31", result: "fail", note: null },
 			],
-			betCounts: { success: 4, fail: 0 },
+			betCounts: { success: 0, fail: 4 },
 			correctBets: 4,
 		});
 	});
