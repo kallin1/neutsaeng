@@ -21,99 +21,81 @@ function StackedLabel({ side }: { side: BetPick }) {
 	);
 }
 
-/** 두 쪽에 건 사람 수와 비율 막대 */
-export function BetStats({ counts }: { counts: BetCounts }) {
-	return (
-		<div className={styles.stats}>
-			<div className={styles.sides}>
-				{SIDES.map((side) => (
-					<div key={side} className={`${styles.side} ${styles[side]}`}>
-						<Candle level={SIDE[side].level} pop={0} small />
-						<span className={styles.label}>{betLabel(side)}</span>
-						<span className={styles.value}>{counts[side]}명</span>
-					</div>
-				))}
-			</div>
-			<BetBar counts={counts} />
-		</div>
-	);
-}
-
-interface BetChoicesProps {
+interface BetChoice {
 	/** 지금 고른 쪽 */
 	pick: BetPick | null;
-	/** 이미 건 쪽. 있으면 사람 수와 비율 막대를 보여 준다 */
+	/** 이미 건 쪽 */
 	saved: BetPick | null;
-	counts: BetCounts;
 	disabled: boolean;
 	onPick: (side: BetPick) => void;
 }
 
-/** 50% 이상과 미만 중에 고르는 카드 두 장. 건 뒤에는 사람 수, 비율 막대, 내가 건 쪽을 보여 준다 */
-export function BetChoices({ pick, saved, counts, disabled, onPick }: BetChoicesProps) {
+/** 50% 이상과 미만 카드 두 장. choice 가 있으면 눌러서 고르고, 걸기 전에는 사람 수와 비율을 보여 주지 않는다 */
+export function BetCards({ counts, choice }: { counts: BetCounts; choice?: BetChoice }) {
+	const showCounts = !choice || choice.saved !== null;
 	return (
-		<div className={styles.stats}>
+		<div className={styles.cards}>
 			<div className={styles.sides}>
-				{SIDES.map((side) => {
-					const chosen = pick === side;
-					return (
-						<button
-							key={side}
-							type="button"
-							className={[styles.side, styles.choice, styles[side], chosen ? styles.chosen : "", pick && !chosen ? styles.dimmed : ""].join(" ")}
-							aria-pressed={chosen}
-							disabled={disabled}
-							onClick={() => onPick(side)}
-						>
-							{saved === side && <span className={styles.mine}>내 선택</span>}
-							<Candle level={SIDE[side].level} pop={chosen ? 1 : 0} small />
-							{saved ? (
-								<>
-									<span className={styles.label}>{betLabel(side)}</span>
-									<span className={styles.value}>{counts[side]}명</span>
-								</>
-							) : (
-								<>
-									<StackedLabel side={side} />
-									<span className={styles.hint}>{SIDE[side].hint}</span>
-								</>
-							)}
-						</button>
-					);
-				})}
-				{!saved && (
+				{SIDES.map((side) => (
+					<BetCard key={side} side={side} count={showCounts ? counts[side] : null} choice={choice} />
+				))}
+				{!showCounts && (
 					<span className={styles.versus} aria-hidden="true">
 						VS
 					</span>
 				)}
 			</div>
-			{saved && <BetBar counts={counts} />}
+			{showCounts && <BetBar counts={counts} />}
 		</div>
 	);
 }
 
-/** 비율 막대. 아무도 안 걸었으면 빈 막대 */
-function BetBar({ counts }: { counts: BetCounts }) {
+/** count 가 null 이면 걸기 전 */
+function BetCard({ side, count, choice }: { side: BetPick; count: number | null; choice?: BetChoice }) {
+	const chosen = choice?.pick === side;
+	const body = (
+		<>
+			<Candle level={SIDE[side].level} pop={chosen ? 1 : 0} small />
+			{count === null ? (
+				<>
+					<StackedLabel side={side} />
+					<span className={styles.hint}>{SIDE[side].hint}</span>
+				</>
+			) : (
+				<>
+					<span className={styles.label}>{betLabel(side)}</span>
+					<span className={styles.value}>{count}명</span>
+				</>
+			)}
+		</>
+	);
+	if (!choice) return <div className={`${styles.side} ${styles[side]}`}>{body}</div>;
+	return (
+		<button
+			type="button"
+			className={[styles.side, styles.choice, styles[side], chosen ? styles.chosen : "", choice.pick && !chosen ? styles.dimmed : ""].join(" ")}
+			aria-pressed={chosen}
+			disabled={choice.disabled}
+			onClick={() => choice.onPick(side)}
+		>
+			{choice.saved === side && <span className={styles.mine}>내 선택</span>}
+			{body}
+		</button>
+	);
+}
+
+/** 비율 막대. 아무도 안 걸었으면 빈 막대. 홈에서는 버튼 안에 들어가 span 으로 그린다 */
+export function BetBar({ counts }: { counts: BetCounts }) {
 	const pct = betPercents(counts);
 	return (
-		<div className={styles.bar} role="img" aria-label={`${betLabel("success")}과 ${BET_SIDE.fail} 비율 ${pct.success} 대 ${pct.fail}`}>
-			<div className={styles.barSuccess} style={{ width: `${pct.success}%` }} />
-			<div className={styles.barFail} style={{ width: `${pct.fail}%` }} />
-		</div>
+		<span className={styles.bar} role="img" aria-label={`${betLabel("success")}과 ${BET_SIDE.fail} 비율 ${pct.success} 대 ${pct.fail}`}>
+			<span className={styles.barSuccess} style={{ width: `${pct.success}%` }} />
+			<span className={styles.barFail} style={{ width: `${pct.fail}%` }} />
+		</span>
 	);
 }
 
 /** 어느 쪽에 걸었는지 표시 */
 export function BetPickChip({ pick }: { pick: BetPick }) {
 	return <span className={`${styles.pick} ${styles[pick]}`}>{betLabel(pick)}</span>;
-}
-
-/** 베팅 마감 안내 상자. 내용은 betDeadlineNotice */
-export function BetDeadlineBox({ title, text }: { title: string; text: string }) {
-	return (
-		<div className={styles.deadline}>
-			<p className={styles.deadlineTitle}>{title}</p>
-			<p className={styles.deadlineText}>{text}</p>
-		</div>
-	);
 }

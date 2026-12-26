@@ -389,20 +389,6 @@
 	word-break: keep-all;
 }
 
-.betBar {
-	display: block;
-	height: 8px;
-	border-radius: 999px;
-	background-color: var(--orange);
-	overflow: hidden;
-}
-
-.betBarSuccess {
-	display: block;
-	height: 100%;
-	background-color: var(--pink);
-}
-
 .betCounts {
 	display: flex;
 	justify-content: space-between;

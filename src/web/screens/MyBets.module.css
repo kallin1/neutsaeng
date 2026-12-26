@@ -17,61 +17,9 @@
 	letter-spacing: -0.03em;
 }
 
-.list {
-	display: flex;
-	flex-direction: column;
-	list-style: none;
-	margin: 0;
-	padding: 0;
-}
-
-.row {
-	display: flex;
-	align-items: center;
-	gap: var(--gap);
-	padding: 10px 0;
-}
-
-.row + .row {
-	border-top: var(--border);
-}
-
-.who {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.name {
-	font-size: 15px;
-	font-weight: 700;
-}
-
-.changed {
-	font-size: var(--fs-note);
-	font-weight: 700;
-	color: var(--warn);
-}
-
-.empty {
-	padding: 10px 0;
-	font-size: var(--fs-caption);
-	color: var(--text-muted);
-}
-
 .error {
 	text-align: center;
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
 	color: var(--warn);
-}
-
-.shareNotice {
-	text-align: center;
-	font-size: var(--fs-caption);
-	line-height: var(--lh-body);
-	color: var(--text-muted);
-	overflow-wrap: anywhere;
 }

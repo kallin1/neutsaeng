@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BET_RULE_CHANGED_AT, betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, betRuleText, isBetBeforeRuleChange, isBetOpen } from "./bet.ts";
+import { BET_RULE_CHANGED_AT, betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, betRuleText, bettorsTitle, isBetBeforeRuleChange, isBetOpen } from "./bet.ts";
 
 describe("isBetOpen", () => {
 	it("마감일 당일까지 열려 있고, 마감일이 없으면 닫혀 있다", () => {
@@ -35,6 +35,17 @@ describe("isBetBeforeRuleChange", () => {
 		expect(isBetBeforeRuleChange(BET_RULE_CHANGED_AT - 1)).toBe(true);
 		expect(isBetBeforeRuleChange(BET_RULE_CHANGED_AT)).toBe(false);
 		expect(isBetBeforeRuleChange(null)).toBe(false);
+	});
+});
+
+describe("bettorsTitle", () => {
+	it("건 친구가 있으면 두 쪽을 더한 수", () => {
+		expect(bettorsTitle({ success: 2, fail: 1 }, true)).toBe("친구 3명이 걸었어요");
+		expect(bettorsTitle({ success: 0, fail: 1 }, false)).toBe("친구 1명이 걸었어요");
+	});
+	it("없으면 마감 전에만 '아직'", () => {
+		expect(bettorsTitle({ success: 0, fail: 0 }, true)).toBe("아직 아무도 안 걸었어요");
+		expect(bettorsTitle({ success: 0, fail: 0 }, false)).toBe("아무도 안 걸었어요");
 	});
 });
 

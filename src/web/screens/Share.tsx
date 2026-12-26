@@ -6,14 +6,13 @@ import { joinedDaysOf } from "../../shared/goal.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { historyIndex } from "../back.ts";
-import { betDeadlineText, betErrorMessage, betRuleText, isBetBeforeRuleChange, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
+import { betDeadlineText, betErrorMessage, betRuleText, bettorsTitle, isBetBeforeRuleChange, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
 import { boardCells, type DayResult } from "../board.ts";
-import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
-import { BetChoices, BetStats } from "../components/BetParts.tsx";
+import { AskFriends } from "../components/AskFriends.tsx";
+import { BetCards } from "../components/BetParts.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
 import { CandleAvatar } from "../components/CandleAvatar.tsx";
 import { Card, CardLabel } from "../components/Card.tsx";
-import { ManualCopy } from "../components/ManualCopy.tsx";
 import { Popup } from "../components/Popup.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { RecordBoard } from "../components/RecordBoard.tsx";
@@ -192,27 +191,13 @@ function OwnerBets({ shareId, share }: { shareId: string; share: ShareView }) {
 	const { betCounts: counts, betDeadlineDate } = share;
 	if (betDeadlineDate === null || !isBetOpen(share.today, betDeadlineDate)) return <BetClosed counts={counts} />;
 
-	const total = counts.success + counts.fail;
 	return (
 		<>
-			<section aria-label="지금 베팅" className={styles.result}>
-				<div className={styles.betHead}>
-					<h2 className={styles.betTitle}>{total > 0 ? `친구 ${total}명이 걸었어요` : "아직 아무도 안 걸었어요"}</h2>
-					<div className={styles.betSub}>{betDeadlineText(betDeadlineDate)} 마감</div>
-				</div>
-				<BetStats counts={counts} />
-			</section>
+			<BetBox label="지금 베팅" title={bettorsTitle(counts, true)} sub={`${betDeadlineText(betDeadlineDate)} 마감`}>
+				<BetCards counts={counts} />
+			</BetBox>
 			<ScreenFooter gap="sm">
-				{askFriends.ask && <AskFriendsButton onClick={askFriends.ask} />}
-				{askFriends.manualUrl ? (
-					<ManualCopy url={askFriends.manualUrl} />
-				) : (
-					askFriends.notice && (
-						<p className={styles.note} role="status">
-							{askFriends.notice}
-						</p>
-					)
-				)}
+				<AskFriends {...askFriends} />
 			</ScreenFooter>
 		</>
 	);
@@ -332,24 +317,23 @@ function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, sh
 
 	return (
 		<>
-			<section aria-label="베팅" className={styles.bet}>
-				<div className={styles.betHead}>
-					<h2 className={styles.betTitle}>
-						{settled ? (
-							`${betLabel(saved)}에 걸었어요!`
-						) : (
-							<>
-								{name}, <span className={styles.betQuestion}>{joinedDays}일 동안 얼마나 해낼까?</span>
-							</>
-						)}
-					</h2>
-					<div className={styles.betSub}>{settled ? `지금까지 ${counts.success + counts.fail}명이 걸었어요` : betRuleText(joinedDays)}</div>
-				</div>
-				{goalChanged && <GoalChangedNote>전에 건 베팅은 기록으로만 남아요. 바뀐 목표로 다시 골라 주세요.</GoalChangedNote>}
-				{ruleChanged && <RuleChangedNote />}
-				<BetChoices pick={pick} saved={saved} counts={counts} disabled={busy} onPick={setPick} />
+			<BetBox
+				label="베팅"
+				title={
+					settled ? (
+						`${betLabel(saved)}에 걸었어요!`
+					) : (
+						<>
+							{name}, <span className={styles.betQuestion}>{joinedDays}일 동안 얼마나 해낼까?</span>
+						</>
+					)
+				}
+				sub={settled ? `지금까지 ${counts.success + counts.fail}명이 걸었어요` : betRuleText(joinedDays)}
+			>
+				<ChangedNotes goal={goalChanged} rule={ruleChanged} open />
+				<BetCards counts={counts} choice={{ pick, saved, disabled: busy, onPick: setPick }} />
 				{settled && <p className={styles.lockedText}>결과는 1/1에 확인하세요</p>}
-			</section>
+			</BetBox>
 
 			<ScreenFooter gap="sm">
 				{notice && !sheet && (
@@ -397,21 +381,34 @@ function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, sh
 	);
 }
 
-/** 내가 건 뒤 목표가 바뀌었다는 안내 */
-function GoalChangedNote({ children }: { children: string }) {
+/** 베팅 상자: 제목, 그 아래 한 줄, 내용 */
+function BetBox({ label, title, sub, children }: { label: string; title: ReactNode; sub: string; children: ReactNode }) {
 	return (
-		<p className={styles.goalChanged} role="status">
-			<b>목표 바뀜</b> {children}
-		</p>
+		<section aria-label={label} className={styles.bet}>
+			<div className={styles.betHead}>
+				<h2 className={styles.betTitle}>{title}</h2>
+				<div className={styles.betSub}>{sub}</div>
+			</div>
+			{children}
+		</section>
 	);
 }
 
-/** 베팅 기준이 50%로 바뀌었다는 안내 */
-function RuleChangedNote() {
+/** 내가 건 뒤 목표나 기준이 바뀌었다는 안내. 마감 전에만 다시 고를 수 있다 */
+function ChangedNotes({ goal, rule, open }: { goal: boolean; rule: boolean; open: boolean }) {
 	return (
-		<p className={styles.goalChanged} role="status">
-			이제 참여일의 50%를 기준으로 해요.
-		</p>
+		<>
+			{goal && (
+				<p className={styles.notice} role="status">
+					<b>목표 바뀜</b> {open ? "전에 건 베팅은 기록으로만 남아요. 바뀐 목표로 다시 골라 주세요." : "전에 건 베팅은 기록으로만 남아요."}
+				</p>
+			)}
+			{rule && (
+				<p className={styles.notice} role="status">
+					이제 참여일의 50%를 기준으로 해요.
+				</p>
+			)}
+		</>
 	);
 }
 
@@ -426,18 +423,12 @@ interface BetClosedProps {
 }
 
 function BetClosed({ counts, goalChanged = false, ruleChanged = false, startDaysLeft = null, onStart, shareGoal }: BetClosedProps) {
-	const { success, fail } = counts;
 	return (
 		<>
-			<section aria-label="베팅 결과" className={styles.result}>
-				<div className={styles.betHead}>
-					<h2 className={styles.betTitle}>{success + fail > 0 ? `친구 ${success + fail}명이 걸었어요` : "아무도 안 걸었어요"}</h2>
-					<div className={styles.betSub}>베팅이 마감됐어요. 1/1에 결과를 확인하세요.</div>
-				</div>
-				{goalChanged && <GoalChangedNote>전에 건 베팅은 기록으로만 남아요.</GoalChangedNote>}
-				{ruleChanged && <RuleChangedNote />}
-				<BetStats counts={counts} />
-			</section>
+			<BetBox label="베팅 결과" title={bettorsTitle(counts, false)} sub="베팅이 마감됐어요. 1/1에 결과를 확인하세요.">
+				<ChangedNotes goal={goalChanged} rule={ruleChanged} open={false} />
+				<BetCards counts={counts} />
+			</BetBox>
 			{shareGoal && <ScreenFooter gap="sm">{shareGoal}</ScreenFooter>}
 			{startDaysLeft !== null && (
 				<ScreenFooter gap="sm">

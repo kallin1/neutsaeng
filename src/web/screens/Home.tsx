@@ -9,7 +9,8 @@ import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
 import { AiPopup } from "../components/AiPopup.tsx";
-import { betDeadlineText, betPercents, isBetOpen } from "../bet.ts";
+import { betDeadlineText, isBetOpen } from "../bet.ts";
+import { BetBar } from "../components/BetParts.tsx";
 import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
 import { ConfirmSheet } from "../components/ConfirmSheet.tsx";
@@ -205,7 +206,6 @@ export function Home() {
 	);
 	const flame = flameOf(days.filter((d) => d.state === "success").length, joinedDays, seasonOver);
 	const betTotal = home.betCounts.success + home.betCounts.fail;
-	const betPct = betPercents(home.betCounts);
 	const betOpen = isBetOpen(todayDate, goal.betDeadlineDate);
 
 	function askFrom(place: "panel" | "popup") {
@@ -344,8 +344,9 @@ export function Home() {
 								</span>
 							) : (
 								<>
-									<span className={styles.betBar} aria-hidden="true">
-										<span className={styles.betBarSuccess} style={{ width: `${betPct.success}%` }} />
+									{/* 아래 글자와 같은 내용이라 읽지 않는다 */}
+									<span aria-hidden="true">
+										<BetBar counts={home.betCounts} />
 									</span>
 									<span className={styles.betCounts}>
 										<span className={styles.betSuccess}>{betLabel("success")} {home.betCounts.success}명</span>
@@ -375,7 +376,7 @@ export function Home() {
 				</Link>
 			</nav>
 			{/* 복사했다는 안내만 토스트로. 직접 복사할 주소는 사라지면 안 돼 버튼 아래에 둔다 */}
-			{askFriends.notice && !askFriends.manualUrl && (
+			{askFriends.notice && (
 				<p key={askFriends.notice} className={styles.toast} role="status">
 					{askFriends.notice}
 				</p>
@@ -418,12 +419,10 @@ export function Home() {
 			{betsOpen && (
 				<BetsPopup
 					name={name}
-					goal={goal.text}
+					goal={goal}
 					today={todayDate}
-					startDate={startDate}
-					betDeadlineDate={goal.betDeadlineDate}
-					onAsk={askFriends.ask && (() => askFrom("popup"))}
-					manualUrl={askedIn === "popup" ? askFriends.manualUrl : null}
+					// 복사 안내는 토스트로 보여 준다
+					asking={{ ask: askFriends.ask && (() => askFrom("popup")), manualUrl: askedIn === "popup" ? askFriends.manualUrl : null, notice: null }}
 					onClose={() => setBetsOpen(false)}
 					onUnauthorized={toLogin}
 				/>

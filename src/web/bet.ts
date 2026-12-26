@@ -83,6 +83,13 @@ export function isBetBeforeRuleChange(at: number | null): boolean {
 	return at !== null && at < BET_RULE_CHANGED_AT;
 }
 
+/** 공유 화면의 제목. 건 친구가 몇 명인지 */
+export function bettorsTitle(counts: BetCounts, open: boolean): string {
+	const total = counts.success + counts.fail;
+	if (total > 0) return `친구 ${total}명이 걸었어요`;
+	return open ? "아직 아무도 안 걸었어요" : "아무도 안 걸었어요";
+}
+
 /** 두 쪽의 비율(%). 합이 100 이 되게 이상 쪽을 반올림하고 나머지를 미만으로. 아무도 안 걸었으면 둘 다 0 */
 export function betPercents(counts: BetCounts): BetCounts {
 	const total = counts.success + counts.fail;

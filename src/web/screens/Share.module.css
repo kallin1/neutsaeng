@@ -60,13 +60,6 @@
 	color: var(--warn);
 }
 
-.goalChanged {
-	text-align: center;
-	font-size: var(--fs-body-sm);
-	line-height: var(--lh-body);
-	color: var(--warn);
-}
-
 .goalHead {
 	display: flex;
 	align-items: center;
@@ -100,8 +93,7 @@
 }
 
 /* 홈 카드와 같은 결의 베팅 카드 */
-.bet,
-.result {
+.bet {
 	display: flex;
 	flex-direction: column;
 	gap: 18px;
