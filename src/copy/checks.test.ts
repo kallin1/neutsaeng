@@ -157,8 +157,8 @@ describe("resultComment", () => {
 
 	it("실패: 0일 / 절반 이상 / 절반 미만", () => {
 		expect(resultComment(0, 10)).toContain("쉬는 게 목표");
-		expect(resultComment(5, 10)).toContain("절반은 해냈어요");
-		expect(resultComment(1, 2)).toContain("절반은 해냈어요");
+		expect(resultComment(5, 10)).toContain("이만큼 해낸 사람");
+		expect(resultComment(1, 2)).toContain("이만큼 해낸 사람");
 		expect(resultComment(3, 10)).toContain("0이 아니라는 게");
 	});
 
