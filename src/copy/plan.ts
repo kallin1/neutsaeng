@@ -9,7 +9,9 @@
 //   저장된 문구가 없으면 resolveCopy → shouldSave 면 결과를 저장(다음 조회부터 그대로 반환).
 
 import { addDays, daysBetween } from "../shared/day.ts";
+import { pickFallback } from "./fallback.ts";
 import { fromPregen, generateRealtimeCopy } from "./generate.ts";
+import { sameDayCopy } from "./sameDay.ts";
 import type {
 	CopyContext,
 	CopyDeps,
@@ -219,7 +221,7 @@ export function tallyPregen(results: readonly PregenCopyResult[], base: PregenMe
 
 /**
  * 문구 조회 시점의 상태(사람 1명, 판정일 하루).
- * praise: 그날 체크함 / roast: 그날 체크 안 해서 실패 확정(다음 판정일부터)
+ * praise: 그날 체크함 / roast: 그날 체크 안 해서 실패 확정(다음 판정일부터), 또는 그날 본인이 실패로 남김(sameDay)
  */
 export interface CopyRequest {
 	kind: CopyKind;
@@ -237,6 +239,8 @@ export interface CopyRequest {
 	fallbackSeed?: number;
 	/** 한 줄 기록이 있는 칭찬의 스타일을 정해 둔다(로컬 개발 도구용) */
 	praiseStyle?: PraiseStyle;
+	/** 돌려까기를 그날 바로 보여준다. "어제"를 "오늘"로 바꾼다 */
+	sameDay?: boolean;
 }
 
 export type CopyPlan =
@@ -296,6 +300,12 @@ export interface ResolvedCopy {
 	shouldSave: boolean;
 }
 
+/** 그날 바로 보여주는 돌려까기로 바꾼다. 바꿀 수 없으면 공용 문구 */
+function toSameDay(req: CopyRequest, copy: CopyResult): CopyResult {
+	const swapped = copy.source === "common" ? null : sameDayCopy(copy);
+	return swapped ?? { kind: "roast", text: pickFallback("roast", req.fallbackSeed, true), source: "common", reason: copy.reason ?? "bad_output" };
+}
+
 /** 문구 조회: planCopy 대로 저장된 문구·사전 생성 문구를 쓰거나 AI 를 1번 부른다(실패 시 사전 생성 → 공용 문구). */
 export async function resolveCopy(req: CopyRequest, deps: CopyDeps): Promise<ResolvedCopy> {
 	const plan = planCopy(req);
@@ -303,10 +313,10 @@ export async function resolveCopy(req: CopyRequest, deps: CopyDeps): Promise<Res
 		case "stored":
 			return { copy: plan.copy, aiCalls: 0, shouldSave: false };
 		case "pregen":
-			return { copy: plan.copy, aiCalls: 0, shouldSave: true };
+			return { copy: req.sameDay ? toSameDay(req, plan.copy) : plan.copy, aiCalls: 0, shouldSave: true };
 		case "generate": {
 			const { copy, aiCalls } = await generateRealtimeCopy(plan.input, deps);
-			return { copy, aiCalls, shouldSave: true };
+			return { copy: req.sameDay ? toSameDay(req, copy) : copy, aiCalls, shouldSave: true };
 		}
 	}
 }

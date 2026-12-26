@@ -104,6 +104,7 @@ describe("isStrict", () => {
 	it.each([
 		["POST", "/api/check", true],
 		["POST", "/api/bets", true],
+		["POST", "/api/fail", true],
 		["GET", "/api/bets/mine", false],
 		["POST", "/api/copy", false],
 		["GET", "/api/check", false],

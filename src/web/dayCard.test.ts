@@ -18,6 +18,7 @@ const home = (v: Partial<HomeView> = {}): HomeView => ({
 	today: "2026-12-25",
 	goal,
 	todayCheck: null,
+	todayFailed: false,
 	todayCopy: null,
 	todayOpened: false,
 	results: { "2026-12-22": "success", "2026-12-23": "fail", "2026-12-24": "success" },
@@ -74,6 +75,14 @@ describe("dayShareCardOf", () => {
 			kind: "praise",
 			text: pickFallback("praise", fallbackSeed("2026-12-25")),
 			note: "20분",
+		});
+	});
+
+	it("오늘을 실패로 남겼는데 카드를 못 받았으면 홈과 같은 공용 문구", () => {
+		expect(dayShareCardOf("2026-12-25", home({ todayFailed: true }), cards())).toMatchObject({
+			kind: "roast",
+			text: pickFallback("roast", fallbackSeed("2026-12-25"), true),
+			successDays: 2,
 		});
 	});
 

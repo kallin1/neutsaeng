@@ -1,7 +1,7 @@
 // AI 문구용 D1 읽기·쓰기. SQL 은 모두 prepare().bind() 로만.
 // 테이블: migrations/0001_init.sql(goals, checks, judgments, copies, ai_usage), 0002_ai_copy.sql(나머지),
 //         0003_pregen_claim.sql(pregen_copies.claimed_at), 0007_copy_style.sql(copies.style), 0011_bets.sql(bets),
-//         0014_copy_claims.sql(copy_claims)
+//         0014_copy_claims.sql(copy_claims), 0017_day_fails.sql(day_fails)
 
 import {
 	type BetStatus,
@@ -151,7 +151,7 @@ interface CandidateDbRow {
 
 /**
  * 오늘 사전 생성 후보. 조건은 plan.ts 의 isPregenTarget 과 같다(호출하는 쪽에서 한 번 더 거른다).
- * 체크한 사람은 checks 를 붙여 빼므로 checkedToday 는 항상 false.
+ * 체크한 사람은 checks 를 붙여 빼므로 checkedToday 는 항상 false. 오늘을 실패로 남긴 사람은 문구를 이미 받아 뺀다.
  * 다른 실행이 잡고 있는 사람(claimed_at 이 claimStaleBefore 보다 뒤)은 빼서 다른 사람에게 자리를 준다.
  */
 export async function listPregenCandidates(
@@ -172,6 +172,7 @@ export async function listPregenCandidates(
 			 WHERE s.judge_date >= ?2
 			   AND g.start_date <= ?1 AND g.end_date >= ?1
 			   AND c.user_id IS NULL
+			   AND NOT EXISTS (SELECT 1 FROM day_fails f WHERE f.user_id = s.user_id AND f.judge_date = ?1)
 			   AND COALESCE(p.status, 'none') IN ('none', 'failed')
 			   AND COALESCE(p.attempts, 0) < ?3
 			   AND (p.claimed_at IS NULL OR p.claimed_at <= ?5)

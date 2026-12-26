@@ -20,7 +20,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 	const today = judgeDateOf(now);
 	const yesterday = addDays(today, -1);
 	// 1번 왕복으로 다 읽는다.
-	const [user, goal, checks, judgments, copies, bets, share] = await db.batch<unknown>([
+	const [user, goal, checks, judgments, copies, bets, share, dayFail] = await db.batch<unknown>([
 		db.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId),
 		db.prepare(`SELECT ${GOAL_COLUMNS} FROM goals WHERE user_id = ?`).bind(userId),
 		db.prepare("SELECT judge_date, checked_at, note FROM checks WHERE user_id = ?").bind(userId),
@@ -38,6 +38,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 			)
 			.bind(userId),
 		db.prepare("SELECT id FROM share_links WHERE user_id = ?").bind(userId),
+		db.prepare("SELECT 1 FROM day_fails WHERE user_id = ? AND judge_date = ?").bind(userId, today),
 	]);
 
 	// 탈퇴한 뒤 남은 액세스 토큰
@@ -68,8 +69,9 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 	const todayCheck: CheckView | null = todayCheckRow
 		? { judgeDate: today, checkedAt: todayCheckRow.checked_at, note: todayCheckRow.note }
 		: null;
-	// 오늘 체크를 안 했으면 칭찬이 있을 수 없다.
-	const todayCard = todayCheck ? cardOf(today, "praise") : { copy: null, opened: false };
+	const todayFailed = !todayCheck && rows(dayFail).length > 0;
+	// 오늘 체크도 실패도 안 남겼으면 카드가 있을 수 없다.
+	const todayCard = todayCheck || todayFailed ? cardOf(today, todayCheck ? "praise" : "roast") : { copy: null, opened: false };
 	const yesterdayResult = results[yesterday];
 	const yesterdayCard = cardOf(yesterday, yesterdayResult === "success" ? "praise" : "roast");
 
@@ -78,6 +80,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 		goal: goalViewOf(goalRow, today),
 		shareId: rows<{ id: string }>(share)[0]?.id ?? null,
 		todayCheck,
+		todayFailed,
 		todayCopy: todayCard.copy,
 		todayOpened: todayCard.opened,
 		results,
@@ -95,7 +98,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 }
 
 function emptyHome(today: string): HomeView {
-	return { today, goal: null, todayCheck: null, todayCopy: null, todayOpened: false, results: {}, yesterday: null, betCounts: { success: 0, fail: 0 }, shareId: null };
+	return { today, goal: null, todayCheck: null, todayFailed: false, todayCopy: null, todayOpened: false, results: {}, yesterday: null, betCounts: { success: 0, fail: 0 }, shareId: null };
 }
 
 function betCountsOf(counts: { pick: BetPick; n: number }[]): Record<BetPick, number> {

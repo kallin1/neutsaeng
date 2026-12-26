@@ -33,9 +33,11 @@ export interface HomeView {
 	goal: GoalView | null;
 	/** 오늘 체크(안 했으면 null) */
 	todayCheck: CheckView | null;
-	/** 오늘 이미 보여준 칭찬(없으면 null — 화면이 /api/copy 로 받는다) */
+	/** 오늘은 실패라고 남겼는지(체크와 함께일 수 없다) */
+	todayFailed: boolean;
+	/** 오늘 이미 보여준 칭찬이나 돌려까기(없으면 null — 화면이 /api/copy 로 받는다) */
 	todayCopy: StoredCopyView | null;
-	/** 어느 기기에서든 오늘 칭찬 카드를 눌러 열었는지 */
+	/** 어느 기기에서든 오늘 카드를 눌러 열었는지 */
 	todayOpened: boolean;
 	/** 참여 시작일부터 어제까지 날짜별 결과 */
 	results: Record<string, DayResult>;

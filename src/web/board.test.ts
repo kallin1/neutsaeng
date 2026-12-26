@@ -23,6 +23,11 @@ describe("boardCells", () => {
 		expect(cells[2]?.state).toBe("success");
 	});
 
+	it("실패로 남기면 오늘 칸이 실패", () => {
+		const cells = boardCells({ ...base, startDate: "2026-12-22", today: "2026-12-24", todayDone: false, todayFailed: true });
+		expect(cells[2]?.state).toBe("fail");
+	});
+
 	it("늦게 시작하면 앞 칸은 시작 전", () => {
 		const cells = boardCells({
 			seasonStart: "2026-12-22",

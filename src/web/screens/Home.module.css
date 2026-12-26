@@ -271,11 +271,43 @@
 	box-shadow: none;
 }
 
+.ctaBtn.failed {
+	background-color: var(--orange-deep);
+	color: var(--white);
+	box-shadow: none;
+}
+
+/* 주 버튼보다 눈에 덜 띄게 */
+.failBtn {
+	display: block;
+	width: 100%;
+	min-height: 44px;
+	margin-top: 8px;
+	padding: 11px 18px;
+	border: 1px solid var(--line-dark);
+	border-radius: 14px;
+	background-color: var(--surface);
+	color: var(--orange-deep);
+	font-family: var(--font-body);
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.failBtn:active:not(:disabled) {
+	transform: translateY(1px);
+}
+
+.failBtn:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
 .ctaBtn:disabled {
 	cursor: default;
 }
 
-.ctaBtn:disabled:not(.allDone) {
+.ctaBtn:disabled:not(.allDone):not(.failed) {
 	opacity: 0.6;
 }
 

@@ -1,5 +1,5 @@
 // 문구 조회(/api/copy 가 세션 확인 뒤 부른다). userId 는 반드시 세션 사용자여야 한다.
-//   praise: 그 판정일에 체크함 / roast: 그 판정일이 실패로 확정됨(다음 판정일부터)
+//   praise: 그 판정일에 체크함 / roast: 그 판정일이 실패로 확정됨(다음 판정일부터) 또는 본인이 그날을 실패로 남김(그날 바로)
 //   둘 다 아니면(아직 체크 안 했고 판정 전) null.
 // AI 를 불러야 하면 먼저 그 사람의 그날 문구를 잡고(동시 요청이 두 번 부르지 않게) 하루 상한에서 1회를 미리 뺀다.
 
@@ -83,7 +83,7 @@ export async function getCopy(
 	if (daysBetween(judgeDate, today) < 0) return null;
 
 	// 1번 왕복으로 필요한 것을 다 읽는다.
-	const [stored, goal, check, judgments, pregen, betCounts, betNames, recentRows] = await db.batch<unknown>([
+	const [stored, goal, check, judgments, pregen, betCounts, betNames, recentRows, dayFail] = await db.batch<unknown>([
 		getStoredCopyStmt(db, userId, judgeDate),
 		db.prepare("SELECT text, start_date, end_date FROM goals WHERE user_id = ?").bind(userId),
 		db.prepare("SELECT checked_at, note FROM checks WHERE user_id = ? AND judge_date = ?").bind(userId, judgeDate),
@@ -91,6 +91,7 @@ export async function getCopy(
 		getPregenCopyStmt(db, userId, judgeDate),
 		...betStatusStmts(db, [userId]),
 		recentCopiesStmt(db, [userId], judgeDate),
+		db.prepare("SELECT 1 FROM day_fails WHERE user_id = ? AND judge_date = ?").bind(userId, judgeDate),
 	]);
 
 	const storedRow = first<CopyDbRow>(stored);
@@ -101,7 +102,7 @@ export async function getCopy(
 
 	const checkRow = first<CheckRow>(check);
 	const judgmentRows = rows<JudgmentDbRow>(judgments).map((j) => ({ judgeDate: j.judge_date, success: j.success === 1 }));
-	const failed = judgmentRows.some((j) => j.judgeDate === judgeDate && !j.success);
+	const failed = rows(dayFail).length > 0 || judgmentRows.some((j) => j.judgeDate === judgeDate && !j.success);
 	const kind: CopyKind | null = checkRow ? "praise" : failed ? "roast" : null;
 	if (!kind) return null;
 
@@ -125,6 +126,7 @@ export async function getCopy(
 		},
 		pregen: pregenCopy,
 		fallbackSeed: fallbackSeed(userId, judgeDate),
+		sameDay: kind === "roast" && judgeDate === today,
 		...(opts.praiseStyle ? { praiseStyle: opts.praiseStyle } : {}),
 		...(checkRow ? { note: checkRow.note ?? undefined, checkedAt: checkRow.checked_at } : {}),
 	};
