@@ -76,7 +76,7 @@ export function Goal() {
 						</button>
 					))}
 				</div>
-				<FieldHint>매일 할 수 있는 크기로. 어차피 12/31이면 끝나요.</FieldHint>
+				<FieldHint>매일 체크 가능한 목표를 세워보세요!</FieldHint>
 			</TextField>
 			<ScreenFooter gap="sm">
 				{notice && (

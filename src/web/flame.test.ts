@@ -6,6 +6,18 @@ describe("flameOf", () => {
 		expect([0, 1, 2, 3, 4, 5, 6, 7].map((n) => flameOf(n, 7).level)).toEqual([0, 1, 1, 2, 2, 3, 3, 4]);
 	});
 
+	it("참여 기간이 며칠이든 하루 성공할 때마다 불꽃이 커지고, 전부 성공하면 가장 크다", () => {
+		const drawn = { 0: 0, 1: 29, 2: 43, 3: 56, 4: 66 };
+		for (let joined = 1; joined <= 9; joined++) {
+			const heights = Array.from({ length: joined + 1 }, (_, n) => {
+				const { level, scale } = flameOf(n, joined);
+				return drawn[level] * scale;
+			});
+			for (let n = 1; n <= joined; n++) expect(heights[n]).toBeGreaterThan(heights[n - 1]!);
+			expect(heights[joined]).toBeCloseTo(66);
+		}
+	});
+
 	it("배지는 성공 비율, 전부 성공이면 올클리어", () => {
 		expect(flameOf(0, 6).badge).toBe("0% 타오르는 중");
 		expect(flameOf(3, 6)).toMatchObject({ percent: 50, badge: "50% 타오르는 중" });

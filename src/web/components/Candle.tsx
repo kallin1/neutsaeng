@@ -16,9 +16,10 @@ const CORE = "var(--flame-core)";
 
 /**
  * 성공할수록 불꽃이 커지는 양초(시안 그대로, 얼굴 포함).
+ * scale 은 같은 단계 안에서 불꽃만 키우는 배율(심지 끝 기준).
  * pop 이 바뀔 때마다 한 번 튄다(체크 직후).
  */
-export function Candle({ level, pop }: { level: FlameLevel; pop: number }) {
+export function Candle({ level, scale = 1, pop }: { level: FlameLevel; scale?: number; pop: number }) {
 	const { sparks, face, flame } = PARTS[level];
 	return (
 		<div key={pop} className={`${styles.stage} ${pop > 0 ? styles.pop : ""}`} aria-hidden="true">
@@ -32,7 +33,7 @@ export function Candle({ level, pop }: { level: FlameLevel; pop: number }) {
 				/>
 				<line x1="90" y1="72" x2="90" y2="62" style={line(level === 0 ? SMOKE : INK, 3)} />
 				{face}
-				{flame}
+				<g transform={`translate(90 71) scale(${scale}) translate(-90 -71)`}>{flame}</g>
 			</svg>
 		</div>
 	);
@@ -116,13 +117,15 @@ const PARTS: Record<FlameLevel, { sparks?: ReactNode; face: ReactNode; flame: Re
 			<>
 				<path d="M44 36L46.5 42L52.5 44.5L46.5 47L44 53L41.5 47L35.5 44.5L41.5 42L44 36Z" style={fill(MAIN)} />
 				<path d="M136 32L138 37L143 39L138 41L136 46L134 41L129 39L134 37L136 32Z" style={fill(SUB)} />
-				<circle cx="56" cy="72" r="3.5" style={fill("var(--pink)")} />
-				<circle cx="126" cy="68" r="3.5" style={fill(MAIN)} />
+				<circle className={styles.ember1} cx="50" cy="66" r="3.5" style={fill(SUB)} />
+				<circle className={styles.ember2} cx="131" cy="64" r="3.5" style={fill(MAIN)} />
 			</>
 		),
 		flame: (
 			<>
-				<ellipse cx="90" cy="48" rx="34" ry="30" style={fill(MAIN, 0.16)} />
+				<ellipse className={styles.glow} cx="90" cy="46" rx="42" ry="38" style={fill(MAIN, 0.16)} />
+				<path className={styles.sideLeft} d="M70 28C70 28 83 46 83 57C83 66 77 71 70 71C61 71 55 65 55 57C55 48 66 42 70 28Z" style={outlined(MAIN, 2.5)} />
+				<path className={styles.sideRight} d="M110 28C110 28 97 46 97 57C97 66 103 71 110 71C119 71 125 65 125 57C125 48 114 42 110 28Z" style={outlined(MAIN, 2.5)} />
 				<g className={styles.blaze}>
 					<path d="M90 6 C90 6 115 36 115 52 C115 65 103.8 72 90 72 C76.2 72 65 65 65 52 C65 36 90 6 90 6Z" style={outlined(MAIN, 2.5)} />
 					<path d="M90 24 C90 24 106 43 106 54 C106 62 98.8 68 90 68 C81.2 68 74 62 74 54 C74 43 90 24 90 24Z" style={fill(SUB)} />

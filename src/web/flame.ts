@@ -6,6 +6,8 @@ export type FlameLevel = 0 | 1 | 2 | 3 | 4;
 
 export interface FlameView {
 	level: FlameLevel;
+	/** 단계 그림에 곱할 불꽃 크기. 같은 단계 안에서도 성공할 때마다 커지게 한다 */
+	scale: number;
 	/** 0~100, 성공한 날 / 참여 일수 */
 	percent: number;
 	badge: string;
@@ -29,6 +31,15 @@ const OVER_COPY: Record<FlameLevel, string> = {
 	4: "올클리어! 하루도 안 꺼뜨렸어요 🔥",
 };
 
+/** 단계별 그림(Candle.tsx)의 불꽃 높이. 0 단계는 연기뿐이라 크기를 바꾸지 않는다 */
+const DRAWN_HEIGHT: Record<FlameLevel, number> = { 0: 0, 1: 29, 2: 43, 3: 56, 4: 66 };
+const MIN_HEIGHT = 22;
+
+function flameScale(level: FlameLevel, ratio: number): number {
+	if (level === 0) return 1;
+	return (MIN_HEIGHT + (DRAWN_HEIGHT[4] - MIN_HEIGHT) * ratio) / DRAWN_HEIGHT[level];
+}
+
 export function flameOf(successDays: number, joinedDays: number, seasonOver = false): FlameView {
 	const total = Math.max(1, joinedDays);
 	const success = Math.min(Math.max(0, successDays), total);
@@ -36,5 +47,5 @@ export function flameOf(successDays: number, joinedDays: number, seasonOver = fa
 	const level: FlameLevel = success === 0 ? 0 : success === total ? 4 : ratio <= 2 / 7 ? 1 : ratio <= 4 / 7 ? 2 : 3;
 	const percent = Math.round(ratio * 100);
 	const badge = percent === 100 ? "100% 올클리어!" : `${percent}% ${seasonOver ? "달성" : "타오르는 중"}`;
-	return { level, percent, badge, copy: (seasonOver ? OVER_COPY : COPY)[level] };
+	return { level, scale: flameScale(level, ratio), percent, badge, copy: (seasonOver ? OVER_COPY : COPY)[level] };
 }

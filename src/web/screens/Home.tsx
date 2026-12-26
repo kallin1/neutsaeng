@@ -202,7 +202,7 @@ export function Home() {
 					<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
 				</div>
 
-				<Candle level={flame.level} pop={pop} />
+				<Candle level={flame.level} scale={flame.scale} pop={pop} />
 				<p className={styles.candleCopy} aria-live="polite">
 					{flame.copy}
 				</p>
@@ -311,7 +311,7 @@ export function Home() {
 							</span>
 							{betTotal === 0 ? (
 								<span className={styles.betEmpty}>
-									{betOpen ? "아직 아무도 안 걸었어요. 내가 해낼지 친구한테 걸어 보라고 해요." : "아무도 안 걸었어요. 베팅은 마감됐어요."}
+									{betOpen ? "내가 해낼지 친구에게 물어봐요!" : "아무도 안 걸었어요. 베팅은 마감됐어요."}
 								</span>
 							) : (
 								<>

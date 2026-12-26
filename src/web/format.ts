@@ -26,6 +26,13 @@ export function hms(ms: number): string {
 	return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
 }
 
+/** 시작 화면에서 한 줄씩 나오는 숫자. 6일 남았으면 "6.", "6주?", "6… 5… 4…" */
+export function countdownLines(daysLeft: number): string[] {
+	if (daysLeft <= 0) return ["끝."];
+	const last = Array.from({ length: Math.min(3, daysLeft) }, (_, i) => `${daysLeft - i}…`).join(" ");
+	return [`${daysLeft}.`, `${daysLeft}주?`, last];
+}
+
 /** 12/31까지 남은 날: "D-7", 12/31 당일 "D-DAY", 지나면 "끝" */
 export function seasonDday(judgeDate: string): string {
 	const left = daysBetween(judgeDate, SEASON_LAST_DAY);

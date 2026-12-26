@@ -11,20 +11,6 @@
 	padding: 14px 16px;
 }
 
-.avatar {
-	flex: none;
-	width: 44px;
-	height: 44px;
-	border-radius: 50%;
-	background: var(--accent-soft);
-	color: var(--accent);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-size: var(--fs-body);
-	font-weight: 800;
-}
-
 .profile {
 	display: flex;
 	gap: 12px;
