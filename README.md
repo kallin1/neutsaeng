@@ -1,10 +1,128 @@
+<div align="center">
+
 # 늦생
 
-출시일부터 12/31까지 목표 하나를 매일 체크하는 모바일 웹앱.
-하루의 경계는 한국 시간 새벽 4시. 체크하면 AI가 칭찬하고, 안 하면 다음 접속 때 AI가 돌려까기를 한다. 친구는 공유 링크로 성공/실패에 한 번 건다(돈·포인트 없음).
-앱 설치·푸시 알림·결제는 없다.
+**다 놀았니? 이제 할 일을 하자.**
 
-- 스택: TypeScript(strict), React + Vite, Cloudflare Workers, D1(SQLite), Vitest
+12월 31일까지 목표 하나를 매일 체크하는 연말 챌린지<br>
+해내면 AI가 과하게 칭찬하고, 안 하면 AI가 돌려 까요.
+
+**[서비스 바로 가기 →](https://neutsaeng.conoz.workers.dev)**
+
+<img src="docs/images/promo-goal.webp" width="32%" alt="다 놀았니? 이제 할 일을 하자. 목표 하나를 매일 체크하는 홈 화면">
+<img src="docs/images/promo-praise.webp" width="32%" alt="해내면 칭찬이 쏟아져요. 칭찬 카드가 열린 화면">
+<img src="docs/images/promo-roast.webp" width="32%" alt="안 하면 돌려 까요. 돌려까기 카드가 열린 화면">
+
+</div>
+
+## 어떤 서비스인가요
+
+갓생은 1월 1일부터라고 미뤄 둔 사람을 위한 웹앱이에요. 올해가 며칠 안 남았어도 괜찮아요. 등록한 날부터 바로 시작해서 **남은 날만큼만** 하면 돼요.
+
+- **목표는 하나만.** "하루 30분 운동"처럼 매일 할 일 하나를 정해요.
+- **하루는 새벽 4시에 끝나요.** 자정을 넘겨도 아직 오늘이에요.
+- **하루는 빠져도 돼요.** 참여한 날 중 하루만 빼고 다 하면 성공이에요(참여 기간이 1~2일이면 전부).
+- **앱 설치도, 알림도, 결제도 없어요.** 휴대폰 브라우저에서 카카오나 구글로 로그인하면 끝이에요.
+
+2026년 시즌은 12월 26일부터 31일까지이고, 결과는 1월 1일 새벽 4시에 나와요.
+
+## 주요 기능
+
+### 1. 매일 한 번, 촛불 키우기
+
+목표를 정하고 해낸 날마다 버튼을 눌러요. 체크할수록 양초의 불꽃이 커져요. 오늘 뭘 했는지 한 줄로 남기면 AI가 그 말을 받아서 칭찬해요.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/goal-create.webp" width="250" alt="목표 등록 화면"><br><sub>목표 정하기</sub></td>
+    <td align="center" width="33%"><img src="docs/images/home-before.webp" width="250" alt="체크하기 전 홈 화면"><br><sub>오늘 할 일 체크</sub></td>
+    <td align="center" width="33%"><img src="docs/images/home-done.webp" width="250" alt="오늘 목표를 달성한 홈 화면"><br><sub>달성 완료</sub></td>
+  </tr>
+</table>
+
+### 2. 해내면 과하게 칭찬
+
+체크하면 칭찬 카드가 흔들리며 도착해요. 누르면 컨페티와 함께 열려요. 주접, 번역투 "헤이 브로", 인터넷 밈, 문자 화면 짤까지 말투도 그때그때 달라요.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/praise-closed.webp" width="250" alt="아직 열지 않은 칭찬 카드"><br><sub>칭찬 도착</sub></td>
+    <td align="center" width="33%"><img src="docs/images/praise-open.webp" width="250" alt="컨페티와 함께 열린 칭찬 카드"><br><sub>문자 화면 짤</sub></td>
+    <td align="center" width="33%"><img src="docs/images/praise-friend.webp" width="250" alt="헤이 브로 말투의 칭찬 카드"><br><sub>헤이 브로</sub></td>
+  </tr>
+</table>
+
+### 3. 안 하면 돌려까기
+
+새벽 4시까지 체크하지 않으면 다음에 들어왔을 때 돌려까기 카드가 기다려요. 상처 주는 말 대신 하루 쉰 운동화와 덤벨의 사연을 전해요.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/roast-open.webp" width="250" alt="박수가 날아오는 돌려까기 카드"><br><sub>과한 주접</sub></td>
+    <td align="center" width="33%"><img src="docs/images/roast-chat.webp" width="250" alt="야식을 끊겠다고 했다가 번복하는 문자 짤"><br><sub>1분 만의 번복</sub></td>
+    <td align="center" width="33%"><img src="docs/images/roast-breakup.webp" width="250" alt="러닝화가 보낸 이별 문자 짤"><br><sub>러닝화의 이별 통보</sub></td>
+  </tr>
+</table>
+
+### 4. 친구가 성공과 실패에 걸기
+
+링크 하나만 보내면 친구가 내 성공이나 실패에 걸 수 있어요. 마감 전까지는 마음을 바꿀 수도 있어요. **돈도 포인트도 걸지 않아요.**
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/share-page.webp" width="250" alt="친구의 목표 공유 페이지"><br><sub>공유 링크로 들어온 화면</sub></td>
+    <td align="center" width="33%"><img src="docs/images/bet-done.webp" width="250" alt="성공에 건 뒤의 화면"><br><sub>성공에 걸기</sub></td>
+    <td align="center" width="33%"><img src="docs/images/friends.webp" width="250" alt="친구들의 오늘 상태 목록"><br><sub>친구들의 오늘</sub></td>
+  </tr>
+</table>
+
+### 5. 기록은 카드로 남기기
+
+받은 카드는 날짜별로 다시 볼 수 있고, 이미지로 만들어 공유할 수 있어요. 1월 1일에는 매일 남긴 한 줄을 모은 마지막 도전기록이 도착해요.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/history.webp" width="250" alt="이전 기록 화면"><br><sub>이전 기록</sub></td>
+    <td align="center" width="33%"><img src="docs/images/day-share.webp" width="250" alt="공유용 하루 카드 이미지"><br><sub>공유 이미지</sub></td>
+    <td align="center" width="33%"><img src="docs/images/result.webp" width="250" alt="시즌 결과 카드"><br><sub>마지막 도전기록</sub></td>
+  </tr>
+</table>
+
+<sub>화면 속 이름과 기록은 소개용 예시예요.</sub>
+
+## 어떻게 만들었나요
+
+| 영역 | 기술 |
+| --- | --- |
+| 화면 | React 19, React Router, Vite, CSS Modules |
+| 서버 | Cloudflare Workers(API·정적 파일·예약 작업을 Worker 하나로) |
+| 데이터 | Cloudflare D1(SQLite) |
+| AI 문구 | OpenAI Responses API, 유해성 검사 |
+| 로그인 | 카카오, 구글 OAuth |
+| 품질 | TypeScript strict, Vitest, GitHub Actions |
+
+```mermaid
+flowchart LR
+  user([사용자·친구]) --> worker
+  subgraph worker[Cloudflare Worker]
+    web[웹앱] --> api[API]
+    cron[예약 작업]
+  end
+  api --> db[(D1)]
+  cron -- "새벽 4시 이후: 성공·실패 확정" --> db
+  api -- "한 줄 기록으로 칭찬 만들기" --> ai[OpenAI]
+  cron -- "낮: 문구 미리 만들기" --> ai
+```
+
+- **AI가 늦거나 실패해도 카드는 열려요.** 낮에 문구를 미리 만들어 두고, 실시간 생성이 5초를 넘기면 미리 만든 문구나 공용 문구를 보여줘요.
+- **같은 농담이 반복되지 않게 해요.** 말투는 서버가 고르고, 최근에 본 문구와 무작위 등장인물을 함께 넣어요. [문구 개선 보고서](docs/copy-tone-report.md)에 전후 비교가 있어요.
+- **개인정보는 가리고 보내요.** 목표와 한 줄 기록에 있는 전화번호, 이메일, 계좌번호 등은 AI로 보내기 전에 가려요.
+- **판정은 서버 시각으로만 해요.** 휴대폰 시계를 바꿔도 결과는 그대로예요.
+
+---
+
+# 개발 안내
+
 - 배포 구조: Worker **하나**에 정적 파일(웹앱) + API + 예약 작업(cron)
   - 정적 파일이 먼저 나가고, `/api/*`, `/auth/*`, `/s/*` 만 Worker가 먼저 받는다.
   - 어떤 정적 파일과도 맞지 않는 경로는 SPA로 `index.html`.
@@ -77,6 +195,9 @@ npm run deploy
 
 ## 폴더 구조
 
+<details>
+<summary>펼쳐 보기</summary>
+
 ```
 AGENTS.md                  작업 규칙 (CLAUDE.md 는 이 파일을 불러온다)
 cloudflare.config.ts       Worker 설정 (이름, D1, cron, 변수·비밀값, assets 라우팅, observability)
@@ -121,7 +242,7 @@ migrations/                D1 스키마 (0001~)
 scripts/d1-migrate.mjs     D1 마이그레이션 래퍼
 scripts/usage-report.mjs   이용 현황 보고서(D1 읽기 전용, docs/usage-analytics.md)
 design/                    화면 시안(.dc.html)과 tokens.css
-docs/                      status.md(진행 상황·남은 작업), monitoring.md, usage-analytics.md, README.md(문서 링크)
+docs/                      status.md(진행 상황·남은 작업), monitoring.md, usage-analytics.md, README.md(문서 링크), images/(README 이미지)
 .github/workflows/ci.yml   push(main)·PR: npm ci → typecheck → test
 .dev.vars.example          로컬 비밀값 이름 목록
 .claude/agents/            개발용 에이전트 정의 (파일 하나 = 에이전트 하나)
@@ -131,6 +252,8 @@ docs/                      status.md(진행 상황·남은 작업), monitoring.m
   db-migration.md          D1 스키마·마이그레이션
   reviewer.md              커밋 전 리뷰 (읽기 전용)
 ```
+
+</details>
 
 ## 판정일 규칙
 
