@@ -34,7 +34,7 @@ export function MyBets() {
 	const toLogin = useToLogin();
 	const name = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
 	const [source, setSource] = useState<Source>({ kind: "loading" });
-	const askFriends = useAskFriends(source.kind === "real" ? source.goal.text : "", source.kind === "real" ? source.home.shareId : null);
+	const askFriends = useAskFriends(source.kind === "real" ? source.goal : null, source.kind === "real" ? source.home.shareId : null);
 
 	useEffect(() => {
 		let alive = true;

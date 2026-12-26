@@ -1,5 +1,14 @@
 export type BetPick = "success" | "fail";
 
+/** 베팅 두 쪽을 부르는 말. 저장 값(success, fail)과 달리 화면에는 이 말만 쓴다 */
+export const BET_RATE = "50%";
+export const BET_SIDE: Record<BetPick, string> = { success: "이상", fail: "미만" };
+
+/** 한 줄로 쓸 때. "50% 이상" */
+export function betLabel(pick: BetPick): string {
+	return `${BET_RATE} ${BET_SIDE[pick]}`;
+}
+
 /** POST /api/bets 응답의 베팅 */
 export interface BetView {
 	pick: BetPick;

@@ -129,6 +129,11 @@
 	overflow-wrap: anywhere;
 }
 
+/* 이름이 길면 이름 뒤에서 줄을 바꾼다 */
+.betQuestion {
+	display: inline-block;
+}
+
 .betSub {
 	font-size: var(--fs-caption);
 	color: var(--text-muted);

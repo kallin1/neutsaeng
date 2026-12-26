@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { betLabel } from "../../shared/bet.ts";
 import type { FriendsView, FriendView } from "../../shared/friends.ts";
 import { CandleAvatar } from "../components/CandleAvatar.tsx";
 import { Card } from "../components/Card.tsx";
@@ -83,7 +84,9 @@ function FriendRow({ friend: f, canShare }: { friend: FriendView; canShare: bool
 				<span className={styles.goal}>{goal ? goal.goal.text : "아직 목표를 공유하지 않았어요"}</span>
 			</span>
 			{goal?.myBet && (
-				<span className={`${styles.bet} ${goal.myBet === "success" ? styles.pink : styles.orange}`}>{goal.myBet === "success" ? "성공" : "실패"}에 검</span>
+				<span className={`${styles.bet} ${goal.myBet === "success" ? styles.pink : styles.orange}`} role="img" aria-label={`내 베팅 ${betLabel(goal.myBet)}`}>
+					{betLabel(goal.myBet)}
+				</span>
 			)}
 		</>
 	);

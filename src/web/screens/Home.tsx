@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
+import { betLabel } from "../../shared/bet.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
@@ -62,7 +63,7 @@ export function Home() {
 	const reopenRef = useRef<HTMLButtonElement>(null);
 	const [betsOpen, setBetsOpen] = useState(false);
 	const toLogin = useToLogin();
-	const askFriends = useAskFriends(source.kind === "ready" ? source.goal.text : "", source.kind === "ready" ? source.home.shareId : null);
+	const askFriends = useAskFriends(source.kind === "ready" ? source.goal : null, source.kind === "ready" ? source.home.shareId : null);
 	// 직접 복사할 주소는 누른 버튼 쪽에만 보여준다
 	const [askedIn, setAskedIn] = useState<"panel" | "popup">("panel");
 	const [resultStatus, setResultStatus] = useState<ResultStatus>("loading");
@@ -347,8 +348,8 @@ export function Home() {
 										<span className={styles.betBarSuccess} style={{ width: `${betPct.success}%` }} />
 									</span>
 									<span className={styles.betCounts}>
-										<span className={styles.betSuccess}>✓ 성공 {home.betCounts.success}명</span>
-										<span className={styles.betFail}>✕ 실패 {home.betCounts.fail}명</span>
+										<span className={styles.betSuccess}>{betLabel("success")} {home.betCounts.success}명</span>
+										<span className={styles.betFail}>{betLabel("fail")} {home.betCounts.fail}명</span>
 									</span>
 								</>
 							)}

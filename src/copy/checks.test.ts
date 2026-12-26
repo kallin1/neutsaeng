@@ -186,8 +186,10 @@ describe("OpenAI 응답 읽기", () => {
 });
 
 describe("resultComment", () => {
-	it("하루만 빠진 성공은 한 해를 마무리하는 말", () => {
+	it("3일 이상 참여하고 딱 하루 빠지면 한 해를 마무리하는 말", () => {
 		expect(resultComment(9, 10)).toBe("하루 쉬어 갔어도 끝까지 왔네요.\n2026년, 멋지게 마무리했어요.");
+		expect(resultComment(2, 3)).toContain("하루 쉬어 갔어도");
+		expect(resultComment(8, 10)).not.toContain("하루 쉬어 갔어도");
 	});
 
 	it("빠진 날 없음: 짧은 참여와 긴 참여를 나눈다", () => {
@@ -195,11 +197,14 @@ describe("resultComment", () => {
 		expect(resultComment(2, 2)).toContain("짧고 굵게");
 	});
 
-	it("실패: 0일 / 절반 이상 / 절반 미만", () => {
+	it("그 밖에는 0일, 50% 이상, 50% 미만으로 나눈다", () => {
 		expect(resultComment(0, 10)).toContain("쉬는 게 목표");
+		expect(resultComment(0, 1)).toContain("쉬는 게 목표");
+		expect(resultComment(8, 10)).toContain("이만큼 해낸 사람");
 		expect(resultComment(5, 10)).toContain("이만큼 해낸 사람");
 		expect(resultComment(1, 2)).toContain("이만큼 해낸 사람");
-		expect(resultComment(3, 10)).toContain("0이 아니라는 게");
+		expect(resultComment(4, 10)).toContain("0이 아니라는 게");
+		expect(resultComment(2, 5)).toContain("0이 아니라는 게");
 	});
 
 	it("두 문장을 한 줄씩, 두 줄로 나눈다", () => {

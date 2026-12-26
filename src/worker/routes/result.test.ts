@@ -123,25 +123,26 @@ describe("GET /api/result", () => {
 		});
 	});
 
-	it("시즌 실패면 실패에 건 베팅이 적중하고, 판정이 빠진 날은 실패로 보인다", async () => {
+	it("50% 미만이면 미만에 건 베팅이 적중하고, 판정이 빠진 날은 실패로 보인다", async () => {
 		const u = await newUser();
-		addGoal(u, "매일 기타", "2026-12-28");
+		addGoal(u, "매일 기타", "2026-12-27");
+		addDay(u, "2026-12-27", false);
 		addDay(u, "2026-12-28", true);
 		addDay(u, "2026-12-29", false);
 		// 12/30 판정 없음
 		addDay(u, "2026-12-31", true);
-		addResult(u, 2, 4, 3, 1);
+		addResult(u, 2, 5, 3, 1);
 		const { body } = await result(u);
 		expect(body).toMatchObject({
 			status: "ready",
 			successDays: 2,
-			joinedDays: 4,
+			joinedDays: 5,
 			success: false,
-			comment: resultComment(2, 4),
+			comment: resultComment(2, 5),
 			betCounts: { success: 3, fail: 1 },
 			correctBets: 1,
 		});
-		expect((body.days as { result: string }[]).map((d) => d.result)).toEqual(["success", "fail", "fail", "success"]);
+		expect((body.days as { result: string }[]).map((d) => d.result)).toEqual(["fail", "success", "fail", "fail", "success"]);
 	});
 
 	it("성공에 건 친구 이름을 먼저 건 순으로 3명까지, 실패에 건 친구·탈퇴한 친구·다른 사람에게 건 친구는 뺀다", async () => {
@@ -188,8 +189,8 @@ describe("GET /api/result", () => {
 		addDay(a, "2026-12-30", true, "a 기록");
 		addDay(b, "2026-12-30", true, "b 기록");
 		addDay(b, "2026-12-31", true, "b 기록 2");
-		addResult(a, 1, 2, 0, 4);
-		addResult(b, 2, 2, 5, 0);
+		addResult(a, 1, 2, 4, 0);
+		addResult(b, 2, 2, 0, 5);
 		expect((await result(a)).body).toMatchObject({
 			goal: "매일 기타",
 			successDays: 1,
@@ -197,7 +198,7 @@ describe("GET /api/result", () => {
 				{ date: "2026-12-30", result: "success", note: "a 기록" },
 				{ date: "2026-12-31", result: "fail", note: null },
 			],
-			betCounts: { success: 0, fail: 4 },
+			betCounts: { success: 4, fail: 0 },
 			correctBets: 4,
 		});
 	});

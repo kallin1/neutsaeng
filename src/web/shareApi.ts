@@ -31,6 +31,8 @@ export type ShareViewer = "guest" | "noGoal" | "hasGoal" | "owner" | "unknown";
 export interface ShareVisit {
 	viewer: ShareViewer;
 	myBet: BetPick | null;
+	/** 마지막으로 걸거나 바꾼 시각(epoch ms) */
+	myBetAt: number | null;
 	goalChanged: boolean;
 	/** 내 목표를 공유할 상대의 ID. 공유할 필요가 없거나 로그인 전이면 null */
 	shareTo: string | null;
@@ -40,12 +42,12 @@ export interface ShareVisit {
 export async function recordShareView(shareId: string): Promise<ShareVisit> {
 	try {
 		const res = await apiFetch(`/api/share/${encodeURIComponent(shareId)}/view`, { method: "POST" });
-		if (!res.ok) return { viewer: res.status === 401 ? "guest" : "unknown", myBet: null, goalChanged: false, shareTo: null };
+		if (!res.ok) return { viewer: res.status === 401 ? "guest" : "unknown", myBet: null, myBetAt: null, goalChanged: false, shareTo: null };
 		const body = (await res.json()) as MyBetOnShare;
 		const viewer = body.isOwner ? "owner" : body.hasGoal ? "hasGoal" : "noGoal";
-		return { viewer, myBet: body.myBet?.pick ?? null, goalChanged: body.goalChanged, shareTo: body.shareTo };
+		return { viewer, myBet: body.myBet?.pick ?? null, myBetAt: body.myBet?.updatedAt ?? null, goalChanged: body.goalChanged, shareTo: body.shareTo };
 	} catch {
-		return { viewer: "unknown", myBet: null, goalChanged: false, shareTo: null };
+		return { viewer: "unknown", myBet: null, myBetAt: null, goalChanged: false, shareTo: null };
 	}
 }
 

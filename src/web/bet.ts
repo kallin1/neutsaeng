@@ -3,8 +3,9 @@
  * - POST /api/bets — 걸기, 마감 전이면 바꾸기
  * - GET /api/bets/mine — 내 목표에 건 베팅
  */
-import type { BetPick, BetsOnMe, PlacedBet } from "../shared/bet.ts";
+import { betLabel, type BetPick, type BetsOnMe, type PlacedBet } from "../shared/bet.ts";
 import { addDays, daysBetween } from "../shared/day.ts";
+import { seasonPassDays } from "../shared/season.ts";
 import { monthDay } from "./format.ts";
 import { apiFetch } from "./session.ts";
 
@@ -69,7 +70,20 @@ export function betDeadlineDayNumber(startDate: string, betDeadlineDate: string)
 	return daysBetween(startDate, betDeadlineDate) + 1;
 }
 
-/** 성공·실패 비율(%). 합이 100 이 되게 성공 쪽을 반올림하고 나머지를 실패로. 아무도 안 걸었으면 0·0. */
+/** 어디부터 50% 이상인지. "5일 중 3일부터 50% 이상" */
+export function betRuleText(joinedDays: number): string {
+	return `${joinedDays}일 중 ${seasonPassDays(joinedDays)}일부터 ${betLabel("success")}`;
+}
+
+/** 베팅 기준을 50%로 바꾼 시각. 새 기준을 배포하는 시각과 맞춘다 */
+export const BET_RULE_CHANGED_AT = Date.parse("2026-12-28T04:00:00+09:00");
+
+/** 기준이 바뀌기 전에 건 베팅인지. at 은 마지막으로 걸거나 바꾼 시각 */
+export function isBetBeforeRuleChange(at: number | null): boolean {
+	return at !== null && at < BET_RULE_CHANGED_AT;
+}
+
+/** 두 쪽의 비율(%). 합이 100 이 되게 이상 쪽을 반올림하고 나머지를 미만으로. 아무도 안 걸었으면 둘 다 0 */
 export function betPercents(counts: BetCounts): BetCounts {
 	const total = counts.success + counts.fail;
 	if (total === 0) return { success: 0, fail: 0 };

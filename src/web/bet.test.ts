@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, isBetOpen } from "./bet.ts";
+import { BET_RULE_CHANGED_AT, betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, betRuleText, isBetBeforeRuleChange, isBetOpen } from "./bet.ts";
 
 describe("isBetOpen", () => {
 	it("마감일 당일까지 열려 있고, 마감일이 없으면 닫혀 있다", () => {
@@ -20,6 +20,21 @@ describe("betDeadlineDayNumber", () => {
 	it("시작일이 1일째", () => {
 		expect(betDeadlineDayNumber("2026-12-22", "2026-12-26")).toBe(5);
 		expect(betDeadlineDayNumber("2026-12-22", "2026-12-22")).toBe(1);
+	});
+});
+
+describe("betRuleText", () => {
+	it("절반을 올림한 날부터", () => {
+		expect(betRuleText(5)).toBe("5일 중 3일부터 50% 이상");
+		expect(betRuleText(6)).toBe("6일 중 3일부터 50% 이상");
+	});
+});
+
+describe("isBetBeforeRuleChange", () => {
+	it("바뀐 시각 바로 전까지 건 베팅만", () => {
+		expect(isBetBeforeRuleChange(BET_RULE_CHANGED_AT - 1)).toBe(true);
+		expect(isBetBeforeRuleChange(BET_RULE_CHANGED_AT)).toBe(false);
+		expect(isBetBeforeRuleChange(null)).toBe(false);
 	});
 });
 
