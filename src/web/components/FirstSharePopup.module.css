@@ -14,3 +14,10 @@
 	gap: 6px;
 	margin-top: 22px;
 }
+
+.share {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+}
