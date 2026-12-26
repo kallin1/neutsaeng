@@ -105,6 +105,16 @@ describe("GET /api/cards", () => {
 		expect((await cards(u)).pendingRoast).toBeNull();
 	});
 
+	it("목표를 고치기 전에 받은 카드도 주고, 고치기 전날의 실패는 pendingRoast 로 주지 않는다", async () => {
+		const u = await setup();
+		check(u, "2026-12-23", "전 목표");
+		copy(u, "2026-12-23", "praise", "전 목표 칭찬");
+		judge(u, "2026-12-24", false);
+		db.sql.prepare("UPDATE goals SET start_date = '2026-12-25', edited_at = 1 WHERE user_id = ?").run(u);
+		expect(await cards(u)).toMatchObject({ startDate: "2026-12-25", cards: [{ judgeDate: "2026-12-23", note: "전 목표" }], pendingRoast: null });
+		expect((await cards(u, kst("2026-12-26T04:00:00"))).pendingRoast).toBe("2026-12-25");
+	});
+
 	it("다른 사람의 카드는 주지 않는다", async () => {
 		const u = await setup();
 		const other = await setup();

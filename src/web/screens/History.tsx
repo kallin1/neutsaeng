@@ -10,7 +10,7 @@ import { RevealCard, RevealControls, type RevealCardHandle } from "../components
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchYesterdayCopy, memeOf } from "../copyApi.ts";
-import { monthDayWeekday } from "../format.ts";
+import { monthDay, monthDayWeekday } from "../format.ts";
 import { isRevealed } from "../reveal.ts";
 import { useToLogin } from "../useToLogin.ts";
 import styles from "./History.module.css";
@@ -18,6 +18,8 @@ import styles from "./History.module.css";
 type Source = { kind: "loading" } | { kind: "ready"; startDate: string; goalText: string; cards: HistoryCard[] } | { kind: "error" };
 
 const keyOf = (c: HistoryCard) => `${c.kind}:${c.judgeDate}`;
+/** 고치기 전 목표 문구는 남아 있지 않아 이 말로 대신한다 */
+const OLD_GOAL = "고치기 전 목표";
 const resultOf = (c: HistoryCard) => (c.kind === "praise" ? "성공" : "실패");
 
 /**
@@ -154,6 +156,8 @@ export function History() {
 	const { startDate, goalText, cards } = source;
 	const currentIndex = Math.min(index, cards.length - 1);
 	const current = cards[currentIndex];
+	const beforeEdit = (c: HistoryCard) => c.judgeDate < startDate;
+	const dayOf = (c: HistoryCard) => `DAY ${daysBetween(startDate, c.judgeDate) + 1}`;
 
 	return (
 		<Screen label="이전 기록 보기" bar={bar}>
@@ -164,7 +168,12 @@ export function History() {
 				<div className={styles.post}>
 					{/* 패널 밖에 하나만 두고 지금 보이는 카드에 맞춰 바꾼다 */}
 					<div className={styles.day}>
-						<strong>DAY {daysBetween(startDate, current.judgeDate) + 1}</strong> | {monthDayWeekday(current.judgeDate)}
+						{!beforeEdit(current) && (
+							<>
+								<strong>{dayOf(current)}</strong> |{" "}
+							</>
+						)}
+						{monthDayWeekday(current.judgeDate)}
 					</div>
 					<div className={styles.frame}>
 						<div
@@ -185,7 +194,6 @@ export function History() {
 						>
 							{cards.map((c, i) => {
 								const key = keyOf(c);
-								const day = daysBetween(startDate, c.judgeDate) + 1;
 								const loading = c.copy === null && loadingRoast;
 								return (
 									<div
@@ -193,11 +201,11 @@ export function History() {
 										className={styles.slide}
 										role="group"
 										aria-roledescription="slide"
-										aria-label={`${monthDayWeekday(c.judgeDate)} DAY ${day} ${resultOf(c)}`}
+										aria-label={`${monthDayWeekday(c.judgeDate)} ${beforeEdit(c) ? OLD_GOAL : dayOf(c)} ${resultOf(c)}`}
 									>
 										<RevealCard
 											kind={c.kind}
-											day={day}
+											dayLabel={beforeEdit(c) ? monthDay(c.judgeDate) : dayOf(c)}
 											ready={!loading}
 											revealed={revealed.has(key)}
 											onReveal={() => {
@@ -215,7 +223,7 @@ export function History() {
 											<CopyCard
 												kind={c.kind}
 												judgeDate={c.judgeDate}
-												goal={goalText}
+												goal={beforeEdit(c) ? OLD_GOAL : goalText}
 												meme={c.copy ? memeOf(c.copy) : undefined}
 												// 문구를 못 받으면(네트워크 오류) 공용 문구
 												text={loading ? "리뷰 준비하는 중…" : (c.copy?.text ?? pickFallback(c.kind, fallbackSeed(c.judgeDate)))}
@@ -274,7 +282,7 @@ export function History() {
 					/>
 				</div>
 			)}
-			{current && (
+			{current && !beforeEdit(current) && (
 				<ScreenFooter>
 					<OutlineButton to={`/card/day?date=${current.judgeDate}`}>이 카드 공유하기</OutlineButton>
 				</ScreenFooter>

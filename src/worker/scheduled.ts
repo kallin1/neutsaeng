@@ -79,12 +79,13 @@ async function runJudge(judgeDate: string, controller: ScheduledController, env:
 	await recordCronRun(env.DB, "judge", judgeDate, Date.now());
 }
 
-/** 그 판정일의 참여자 수와 판정 수. 하루 1번이라 표를 훑어도 된다. */
+/** 그 판정일의 참여자 수와 판정 수. 판정 뒤 목표를 고친 사람은 양쪽에서 뺀다(빠진 판정을 가리지 않게). 하루 1번이라 표를 훑어도 된다. */
 async function countJudged(db: D1Database, judgeDate: string): Promise<{ participants: number; judged: number }> {
 	const row = await db
 		.prepare(
 			`SELECT (SELECT COUNT(*) FROM goals WHERE start_date <= ?1 AND end_date >= ?1) AS participants,
-			        (SELECT COUNT(*) FROM judgments WHERE judge_date = ?1) AS judged`,
+			        (SELECT COUNT(*) FROM judgments j JOIN goals g ON g.user_id = j.user_id
+			          WHERE j.judge_date = ?1 AND g.start_date <= ?1 AND g.end_date >= ?1) AS judged`,
 		)
 		.bind(judgeDate)
 		.first<{ participants: number; judged: number }>();

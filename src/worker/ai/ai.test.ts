@@ -293,6 +293,21 @@ describe("getCopy", () => {
 		expect(db.sql.prepare("SELECT source, style FROM copies WHERE user_id = ?").get("u")).toEqual({ source: "common", style: null });
 	});
 
+	it("목표를 고치기 전 판정은 성공 일수와 연속 성공에 넣지 않는다", async () => {
+		addUser("u", { start: "2026-12-23" });
+		for (const day of ["20", "21", "22", "23"]) addJudgment("u", `2026-12-${day}`, true);
+		const progressSent = (d: ReturnType<typeof deps>) =>
+			JSON.parse(JSON.parse((d.fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).input.at(-1).content);
+		const pregen = deps(async () => pregenOk());
+		await runPregen(pregen);
+		expect(progressSent(pregen)).toMatchObject({ dayIndex: 2, successDays: 1, streak: 1 });
+
+		addCheck("u", TODAY, "손가락 아픔");
+		const realtime = deps(async () => aiBody({ text: "새 문구", meme: null }));
+		await getCopy(realtime, "u", TODAY);
+		expect(progressSent(realtime)).toMatchObject({ dayIndex: 2, successDays: 1, streak: 1 });
+	});
+
 	it("재생성이 실패하면 사전 생성 칭찬(이유 기록)", async () => {
 		addUser("u");
 		await pregenFor("u");

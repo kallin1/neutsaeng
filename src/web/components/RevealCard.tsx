@@ -9,8 +9,8 @@ import styles from "./RevealCard.module.css";
 
 type Props = {
 	kind: CopyKind;
-	/** 그 카드 판정일이 참여 며칠째인지 */
-	day: number;
+	/** 언제 받은 카드인지. "DAY 3" */
+	dayLabel: string;
 	/** 문구가 도착했는지. 전에는 "도착 중…"으로 두고 누를 수 없다 */
 	ready: boolean;
 	revealed: boolean;
@@ -46,7 +46,7 @@ const REVEAL_EFFECT_DELAY_MS = 200;
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 닫힌 채 흔들리다가 누르면 뒤집혀 열리는 칭찬·돌려까기 카드. 다시 보기를 누르면 닫힌 카드로 돌아간다 */
-export function RevealCard({ kind, day, ready, revealed, onReveal, children, controls = true, fill = false, labelId, ref, onOpenChange }: Props) {
+export function RevealCard({ kind, dayLabel, ready, revealed, onReveal, children, controls = true, fill = false, labelId, ref, onOpenChange }: Props) {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const backRef = useRef<HTMLDivElement>(null);
 	const frontRef = useRef<HTMLButtonElement>(null);
@@ -132,7 +132,7 @@ export function RevealCard({ kind, day, ready, revealed, onReveal, children, con
 						{children}
 					</div>
 					<button ref={frontRef} type="button" className={`${styles.face} ${styles.front}`} onClick={reveal} disabled={!ready} inert={open}>
-						<span id={labelId} className={styles.label}>DAY {day} 리뷰 도착</span>
+						<span id={labelId} className={styles.label}>{dayLabel} 리뷰 도착</span>
 						<span className={styles.hint}>{ready ? "눌러서 열기" : "도착 중…"}</span>
 					</button>
 				</div>

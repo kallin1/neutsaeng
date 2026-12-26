@@ -13,9 +13,9 @@ export interface CardView {
 export interface CardsView {
 	/** 서버 시각 기준 오늘 판정일 */
 	today: string;
-	/** 참여 시작일(목표가 없으면 null) */
+	/** 참여 시작일(목표가 없으면 null). 이보다 앞선 카드는 목표를 고치기 전에 받은 것 */
 	startDate: string | null;
-	/** 지금 목표 문구(목표가 없으면 null). 카드 머리 줄에 쓴다 */
+	/** 지금 목표 문구(목표가 없으면 null) */
 	goalText: string | null;
 	/** 최근 판정일부터 */
 	cards: CardView[];

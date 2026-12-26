@@ -1,10 +1,10 @@
 // GET /api/goal — 내 목표. 없으면 404.
 // POST /api/goal — 목표 등록. body { text }. 오늘 판정일부터 12/31까지, 베팅 마감일과 공유 링크를 함께 저장한다.
-// PUT /api/goal — 목표 수정. body { text }. 베팅 마감일까지 1번만. 마감일에 고치면 베팅 마감을 하루 늘린다.
+// PUT /api/goal — 목표 수정. body { text }. 베팅 마감일까지 1번만. 고친 판정일부터 참여 기간과 베팅 마감일을 다시 정한다.
 // 응답 { ok, goal: GoalView }. 실패하면 { ok: false, error } 와 상태 코드.
 
 import { isDangerousGoal } from "../../copy/index.ts";
-import { addDays, daysBetween, judgeDateOf } from "../../shared/day.ts";
+import { daysBetween, judgeDateOf } from "../../shared/day.ts";
 import { GOAL_MAX_LENGTH, goalPeriodFrom, type GoalView } from "../../shared/goal.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
@@ -72,16 +72,19 @@ async function registerGoal(env: AppEnv, userId: string, text: string, today: st
 }
 
 async function editGoal(db: D1Database, userId: string, text: string, today: string, now: Date): Promise<Response> {
+	// 고친 목표는 오늘을 1일째로 다시 시작한다. 전 기록은 지우지 않고 시작일 앞이라 결과에서 빠진다.
+	const period = goalPeriodFrom(today);
+	if (!period) return editRejection(db, userId, text, today);
+
 	const at = now.getTime();
 	const [updated] = await db.batch<GoalRow>([
 		db
 			.prepare(
-				`UPDATE goals SET text = ?, edited_at = ?, updated_at = ?,
-				 bet_deadline_date = CASE WHEN bet_deadline_date = ? THEN ? ELSE bet_deadline_date END
+				`UPDATE goals SET text = ?, edited_at = ?, updated_at = ?, start_date = ?, end_date = ?, bet_deadline_date = ?
 				 WHERE user_id = ? AND bet_deadline_date >= ? AND edited_at IS NULL AND text <> ?
 				 RETURNING ${GOAL_COLUMNS}`,
 			)
-			.bind(text, at, at, today, addDays(today, 1), userId, today, text),
+			.bind(text, at, at, period.startDate, period.endDate, period.betDeadlineDate, userId, today, text),
 		// 오늘 사전 생성 문구는 고치기 전 목표로 만든 것이라 지운다. 이미 보여준 문구(copies)는 둔다.
 		db
 			.prepare(
