@@ -27,21 +27,14 @@
 	color: var(--text-sub);
 }
 
-.line,
-.lineLast {
+.line {
 	font-family: var(--font-display);
 	font-weight: 700;
 	font-size: 34px;
 	line-height: 1.2;
 }
 
-.lineLast {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 0 6px;
-	/* 좁은 화면에서도 숫자 여섯 개가 한 줄에 들어가게 줄인다 */
-	font-size: clamp(22px, 7vw, 30px);
+.counting {
 	color: var(--accent);
 }
 
