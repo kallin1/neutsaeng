@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { betLabel } from "../shared/bet.ts";
-import { BET_RULE_CHANGED_AT, betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, betRuleText, betSummary, bettorsTitle, betsOnMeTitle, isBetBeforeRuleChange, isBetOpen } from "./bet.ts";
-
-describe("isBetOpen", () => {
-	it("마감일 당일까지 열려 있고, 마감일이 없으면 닫혀 있다", () => {
-		expect(isBetOpen("2026-12-26", "2026-12-26")).toBe(true);
-		expect(isBetOpen("2026-12-27", "2026-12-26")).toBe(false);
-		expect(isBetOpen("2026-12-31", null)).toBe(false);
-	});
-});
+import { BET_RULE_CHANGED_AT, betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, betRuleText, betSummary, bettorsTitle, betsOnMeTitle, isBetBeforeRuleChange } from "./bet.ts";
 
 describe("betDeadlineText", () => {
 	it("마감일 다음 날 새벽 4시, 12/31 은 1/1", () => {
@@ -103,12 +95,19 @@ describe("betErrorMessage", () => {
 });
 
 describe("betDeadlineNotice", () => {
+	const period = { startDate: "2026-12-26", betDeadlineDate: "2026-12-28" };
 	it("마감 전, 마감 뒤, 베팅 없음", () => {
-		expect(betDeadlineNotice("2026-12-26", "2026-12-26", "2026-12-28")).toEqual({
+		expect(betDeadlineNotice({ open: true, today: "2026-12-26", ...period })).toEqual({
 			title: "베팅은 12/29 새벽 4시에 마감돼요",
 			text: "내 3일째 판정까지 친구들이 걸거나 바꿀 수 있어요.",
 		});
-		expect(betDeadlineNotice("2026-12-29", "2026-12-26", "2026-12-28").title).toBe("베팅은 마감됐어요");
-		expect(betDeadlineNotice("2026-12-31", "2026-12-31", null).title).toBe("베팅이 없어요");
+		expect(betDeadlineNotice({ open: false, today: "2026-12-29", ...period })).toEqual({
+			title: "베팅은 마감됐어요",
+			text: "내 3일째 판정(12/29 새벽 4시)까지만 걸 수 있었어요.",
+		});
+		expect(betDeadlineNotice({ open: false, today: "2026-12-31", startDate: "2026-12-31", betDeadlineDate: null }).title).toBe("베팅이 없어요");
+	});
+	it("마감일보다 일찍 닫혔으면 마감 시각도 어느 쪽인지도 말하지 않는다", () => {
+		expect(betDeadlineNotice({ open: false, today: "2026-12-28", ...period })).toEqual({ title: "베팅은 마감됐어요", text: "결과는 1/1에 확인하세요." });
 	});
 });

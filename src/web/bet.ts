@@ -55,11 +55,6 @@ export function betErrorMessage(error: string): string {
 	}
 }
 
-/** 베팅 기간인지(서버가 준 오늘 판정일 기준). 마감일이 없으면(참여 1일) 베팅이 없다. */
-export function isBetOpen(today: string, betDeadlineDate: string | null): boolean {
-	return betDeadlineDate !== null && today <= betDeadlineDate;
-}
-
 /** 마감 시각 표기. 마감일의 판정 시각은 다음 날 새벽 4시다. "12/27 새벽 4시" */
 export function betDeadlineText(betDeadlineDate: string): string {
 	return `${monthDay(addDays(betDeadlineDate, 1))} 새벽 4시`;
@@ -115,13 +110,16 @@ export function betPercents(counts: BetCounts): BetCounts {
 	return { success, fail: 100 - success };
 }
 
-/** 베팅 마감 안내(나한테 건 베팅 화면·홈 베팅 팝업). 마감 판단은 서버가 준 오늘 판정일로 한다. */
-export function betDeadlineNotice(today: string, startDate: string, betDeadlineDate: string | null): { title: string; text: string } {
+/** 베팅 마감 안내(나한테 건 베팅 화면, 홈 베팅 팝업). open 은 isBetOpen 의 답 */
+export function betDeadlineNotice(input: { open: boolean; today: string; startDate: string; betDeadlineDate: string | null }): { title: string; text: string } {
+	const { open, today, startDate, betDeadlineDate } = input;
 	if (betDeadlineDate === null) return { title: "베팅이 없어요", text: "참여 기간이 하루라 베팅을 받지 않아요." };
 	const day = betDeadlineDayNumber(startDate, betDeadlineDate);
 	const at = betDeadlineText(betDeadlineDate);
-	if (isBetOpen(today, betDeadlineDate)) {
+	if (open) {
 		return { title: `베팅은 ${at}에 마감돼요`, text: `내 ${day}일째 판정까지 친구들이 걸거나 바꿀 수 있어요.` };
 	}
+	// 마감일보다 일찍 닫혔다. 이상인지 미만인지는 1/1 전에 말하지 않는다
+	if (today <= betDeadlineDate) return { title: "베팅은 마감됐어요", text: "결과는 1/1에 확인하세요." };
 	return { title: "베팅은 마감됐어요", text: `내 ${day}일째 판정(${at})까지만 걸 수 있었어요.` };
 }

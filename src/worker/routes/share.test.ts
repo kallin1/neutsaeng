@@ -171,6 +171,7 @@ describe("GET /api/share/:id", () => {
 				today: "2026-12-24",
 				results: { "2026-12-22": "success", "2026-12-23": "fail" },
 				todayDone: true,
+				todayFailed: false,
 				daysLeft: 8,
 				betDeadlineDate: null,
 				betCounts: { success: 0, fail: 0 },
@@ -194,7 +195,17 @@ describe("GET /api/share/:id", () => {
 	});
 
 	it("오늘 아직 안 했으면 todayDone false", async () => {
-		expect((await view(linkOf(await userWithGoal()))).body).toMatchObject({ todayDone: false });
+		expect((await view(linkOf(await userWithGoal()))).body).toMatchObject({ todayDone: false, todayFailed: false });
+	});
+
+	it("오늘을 실패로 남겼으면 새벽 4시 전까지 todayFailed, 체크가 있으면 false", async () => {
+		const owner = await userWithGoal();
+		db.sql.prepare("INSERT INTO day_fails (user_id, judge_date, failed_at) VALUES (?, '2026-12-24', 1)").run(owner);
+		const shareId = linkOf(owner);
+		expect((await view(shareId, kst("2026-12-25T03:59:59"))).body).toMatchObject({ todayDone: false, todayFailed: true });
+		expect((await view(shareId, kst("2026-12-25T04:00:00"))).body).toMatchObject({ todayFailed: false, results: { "2026-12-24": "fail" } });
+		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at) VALUES (?, '2026-12-24', 2)").run(owner);
+		expect((await view(shareId)).body).toMatchObject({ todayDone: true, todayFailed: false });
 	});
 
 	it("없는 ID 와 형식이 다른 ID 는 404", async () => {

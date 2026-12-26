@@ -26,6 +26,8 @@ export interface ShareView {
 	/** 참여 시작일부터 어제까지 날짜별 결과 */
 	results: Record<string, DayResult>;
 	todayDone: boolean;
+	/** 오늘을 실패로 남겼는지(체크와 함께일 수 없다) */
+	todayFailed: boolean;
 	/** 오늘 포함 시즌 남은 날 수 */
 	daysLeft: number;
 	/** 이 판정일의 판정 시각에 베팅이 마감된다. 참여 1일이면 베팅이 없어 null */

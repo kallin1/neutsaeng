@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
-import { betLabel } from "../../shared/bet.ts";
+import { betLabel, isBetOpen } from "../../shared/bet.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
@@ -9,7 +9,7 @@ import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
 import { AiPopup } from "../components/AiPopup.tsx";
-import { betDeadlineText, betSummary, isBetOpen } from "../bet.ts";
+import { betDeadlineText, betSummary } from "../bet.ts";
 import { BetBar } from "../components/BetParts.tsx";
 import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
@@ -206,7 +206,7 @@ export function Home() {
 	);
 	const flame = flameOf(days.filter((d) => d.state === "success").length, joinedDays, seasonOver);
 	const betLine = betSummary(home.betCounts);
-	const betOpen = isBetOpen(todayDate, goal.betDeadlineDate);
+	const betOpen = isBetOpen({ ...goal, today: todayDate, results: home.results, todayDone: today.done, todayFailed: today.failed });
 
 	function askFrom(place: "panel" | "popup") {
 		setAskedIn(place);
@@ -422,6 +422,7 @@ export function Home() {
 					name={name}
 					goal={goal}
 					today={todayDate}
+					betOpen={betOpen}
 					homeCounts={home.betCounts}
 					// 복사 안내는 토스트로 보여 준다
 					asking={{ ask: askFriends.ask && (() => askFrom("popup")), manualUrl: askedIn === "popup" ? askFriends.manualUrl : null, notice: null }}

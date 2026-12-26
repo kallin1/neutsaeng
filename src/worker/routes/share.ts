@@ -49,7 +49,7 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 
 	const owner = "(SELECT user_id FROM share_links WHERE id = ?)";
 	// 1번 왕복으로 다 읽는다.
-	const [ownerRes, checksRes, judgmentsRes, betsRes] = await db.batch<unknown>([
+	const [ownerRes, checksRes, judgmentsRes, betsRes, dayFailRes] = await db.batch<unknown>([
 		db
 			.prepare(
 				`SELECT u.display_name, g.text, g.start_date, g.end_date, g.bet_deadline_date
@@ -60,6 +60,7 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 		db.prepare(`SELECT judge_date FROM checks WHERE user_id = ${owner}`).bind(shareId),
 		db.prepare(`SELECT judge_date, success FROM judgments WHERE user_id = ${owner}`).bind(shareId),
 		betCountsStmt(db, shareId),
+		db.prepare(`SELECT 1 FROM day_fails WHERE user_id = ${owner} AND judge_date = ?`).bind(shareId, today),
 	]);
 
 	const row = rows<OwnerRow>(ownerRes)[0];
@@ -73,6 +74,7 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 		today,
 		results: dayResultsOf({ startDate: row.start_date, endDate: row.end_date, today, judgments, checkDates }),
 		todayDone: checkDates.has(today),
+		todayFailed: !checkDates.has(today) && rows(dayFailRes).length > 0,
 		daysLeft: daysLeft(now),
 		betDeadlineDate: row.bet_deadline_date,
 		betCounts: betCountsOf(rows(betsRes)),

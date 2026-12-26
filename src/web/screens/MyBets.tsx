@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useRouteLoaderData } from "react-router";
-import type { BetsOnMe } from "../../shared/bet.ts";
+import { isBetOpen, type BetsOnMe } from "../../shared/bet.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
 import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
-import { betsOnMeTitle, fetchBetsOnMe, isBetOpen } from "../bet.ts";
+import { betsOnMeTitle, fetchBetsOnMe } from "../bet.ts";
 import { BetsOnMeBody } from "../components/BetsOnMeBody.tsx";
 import { Screen } from "../components/Screen.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
@@ -52,15 +52,18 @@ export function MyBets() {
 		);
 	}
 
+	const { home, goal, bets } = source;
+	const betOpen = isBetOpen({ ...goal, today: home.today, results: home.results, todayDone: home.todayCheck !== null, todayFailed: home.todayFailed });
+
 	return (
 		<Screen label="나한테 건 베팅" bar={bar}>
 			<div className={styles.head}>
 				<div className={styles.meta}>
-					{name} · {source.goal.text}
+					{name} · {goal.text}
 				</div>
-				<h1 className={styles.title}>{betsOnMeTitle(source.bets.counts, isBetOpen(source.home.today, source.goal.betDeadlineDate))}</h1>
+				<h1 className={styles.title}>{betsOnMeTitle(bets.counts, betOpen)}</h1>
 			</div>
-			<BetsOnMeBody source={{ kind: "ready", bets: source.bets }} today={source.home.today} goal={source.goal} asking={askFriends} />
+			<BetsOnMeBody source={{ kind: "ready", bets }} today={home.today} goal={goal} betOpen={betOpen} asking={askFriends} />
 		</Screen>
 	);
 }

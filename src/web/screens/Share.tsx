@@ -1,12 +1,12 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { boardStartOf } from "../../shared/day.ts";
-import { BET_RATE, betLabel, type BetPick } from "../../shared/bet.ts";
+import { BET_RATE, betLabel, isBetOpen, type BetPick } from "../../shared/bet.ts";
 import { joinedDaysOf } from "../../shared/goal.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { historyIndex } from "../back.ts";
-import { betDeadlineText, betErrorMessage, betRuleText, bettorsTitle, isBetBeforeRuleChange, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
+import { betDeadlineText, betErrorMessage, betRuleText, bettorsTitle, isBetBeforeRuleChange, placeBet, type BetCounts } from "../bet.ts";
 import { boardCells, type DayResult } from "../board.ts";
 import { AskFriends } from "../components/AskFriends.tsx";
 import { BetCards } from "../components/BetParts.tsx";
@@ -57,7 +57,7 @@ export function Share() {
 					if (!alive) return;
 					// 로그인하러 가기 전에 "나도 목표 세우고 공유하기"를 눌렀으니, 목표가 없으면 하던 대로 목표 등록으로 보낸다
 					if (takeShareLogin(id) && visit.viewer === "noGoal") return navigate("/goal");
-					const picked = takePick(id, visit, isBetOpen(r.share.today, r.share.betDeadlineDate));
+					const picked = takePick(id, visit, isShareBetOpen(r.share));
 					setSource({ kind: "real", share: r.share, visit, picked });
 				});
 				return setSource({ kind: "real", share: r.share, visit: null, picked: null });
@@ -109,6 +109,7 @@ export function Share() {
 		today: page.today,
 		results: page.results,
 		todayDone: page.todayDone,
+		todayFailed: page.todayFailed,
 	});
 
 	return (
@@ -133,7 +134,9 @@ export function Share() {
 				<div className={styles.goalHead}>
 					<CandleAvatar name={page.name} size="sm" />
 					<CardLabel>{page.name}의 목표</CardLabel>
-					<span className={`${styles.todayState} ${page.todayDone ? styles.todayDone : ""}`}>오늘 {page.todayDone ? "완료" : "아직"}</span>
+					<span className={`${styles.todayState} ${page.todayDone ? styles.todayDone : page.todayFailed ? styles.todayFailed : ""}`}>
+						오늘 {page.todayDone ? "완료" : page.todayFailed ? "실패" : "아직"}
+					</span>
 				</div>
 				<div className={styles.goal}>{page.goal}</div>
 				<RecordBoard days={cells} tone="cream" size="sm" />
@@ -171,6 +174,7 @@ interface SharePage {
 	today: string;
 	results: Readonly<Record<string, DayResult>>;
 	todayDone: boolean;
+	todayFailed: boolean;
 }
 
 function realPage(share: ShareView): SharePage {
@@ -182,14 +186,19 @@ function realPage(share: ShareView): SharePage {
 		today: share.today,
 		results: share.results,
 		todayDone: share.todayDone,
+		todayFailed: share.todayFailed,
 	};
+}
+
+function isShareBetOpen(share: ShareView): boolean {
+	return isBetOpen({ ...share, ...share.goal });
 }
 
 /** 내 링크를 직접 열었을 때: 내 목표에는 걸 수 없어 지금 베팅과 친구에게 묻는 버튼을 보인다 */
 function OwnerBets({ shareId, share }: { shareId: string; share: ShareView }) {
 	const askFriends = useAskFriends(share.goal, shareId);
 	const { betCounts: counts, betDeadlineDate } = share;
-	if (betDeadlineDate === null || !isBetOpen(share.today, betDeadlineDate)) return <BetClosed counts={counts} />;
+	if (betDeadlineDate === null || !isShareBetOpen(share)) return <BetClosed counts={counts} />;
 
 	return (
 		<>
@@ -207,7 +216,7 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 	const [counts, setCounts] = useState(share.betCounts);
 	const [saved, setSaved] = useState(visit.myBet);
 	const [savedAt, setSavedAt] = useState(visit.myBetAt);
-	const [closed, setClosed] = useState(!isBetOpen(share.today, share.betDeadlineDate));
+	const [closed, setClosed] = useState(!isShareBetOpen(share));
 	const startDays = startDaysLeft(visit.viewer, share.daysLeft);
 	const shareGoal = visit.viewer === "hasGoal" && visit.shareTo && <ShareGoalButton userId={visit.shareTo} name={share.displayName} />;
 	const onStart = () => rememberShare({ shareId, name: share.displayName });

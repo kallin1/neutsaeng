@@ -1,7 +1,7 @@
 import type { BetsOnMe } from "../../shared/bet.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { AskFriendsState } from "../askFriends.ts";
-import { betDeadlineNotice, isBetOpen } from "../bet.ts";
+import { betDeadlineNotice } from "../bet.ts";
 import { AskFriends } from "./AskFriends.tsx";
 import { BetCards, BetPickChip } from "./BetParts.tsx";
 import { CandleAvatar } from "./CandleAvatar.tsx";
@@ -11,11 +11,19 @@ export type BetsSource = { kind: "loading" } | { kind: "ready"; bets: BetsOnMe }
 
 const NO_BETS: BetsOnMe = { counts: { success: 0, fail: 0 }, bets: [] };
 
+type Props = {
+	source: BetsSource;
+	today: string;
+	goal: GoalView;
+	/** isBetOpen 의 답 */
+	betOpen: boolean;
+	asking: AskFriendsState;
+};
+
 /** 나한테 건 베팅의 본문. 홈의 베팅 모달과 나한테 건 베팅 화면이 같이 쓴다 */
-export function BetsOnMeBody({ source, today, goal, asking }: { source: BetsSource; today: string; goal: GoalView; asking: AskFriendsState }) {
+export function BetsOnMeBody({ source, today, goal, betOpen, asking }: Props) {
 	const { counts, bets } = source.kind === "ready" ? source.bets : NO_BETS;
-	const deadline = betDeadlineNotice(today, goal.startDate, goal.betDeadlineDate);
-	const betOpen = isBetOpen(today, goal.betDeadlineDate);
+	const deadline = betDeadlineNotice({ open: betOpen, today, startDate: goal.startDate, betDeadlineDate: goal.betDeadlineDate });
 
 	return (
 		<div>

@@ -19,7 +19,7 @@ export function boardCells(input: {
 	today: string;
 	results: Readonly<Record<string, DayResult>>;
 	todayDone: boolean;
-	/** 오늘을 실패로 남겼는지(내 홈에서만 안다) */
+	/** 오늘을 실패로 남겼는지 */
 	todayFailed?: boolean;
 }): DayCell[] {
 	return seasonDates(input.seasonStart).map((date) => {
