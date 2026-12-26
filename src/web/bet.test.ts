@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, isBetOpen } from "./bet.ts";
-
-describe("isBetOpen", () => {
-	it("마감일 당일까지 열려 있고, 마감일이 없으면 닫혀 있다", () => {
-		expect(isBetOpen("2026-12-26", "2026-12-26")).toBe(true);
-		expect(isBetOpen("2026-12-27", "2026-12-26")).toBe(false);
-		expect(isBetOpen("2026-12-31", null)).toBe(false);
-	});
-});
+import { betLabel } from "../shared/bet.ts";
+import { BET_RULE_CHANGED_AT, betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, betRuleText, betSummary, bettorsTitle, betsOnMeTitle, isBetBeforeRuleChange } from "./bet.ts";
 
 describe("betDeadlineText", () => {
 	it("마감일 다음 날 새벽 4시, 12/31 은 1/1", () => {
@@ -20,6 +13,66 @@ describe("betDeadlineDayNumber", () => {
 	it("시작일이 1일째", () => {
 		expect(betDeadlineDayNumber("2026-12-22", "2026-12-26")).toBe(5);
 		expect(betDeadlineDayNumber("2026-12-22", "2026-12-22")).toBe(1);
+	});
+});
+
+describe("betRuleText", () => {
+	it("2/3를 올림한 날부터", () => {
+		expect(betRuleText(5)).toBe("5일 중 4일부터 2/3 이상");
+		expect(betRuleText(6)).toBe("6일 중 4일부터 2/3 이상");
+	});
+});
+
+describe("isBetBeforeRuleChange", () => {
+	it("바뀐 시각 바로 전까지 건 베팅만", () => {
+		expect(isBetBeforeRuleChange(BET_RULE_CHANGED_AT - 1)).toBe(true);
+		expect(isBetBeforeRuleChange(BET_RULE_CHANGED_AT)).toBe(false);
+		expect(isBetBeforeRuleChange(null)).toBe(false);
+	});
+});
+
+describe("bettorsTitle", () => {
+	it("건 친구가 있으면 두 쪽을 더한 수", () => {
+		expect(bettorsTitle({ success: 2, fail: 1 }, true)).toBe("친구 3명이 걸었어요");
+		expect(bettorsTitle({ success: 0, fail: 1 }, false)).toBe("친구 1명이 걸었어요");
+	});
+	it("없으면 마감 전에만 '아직'", () => {
+		expect(bettorsTitle({ success: 0, fail: 0 }, true)).toBe("아직 아무도 안 걸었어요");
+		expect(bettorsTitle({ success: 0, fail: 0 }, false)).toBe("아무도 안 걸었어요");
+	});
+});
+
+describe("betsOnMeTitle", () => {
+	it("건 친구가 있으면 마감과 상관없이 같다", () => {
+		expect(betsOnMeTitle({ success: 0, fail: 1 }, true)).toBe("친구들은 내가 이만큼 할 거래요");
+		expect(betsOnMeTitle({ success: 2, fail: 0 }, false)).toBe("친구들은 내가 이만큼 할 거래요");
+	});
+	it("없으면 마감 전에는 묻고, 마감 뒤에는 묻지 않는다", () => {
+		expect(betsOnMeTitle({ success: 0, fail: 0 }, true)).toBe("친구들은 내가 얼마나 할 거래요?");
+		expect(betsOnMeTitle({ success: 0, fail: 0 }, false)).toBe("친구들의 베팅");
+	});
+});
+
+describe("betSummary", () => {
+	const text = (success: number, fail: number) => {
+		const s = betSummary({ success, fail });
+		return s && s.before + betLabel(s.pick) + s.after;
+	};
+	it("양쪽 다 있으면 미만이 더 많아도 이상 쪽을 말한다", () => {
+		expect(text(2, 1)).toBe("3명 중 2명이 2/3 이상에 걸었어요");
+		expect(text(1, 2)).toBe("3명 중 1명이 2/3 이상에 걸었어요");
+		expect(text(1, 1)).toBe("2명 중 1명이 2/3 이상에 걸었어요");
+	});
+	it("한쪽만 있으면 모두", () => {
+		expect(text(3, 0)).toBe("3명 모두 2/3 이상에 걸었어요");
+		expect(text(0, 3)).toBe("3명 모두 2/3 미만에 걸었어요");
+	});
+	it("1명뿐이면 '모두'를 쓰지 않는다", () => {
+		expect(text(1, 0)).toBe("1명이 2/3 이상에 걸었어요");
+		expect(text(0, 1)).toBe("1명이 2/3 미만에 걸었어요");
+	});
+	it("아무도 안 걸었으면 없다", () => {
+		expect(text(0, 0)).toBeNull();
 	});
 });
 
@@ -42,12 +95,19 @@ describe("betErrorMessage", () => {
 });
 
 describe("betDeadlineNotice", () => {
+	const period = { startDate: "2026-12-26", betDeadlineDate: "2026-12-28" };
 	it("마감 전, 마감 뒤, 베팅 없음", () => {
-		expect(betDeadlineNotice("2026-12-26", "2026-12-26", "2026-12-28")).toEqual({
+		expect(betDeadlineNotice({ open: true, today: "2026-12-26", ...period })).toEqual({
 			title: "베팅은 12/29 새벽 4시에 마감돼요",
 			text: "내 3일째 판정까지 친구들이 걸거나 바꿀 수 있어요.",
 		});
-		expect(betDeadlineNotice("2026-12-29", "2026-12-26", "2026-12-28").title).toBe("베팅은 마감됐어요");
-		expect(betDeadlineNotice("2026-12-31", "2026-12-31", null).title).toBe("베팅이 없어요");
+		expect(betDeadlineNotice({ open: false, today: "2026-12-29", ...period })).toEqual({
+			title: "베팅은 마감됐어요",
+			text: "내 3일째 판정(12/29 새벽 4시)까지만 걸 수 있었어요.",
+		});
+		expect(betDeadlineNotice({ open: false, today: "2026-12-31", startDate: "2026-12-31", betDeadlineDate: null }).title).toBe("베팅이 없어요");
+	});
+	it("마감일보다 일찍 닫혔으면 마감 시각도 어느 쪽인지도 말하지 않는다", () => {
+		expect(betDeadlineNotice({ open: false, today: "2026-12-28", ...period })).toEqual({ title: "베팅은 마감됐어요", text: "결과는 1/1에 확인하세요." });
 	});
 });

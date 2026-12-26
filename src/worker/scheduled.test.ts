@@ -237,6 +237,15 @@ describe("시즌 결과 집계(12/31 확정 때)", () => {
 		expect(resultsOf()).toEqual([{ user_id: "a", success_days: 2, joined_days: 10, computed_at: LAST_JUDGE_AT }]);
 	});
 
+	it("목표를 고치기 전 기록은 성공 일수와 참여 일수에서 뺀다", async () => {
+		addGoalUser("a", "2026-12-30"); // 12/30 에 고쳐 다시 시작
+		for (const day of ["27", "28", "29"]) addJudgment("a", `2026-12-${day}`, 1);
+		addJudgment("a", "2026-12-30", 0);
+		addCheck("a", "2026-12-31");
+		await handleScheduled(controller(JUDGE_CRON, LAST_JUDGE_AT), env());
+		expect(resultsOf()).toEqual([{ user_id: "a", success_days: 1, joined_days: 2, computed_at: LAST_JUDGE_AT }]);
+	});
+
 	it("두 번 돌아도 같은 결과", async () => {
 		addGoalUser("a", "2026-12-30");
 		addCheck("a", "2026-12-30");
@@ -447,6 +456,9 @@ describe("판정 완료 기록(/api/health/cron 용)", () => {
 	it("판정 수가 참여자 수보다 적으면 실패로 알리고 완료 기록을 남기지 않는다", async () => {
 		addGoalUser("a", "2026-12-22");
 		addGoalUser("b", "2026-12-22");
+		// 판정된 뒤 목표를 고친 사람의 판정이 빠진 판정을 가리지 않는다
+		addGoalUser("edited", "2026-12-25");
+		db.sql.prepare("INSERT INTO judgments (user_id, judge_date, success) VALUES ('edited', ?, 1)").run(JUDGED);
 		// 판정 SQL 이 한 사람을 빠뜨린 상황을 흉내 낸다: b 의 판정 쓰기를 막는다.
 		db.sql.exec(
 			`CREATE TRIGGER skip_b BEFORE INSERT ON judgments WHEN NEW.user_id = 'b' BEGIN SELECT RAISE(IGNORE); END`,

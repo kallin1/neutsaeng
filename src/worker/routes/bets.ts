@@ -3,7 +3,7 @@
 //   - 잘못된 요청: 400
 //   - 비로그인: 401
 //   - 자기 목표: 403
-//   - 베팅 기간 아님(마감 지남, 참여 1일): 403
+//   - 베팅 기간 아님(마감 지남, 결과가 이미 정해짐, 참여 1일): 403
 //   - 존재하지 않는 링크: 404
 // GET /api/bets/mine — 내 목표에 건 베팅
 //   - 정상: 200 { ok, ...BetsOnMe }
@@ -12,11 +12,33 @@
 
 import type { BetOnMe, BetPick, BetsOnMe, BetView, PlacedBet } from "../../shared/bet.ts";
 import { judgeDateOf } from "../../shared/day.ts";
+import { PASS_RATIO } from "../../shared/season.ts";
 import { isShareId } from "../../shared/share.ts";
 import type { AppEnv } from "../env.ts";
 import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 import { json, notFound } from "../http.ts";
 import { getSessionUserId } from "../session.ts";
+
+/**
+ * 이상과 미만이 둘 다 아직 가능한 목표. isBetOpen(src/shared/bet.ts)과 답이 같아야 한다.
+ * success_days: 오늘까지 해낸 날(판정 전이면 체크로), days_left: 오늘 결과를 남겼으면 내일부터, 아니면 오늘부터 남은 날
+ */
+const OPEN_GOALS = `
+	SELECT user_id, round FROM (
+	  SELECT g.user_id, ${CURRENT_GOAL_ROUND} AS round,
+	    julianday(g.end_date) - julianday(g.start_date) + 1 AS joined_days,
+	    julianday(g.end_date) - julianday(?1) + 1
+	      - (EXISTS (SELECT 1 FROM checks c WHERE c.user_id = g.user_id AND c.judge_date = ?1)
+	         OR EXISTS (SELECT 1 FROM day_fails f WHERE f.user_id = g.user_id AND f.judge_date = ?1)) AS days_left,
+	    (SELECT COUNT(*) FROM judgments j
+	      WHERE j.user_id = g.user_id AND j.success = 1 AND j.judge_date >= g.start_date AND j.judge_date < ?1)
+	    + (SELECT COUNT(*) FROM checks c
+	        WHERE c.user_id = g.user_id AND c.judge_date BETWEEN g.start_date AND ?1
+	          AND NOT EXISTS (SELECT 1 FROM judgments j WHERE j.user_id = c.user_id AND j.judge_date = c.judge_date)) AS success_days
+	  FROM share_links s JOIN goals g ON g.user_id = s.user_id
+	  WHERE s.id = ?2 AND ?1 <= g.bet_deadline_date
+	)
+	WHERE success_days * ?4 < joined_days * ?3 AND (success_days + days_left) * ?4 >= joined_days * ?3`;
 
 /** 내 목표에 건 베팅 목록 상한 */
 export const BETS_ON_ME_LIMIT = 100;
@@ -35,7 +57,7 @@ export async function handlePlaceBet(request: Request, env: AppEnv, now = new Da
 	if (!isShareId(body.shareId)) return notFound();
 
 	const today = judgeDateOf(now);
-	// 건 사람이 있을 때만 넣는다(탈퇴한 뒤 남은 토큰). 마감 조건이 SELECT 쪽에 있어 마감 뒤에는 바꾸기도 막힌다.
+	// 건 사람이 있을 때만 넣는다(탈퇴한 뒤 남은 토큰). 마감 조건이 SELECT 쪽에 있어 마감 뒤에는 바꾸기도 막히고, 저장 직전에 결과가 정해져도 틈이 없다.
 	// 마감일이 NULL(참여 1일)이면 비교가 거짓이라 막힌다.
 	const db = env.DB;
 	// 저장 뒤 수를 같은 batch 에서 센다(화면이 그 사이 다른 사람의 베팅까지 받게).
@@ -43,13 +65,13 @@ export async function handlePlaceBet(request: Request, env: AppEnv, now = new Da
 		db
 			.prepare(
 				`INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at)
-				 SELECT s.user_id, u.id, ${CURRENT_GOAL_ROUND}, ?, ?, ?
-				 FROM share_links s JOIN goals g ON g.user_id = s.user_id JOIN users u ON u.id = ?
-				 WHERE s.id = ? AND s.user_id <> u.id AND ? <= g.bet_deadline_date
+				 SELECT o.user_id, u.id, o.round, ?5, ?6, ?6
+				 FROM (${OPEN_GOALS}) o JOIN users u ON u.id = ?7
+				 WHERE o.user_id <> u.id
 				 ON CONFLICT(owner_id, bettor_id, goal_round) DO UPDATE SET pick = excluded.pick, updated_at = excluded.updated_at
 				 RETURNING pick, updated_at`,
 			)
-			.bind(body.pick, now.getTime(), now.getTime(), bettorId, body.shareId, today),
+			.bind(today, body.shareId, PASS_RATIO.num, PASS_RATIO.den, body.pick, now.getTime(), bettorId),
 		betCountsStmt(db, body.shareId),
 	]);
 	const saved = savedRes?.results[0] as BetRow | undefined;
@@ -58,19 +80,21 @@ export async function handlePlaceBet(request: Request, env: AppEnv, now = new Da
 		return json({ ok: true, ...placed });
 	}
 
-	return betRejection(db, bettorId, body.shareId, today);
+	return betRejection(db, bettorId, body.shareId);
 }
 
 /** 저장이 안 된 이유 */
-async function betRejection(db: D1Database, bettorId: string, shareId: string, today: string): Promise<Response> {
+async function betRejection(db: D1Database, bettorId: string, shareId: string): Promise<Response> {
 	const goal = await db
-		.prepare("SELECT s.user_id, g.bet_deadline_date FROM share_links s JOIN goals g ON g.user_id = s.user_id WHERE s.id = ?")
-		.bind(shareId)
-		.first<{ user_id: string; bet_deadline_date: string | null }>();
+		.prepare(
+			`SELECT s.user_id, EXISTS (SELECT 1 FROM users WHERE id = ?) AS bettor_exists
+			 FROM share_links s JOIN goals g ON g.user_id = s.user_id WHERE s.id = ?`,
+		)
+		.bind(bettorId, shareId)
+		.first<{ user_id: string; bettor_exists: number }>();
 	if (!goal) return notFound();
 	if (goal.user_id === bettorId) return fail(403, "own_goal");
-	if (goal.bet_deadline_date === null || goal.bet_deadline_date < today) return fail(403, "bet_closed");
-	return fail(401, "unauthorized");
+	return goal.bettor_exists === 1 ? fail(403, "bet_closed") : fail(401, "unauthorized");
 }
 
 export async function handleBetsOnMe(request: Request, env: AppEnv, now = new Date()): Promise<Response> {

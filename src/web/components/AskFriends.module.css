@@ -1,0 +1,5 @@
+.notice {
+	text-align: center;
+	font-size: var(--fs-note);
+	color: var(--text-muted);
+}

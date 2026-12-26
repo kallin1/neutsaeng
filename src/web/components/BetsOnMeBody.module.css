@@ -1,4 +1,4 @@
-.stats {
+.cards {
 	margin-bottom: 12px;
 }
 
@@ -48,8 +48,26 @@
 
 .deadline {
 	margin-bottom: 14px;
+	background-color: var(--bg);
+	border-radius: 14px;
+	padding: 14px 16px;
 }
 
-.manualCopy {
-	margin-top: 14px;
+.deadlineTitle {
+	font-size: 13px;
+	font-weight: 700;
+	margin-bottom: 4px;
+}
+
+.deadlineText {
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--text-muted);
+	line-height: 1.4;
+}
+
+.ask {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
 }

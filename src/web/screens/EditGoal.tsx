@@ -67,6 +67,7 @@ export function EditGoal() {
 			<div className={styles.head}>
 				<h1 className={styles.title}>목표 고치기</h1>
 				<div className={styles.sub}>베팅 마감일까지 한 번만 고칠 수 있어요.</div>
+				<div className={styles.sub}>고치면 오늘부터 다시 시작해요.</div>
 			</div>
 			<TextField id="goal" label="목표" value={draft} onChange={setDraft} maxLength={20} size="lg">
 				{current && <FieldHint>지금 목표: {current}</FieldHint>}
@@ -75,7 +76,7 @@ export function EditGoal() {
 				<Card tone="orangeSoft" shadow={false} padding="14px 16px" gap={6}>
 					<div className={styles.warnTitle}>친구 {betCount}명이 이미 걸었어요</div>
 					<div className={styles.warnText}>
-						목표를 바꾸면 건 친구들 화면에 "목표 바뀜"이 뜨고, 친구들은 베팅을 한 번 다시 고를 수 있어요.
+						목표를 바꾸면 건 친구들 화면에 "목표 바뀜"이 뜨고, 친구들은 새로 베팅할 수 있어요.
 					</div>
 				</Card>
 			)}

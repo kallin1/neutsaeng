@@ -8,13 +8,10 @@ import { isSeasonSuccess } from "../shared/season.ts";
 export function resultComment(successDays: number, joinedDays: number): string {
 	const missed = joinedDays - successDays;
 
-	if (isSeasonSuccess(successDays, joinedDays)) {
-		if (missed === 0 && joinedDays <= 2) return "짧고 굵게, 빈틈없이.\n늦게 왔지만 완벽하게 끝냈어요.";
-		if (missed === 0) return "하루도 안 빠졌다고요?\n2026년이 당신 이름을 기억할 거예요.";
-		return "하루 쉬어 갔어도 끝까지 왔네요.\n2026년, 멋지게 마무리했어요.";
-	}
-
 	if (successDays === 0) return "올해는 쉬는 게 목표였던 걸로 할게요.\n그건 완벽하게 해냈어요.";
-	if (successDays * 2 >= joinedDays) return "연말에 이만큼 해낸 사람, 흔치 않아요.\n2026년 끝자락을 제대로 불태웠네요.";
+	if (missed === 0 && joinedDays <= 2) return "짧고 굵게, 빈틈없이.\n늦게 왔지만 완벽하게 끝냈어요.";
+	if (missed === 0) return "하루도 안 빠졌다고요?\n2026년이 당신 이름을 기억할 거예요.";
+	if (missed === 1 && joinedDays >= 3) return "하루 쉬어 갔어도 끝까지 왔네요.\n2026년, 멋지게 마무리했어요.";
+	if (isSeasonSuccess(successDays, joinedDays)) return "연말에 이만큼 해낸 사람, 흔치 않아요.\n2026년 끝자락을 제대로 불태웠네요.";
 	return "그래도 해낸 날이 있어요.\n0이 아니라는 게 제일 중요하죠.";
 }

@@ -60,13 +60,6 @@
 	color: var(--warn);
 }
 
-.goalChanged {
-	text-align: center;
-	font-size: var(--fs-body-sm);
-	line-height: var(--lh-body);
-	color: var(--warn);
-}
-
 .goalHead {
 	display: flex;
 	align-items: center;
@@ -99,9 +92,13 @@
 	color: var(--pink-deep);
 }
 
+.todayFailed {
+	background: var(--orange-soft);
+	color: var(--orange-deep);
+}
+
 /* 홈 카드와 같은 결의 베팅 카드 */
-.bet,
-.result {
+.bet {
 	display: flex;
 	flex-direction: column;
 	gap: 18px;
@@ -127,6 +124,11 @@
 	letter-spacing: -0.03em;
 	word-break: keep-all;
 	overflow-wrap: anywhere;
+}
+
+/* 이름이 길면 이름 뒤에서 줄을 바꾼다 */
+.betQuestion {
+	display: inline-block;
 }
 
 .betSub {

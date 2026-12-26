@@ -69,7 +69,7 @@ function toJudgment(r: JudgmentDbRow): JudgmentRow {
 	return { judgeDate: r.judge_date, success: r.success === 1 };
 }
 
-/** 여러 사용자의 그날 전 판정(사전 생성 대상 한꺼번에) */
+/** 여러 사용자의 참여 시작일부터 그날 전까지의 판정(사전 생성 대상 한꺼번에) */
 export async function getJudgmentsBefore(
 	db: D1Database,
 	userIds: readonly string[],
@@ -80,7 +80,10 @@ export async function getJudgmentsBefore(
 	// 자리표시자 개수만 만들고 값은 bind 로 넘긴다.
 	const marks = userIds.map(() => "?").join(", ");
 	const { results } = await db
-		.prepare(`SELECT user_id, judge_date, success FROM judgments WHERE judge_date < ? AND user_id IN (${marks})`)
+		.prepare(
+			`SELECT j.user_id, j.judge_date, j.success FROM judgments j JOIN goals g ON g.user_id = j.user_id
+			 WHERE j.judge_date >= g.start_date AND j.judge_date < ? AND j.user_id IN (${marks})`,
+		)
 		.bind(judgeDate, ...userIds)
 		.all<JudgmentDbRow>();
 	for (const r of results) map.get(r.user_id)?.push(toJudgment(r));

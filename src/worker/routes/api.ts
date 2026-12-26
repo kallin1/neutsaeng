@@ -94,7 +94,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 완료: GET    /api/result         시즌 결과(routes/result.ts) — 1/1 04:00 전이나 cron 집계 전에는 '집계 중'. 적중 수는 시즌 성공 여부로 고른다.
 	// 친구·베팅
 	// 완료: GET    /api/share/:id 에 베팅 수·베팅 마감(routes/share.ts), 내 베팅은 POST /api/share/:id/view 응답으로
-	// 완료: POST   /api/bets           베팅(routes/bets.ts) — 성공/실패, 목표 회차당 1인 1회, 마감 전까지 바꿀 수 있음, 마감·참여 1일 확인. 고치기 전 목표에 건 베팅은 '목표 바뀜' 기록으로 남는다.
+	// 완료: POST   /api/bets           베팅(routes/bets.ts) — 2/3 이상/미만, 목표 회차당 1인 1회, 마감 전까지 바꿀 수 있음, 마감·결과 확정·참여 1일 확인. 고치기 전 목표에 건 베팅은 '목표 바뀜' 기록으로 남는다.
 	// 완료: GET    /api/bets/mine      나한테 건 베팅(routes/bets.ts)
 	// 완료: GET    /api/friends        친구 목록(routes/friends.ts) — 내가 목표를 볼 수 있는 사람(링크를 엶, 베팅함, 나에게 공개함)·나에게 베팅한 사람, 100명까지
 	// 완료: POST   /api/reveals        목표 공개 허용(routes/reveals.ts) — 내가 목표를 볼 수 있는 사람 중에서 골라 허용, 거두지 않음

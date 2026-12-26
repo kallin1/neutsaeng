@@ -24,11 +24,12 @@ export interface DayShareCard {
 
 type CardFace = Pick<DayShareCard, "kind" | "text" | "note" | "meme">;
 
-/** 그 판정일 카드. 받은 카드가 없는 날이면 null */
+/** 그 판정일 카드. 받은 카드가 없거나 목표를 고치기 전이면(일수와 목표를 맞게 적을 수 없다) null */
 export function dayShareCardOf(date: string, home: HomeView, cards: CardsView): DayShareCard | null {
 	const goal = home.goal;
-	const face = goal && cardFaceOf(date, home, cards);
-	if (!goal || !face) return null;
+	if (!goal || date < goal.startDate) return null;
+	const face = cardFaceOf(date, home, cards);
+	if (!face) return null;
 	const todayDone = date === home.today && home.todayCheck !== null;
 	const pastSuccess = Object.entries(home.results).filter(([d, r]) => d <= date && r === "success").length;
 	return {

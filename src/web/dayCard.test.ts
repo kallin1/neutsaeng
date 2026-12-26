@@ -101,6 +101,11 @@ describe("dayShareCardOf", () => {
 		expect(dayShareCardOf("2026-12-24", home({ goal: null }), cards([praise("2026-12-24", null)]))).toBeNull();
 	});
 
+	it("목표를 고치기 전에 받은 카드면 null", () => {
+		const edited = home({ goal: { ...goal, startDate: "2026-12-25", joinedDays: 7, edited: true } });
+		expect(dayShareCardOf("2026-12-24", edited, cards([praise("2026-12-24", null)]))).toBeNull();
+	});
+
 	it("문자 화면 짤이 있으면 공유 카드에도 싣는다", () => {
 		const meme = { memeId: "chat-no-reply", top: "24시간째 연락 없네", bottom: "잘 살아" };
 		const stored = roast("2026-12-24");

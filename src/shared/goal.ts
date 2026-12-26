@@ -3,7 +3,7 @@ import { addDays, daysBetween, SEASON_LAST_DAY } from "./day.ts";
 /** 목표 문구 최대 길이 */
 export const GOAL_MAX_LENGTH = 20;
 
-/** 등록한 판정일로 정해지는 참여 기간. 날짜는 모두 판정일(YYYY-MM-DD). */
+/** 등록하거나 고친 판정일로 정해지는 참여 기간. 날짜는 모두 판정일(YYYY-MM-DD). */
 export interface GoalPeriod {
 	startDate: string;
 	endDate: string;
@@ -21,12 +21,17 @@ export interface GoalView extends GoalPeriod {
 	editableToday: boolean;
 }
 
+/** 참여 일수. 시작일과 종료일을 모두 센다 */
+export function joinedDaysOf(period: { startDate: string; endDate: string }): number {
+	return daysBetween(period.startDate, period.endDate) + 1;
+}
+
 /**
- * 등록한 판정일의 참여 기간. 시즌이 끝난 뒤면 null.
+ * 등록하거나 고친 판정일의 참여 기간. 시즌이 끝난 뒤면 null.
  * 베팅 마감은 참여 일수의 절반(내림)째 날. 목표 수정 기간은 베팅 기간과 같다.
  */
 export function goalPeriodFrom(startDate: string): GoalPeriod | null {
-	const joinedDays = daysBetween(startDate, SEASON_LAST_DAY) + 1;
+	const joinedDays = joinedDaysOf({ startDate, endDate: SEASON_LAST_DAY });
 	if (joinedDays < 1) return null;
 	const period = { startDate, endDate: SEASON_LAST_DAY, joinedDays };
 	if (joinedDays === 1) return { ...period, betDeadlineDate: null };

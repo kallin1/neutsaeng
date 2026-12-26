@@ -90,7 +90,7 @@ export function AiPopup({ kind, judgeDate, day, text, note, meme, onReveal, onCl
 				{ready ? (
 					<RevealCard
 						kind={kind}
-						day={day}
+						dayLabel={`DAY ${day}`}
 						ready
 						revealed={opened}
 						onReveal={() => {

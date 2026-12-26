@@ -1,33 +1,28 @@
 import { useEffect, useState } from "react";
-import type { BetsOnMe } from "../../shared/bet.ts";
-import { betDeadlineNotice, fetchBetsOnMe, isBetOpen } from "../bet.ts";
-import { AskFriendsButton } from "./AskFriendsButton.tsx";
-import { BetDeadlineBox, BetPickChip, BetStats } from "./BetParts.tsx";
-import { CandleAvatar } from "./CandleAvatar.tsx";
-import { ManualCopy } from "./ManualCopy.tsx";
+import type { GoalView } from "../../shared/goal.ts";
+import type { AskFriendsState } from "../askFriends.ts";
+import { type BetCounts, betsOnMeTitle, fetchBetsOnMe } from "../bet.ts";
+import { BetsOnMeBody, type BetsSource } from "./BetsOnMeBody.tsx";
 import { Popup } from "./Popup.tsx";
-import styles from "./BetsPopup.module.css";
 
 type Props = {
 	name: string;
-	goal: string;
+	goal: GoalView;
 	today: string;
-	startDate: string;
-	betDeadlineDate: string | null;
-	/** 공유 링크가 없으면 null(버튼을 두지 않는다) */
-	onAsk: (() => void) | null;
-	/** 이 팝업의 버튼으로 공유하지 못했을 때 직접 복사할 주소 */
-	manualUrl: string | null;
+	/** isBetOpen 의 답 */
+	betOpen: boolean;
+	/** 홈이 이미 받은 수. 다 불러온 뒤 제목이 바뀌며 깜빡이지 않게 먼저 쓴다 */
+	homeCounts: BetCounts;
+	/** 이 팝업의 버튼으로 물어본 결과만 넘긴다 */
+	asking: AskFriendsState;
 	onClose: () => void;
 	/** 로그인이 풀렸을 때 */
 	onUnauthorized: () => void;
 };
 
-type Source = { kind: "loading" } | { kind: "ready"; bets: BetsOnMe } | { kind: "error" };
-
-/** 홈 카드의 친구 베팅 패널을 누르면 뜨는 "나한테 이렇게 걸었어요"(시안). 열 때 GET /api/bets/mine 으로 받는다 */
-export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk, manualUrl, onClose, onUnauthorized }: Props) {
-	const [source, setSource] = useState<Source>({ kind: "loading" });
+/** 홈 카드의 친구 베팅 패널을 누르면 뜨는 나한테 건 베팅(시안). 열 때 GET /api/bets/mine 으로 받는다 */
+export function BetsPopup({ name, goal, today, betOpen, homeCounts, asking, onClose, onUnauthorized }: Props) {
+	const [source, setSource] = useState<BetsSource>({ kind: "loading" });
 	// 닫으면 없어지는 값이라, 지난번에 열었을 때의 실패나 닫은 뒤 늦게 온 실패는 다시 열어도 안 보인다
 	const [asked, setAsked] = useState(false);
 
@@ -44,58 +39,19 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 		};
 	}, [onUnauthorized]);
 
-	const counts = source.kind === "ready" ? source.bets.counts : { success: 0, fail: 0 };
-	const bets = source.kind === "ready" ? source.bets.bets : [];
-	const deadline = betDeadlineNotice(today, startDate, betDeadlineDate);
-	const betOpen = isBetOpen(today, betDeadlineDate);
-	// 마감 뒤에는 더 걸 수 없어 묻지 않는다
-	const canAsk = onAsk !== null && betOpen;
-	const nobody = source.kind === "ready" && bets.length === 0;
+	const { ask } = asking;
+	const askHere =
+		ask &&
+		(() => {
+			setAsked(true);
+			ask();
+		});
 
-	function ask() {
-		setAsked(true);
-		onAsk?.();
-	}
+	const title = betsOnMeTitle(source.kind === "ready" ? source.bets.counts : homeCounts, betOpen);
 
 	return (
-		<Popup subtitle={`${name} · ${goal}`} title="나한테 이렇게 걸었어요" onClose={onClose}>
-			<div className={styles.stats}>
-				<BetStats counts={counts} />
-			</div>
-
-			{source.kind === "loading" && <p className={styles.emptyText}>불러오는 중…</p>}
-			{source.kind === "error" && (
-				<p className={styles.emptyText} role="alert">
-					베팅을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.
-				</p>
-			)}
-			{nobody && <p className={styles.emptyText}>{betOpen ? "아직 건 친구가 없어요." : "아무도 안 걸었어요."}</p>}
-			{bets.length > 0 && (
-				<ul className={styles.list}>
-					{bets.map((b, i) => (
-						<li key={i} className={styles.row}>
-							<CandleAvatar name={b.name ?? "?"} size="sm" />
-							<span className={styles.who}>
-								{b.name ?? "탈퇴한 친구"}
-								{/* 목표를 고치기 전에 건 베팅은 적중 계산에서 빠진다 */}
-								{b.goalChanged && <span className={styles.changed}>목표 바뀜</span>}
-							</span>
-							<BetPickChip pick={b.pick} />
-						</li>
-					))}
-				</ul>
-			)}
-
-			<div className={styles.deadline}>
-				<BetDeadlineBox {...deadline} />
-			</div>
-
-			{canAsk && <AskFriendsButton onClick={ask} />}
-			{canAsk && asked && manualUrl && (
-				<div className={styles.manualCopy}>
-					<ManualCopy url={manualUrl} />
-				</div>
-			)}
+		<Popup subtitle={`${name} · ${goal.text}`} title={title} onClose={onClose}>
+			<BetsOnMeBody source={source} today={today} goal={goal} betOpen={betOpen} asking={{ ...asking, ask: askHere, manualUrl: asked ? asking.manualUrl : null }} />
 		</Popup>
 	);
 }

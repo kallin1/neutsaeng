@@ -1,6 +1,7 @@
 /**
  * 시즌 결과 API 클라이언트와 결과 카드 표기. GET /api/result
  */
+import { betLabel } from "../shared/bet.ts";
 import type { ResultView, SeasonResult } from "../shared/result.ts";
 import { apiFetch } from "./session.ts";
 
@@ -17,16 +18,16 @@ export async function fetchResult(): Promise<ResultResult> {
 	}
 }
 
-/** 시즌 성공이고 성공에 건 친구가 있을 때만 적중 줄을 보여 준다 */
+/** 2/3 이상 해냈고 그쪽에 건 친구가 있을 때만 적중 줄을 보여 준다 */
 export function correctBetsText(result: SeasonResult): string | null {
 	if (!result.success || result.betCounts.success === 0) return null;
-	return `성공에 건 친구 ${result.correctBets}명 적중`;
+	return `${betLabel("success")}에 건 친구 ${result.correctBets}명 적중`;
 }
 
 /** 이름을 다 더한 길이가 이만큼을 넘으면 뒤 이름은 "외 N명"으로 돌려 한 줄에 맞춘다 */
 const NAMES_MAX_LENGTH = 9;
 
-/** 성공에 건 친구 이름 한 줄. 성공이면 맞힌 친구, 실패면 믿어 준 친구로 부른다. 공유 이미지에는 넣지 않고 본인 화면에만 보여 준다 */
+/** 2/3 이상에 건 친구 이름 한 줄. 맞았으면 맞힌 친구, 아니면 믿어 준 친구로 부른다. 공유 이미지에는 넣지 않고 본인 화면에만 보여 준다 */
 export function supportersLine(result: SeasonResult): { emoji: string; text: string } | null {
 	const [first, ...others] = result.supporterNames;
 	if (first === undefined) return null;

@@ -101,7 +101,8 @@ export async function getCopy(
 	if (!goalRow || judgeDate < goalRow.start_date || judgeDate > goalRow.end_date) return null;
 
 	const checkRow = first<CheckRow>(check);
-	const judgmentRows = rows<JudgmentDbRow>(judgments).map((j) => ({ judgeDate: j.judge_date, success: j.success === 1 }));
+	// 목표를 고치면 그날부터 다시 세므로 시작일 앞 판정은 뺀다.
+	const judgmentRows = rows<JudgmentDbRow>(judgments).filter((j) => j.judge_date >= goalRow.start_date).map((j) => ({ judgeDate: j.judge_date, success: j.success === 1 }));
 	const failed = rows(dayFail).length > 0 || judgmentRows.some((j) => j.judgeDate === judgeDate && !j.success);
 	const kind: CopyKind | null = checkRow ? "praise" : failed ? "roast" : null;
 	if (!kind) return null;

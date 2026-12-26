@@ -8,6 +8,7 @@
 // /s/:id — 친구 목표 공유 페이지(웹앱 index.html + 링크 미리보기 OG 메타)
 
 import { daysLeft, judgeDateOf } from "../../shared/day.ts";
+import { joinedDaysOf } from "../../shared/goal.ts";
 import { dayResultsOf } from "../../shared/home.ts";
 import { isShareId, type MyBetOnShare, type ShareView } from "../../shared/share.ts";
 import type { AppEnv } from "../env.ts";
@@ -48,7 +49,7 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 
 	const owner = "(SELECT user_id FROM share_links WHERE id = ?)";
 	// 1번 왕복으로 다 읽는다.
-	const [ownerRes, checksRes, judgmentsRes, betsRes] = await db.batch<unknown>([
+	const [ownerRes, checksRes, judgmentsRes, betsRes, dayFailRes] = await db.batch<unknown>([
 		db
 			.prepare(
 				`SELECT u.display_name, g.text, g.start_date, g.end_date, g.bet_deadline_date
@@ -59,6 +60,7 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 		db.prepare(`SELECT judge_date FROM checks WHERE user_id = ${owner}`).bind(shareId),
 		db.prepare(`SELECT judge_date, success FROM judgments WHERE user_id = ${owner}`).bind(shareId),
 		betCountsStmt(db, shareId),
+		db.prepare(`SELECT 1 FROM day_fails WHERE user_id = ${owner} AND judge_date = ?`).bind(shareId, today),
 	]);
 
 	const row = rows<OwnerRow>(ownerRes)[0];
@@ -72,6 +74,7 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 		today,
 		results: dayResultsOf({ startDate: row.start_date, endDate: row.end_date, today, judgments, checkDates }),
 		todayDone: checkDates.has(today),
+		todayFailed: !checkDates.has(today) && rows(dayFailRes).length > 0,
 		daysLeft: daysLeft(now),
 		betDeadlineDate: row.bet_deadline_date,
 		betCounts: betCountsOf(rows(betsRes)),
@@ -161,13 +164,14 @@ export async function handleShare(request: Request, env: AppEnv, url: URL): Prom
 export async function shareMetaFor(db: D1Database, shareId: string): Promise<ShareMeta | null> {
 	const row = await db
 		.prepare(
-			`SELECT u.display_name, g.text
+			`SELECT u.display_name, g.text, g.start_date, g.end_date
 			 FROM share_links s JOIN users u ON u.id = s.user_id JOIN goals g ON g.user_id = s.user_id
 			 WHERE s.id = ?`,
 		)
 		.bind(shareId)
-		.first<{ display_name: string; text: string }>();
-	return row ? shareMetaOf({ displayName: row.display_name, goal: row.text }) : null;
+		.first<{ display_name: string; text: string; start_date: string; end_date: string }>();
+	if (!row) return null;
+	return shareMetaOf({ displayName: row.display_name, goal: row.text, joinedDays: joinedDaysOf({ startDate: row.start_date, endDate: row.end_date }) });
 }
 
 /** 추측할 수 없는 무작위 ID(base64url 16바이트, 22자) */

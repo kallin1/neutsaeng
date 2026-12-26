@@ -21,7 +21,7 @@
 
 - **목표는 하나만.** "하루 30분 운동"처럼 매일 할 일 하나를 정해요.
 - **하루는 새벽 4시에 끝나요.** 자정을 넘겨도 아직 오늘이에요.
-- **하루는 빠져도 돼요.** 참여한 날 중 하루만 빼고 다 하면 성공이에요(참여 기간이 1~2일이면 전부).
+- **며칠은 빠져도 돼요.** 참여한 날의 2/3 이상 해내면 성공이에요(6일이면 4일).
 - **앱 설치도, 알림도, 결제도 없어요.** 휴대폰 브라우저에서 카카오나 구글로 로그인하면 끝이에요.
 
 2026년 시즌은 12월 26일부터 31일까지이고, 결과는 1월 1일 새벽 4시에 나와요.
@@ -66,11 +66,11 @@
 
 ### 4. 친구 베팅
 
-링크 하나만 보내면 친구가 내 성공이나 실패에 걸 수 있어요. 마감 전까지는 마음을 바꿀 수도 있어요.
+링크 하나만 보내면 친구들이 내가 2/3 이상 해낼지 미만일지 걸어요. 마감 전까지는 마음을 바꿀 수도 있어요.
 <table>
   <tr>
     <td align="center" width="33%"><img src="docs/images/share-page.webp" width="250" alt="친구의 목표 공유 페이지"><br><sub>공유 링크로 들어온 화면</sub></td>
-    <td align="center" width="33%"><img src="docs/images/bet-done.webp" width="250" alt="성공에 건 뒤의 화면"><br><sub>성공에 걸기</sub></td>
+    <td align="center" width="33%"><img src="docs/images/bet-done.webp" width="250" alt="2/3 이상에 건 뒤의 화면"><br><sub>2/3 이상에 걸기</sub></td>
     <td align="center" width="33%"><img src="docs/images/friends.webp" width="250" alt="오늘 완료와 내가 건 쪽이 보이는 친구 목록"><br><sub>친구 목록</sub></td>
   </tr>
 </table>
