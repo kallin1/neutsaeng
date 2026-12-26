@@ -5,7 +5,7 @@ import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
 import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
-import { fetchBetsOnMe } from "../bet.ts";
+import { betsOnMeTitle, fetchBetsOnMe, isBetOpen } from "../bet.ts";
 import { BetsOnMeBody } from "../components/BetsOnMeBody.tsx";
 import { Screen } from "../components/Screen.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
@@ -58,7 +58,7 @@ export function MyBets() {
 				<div className={styles.meta}>
 					{name} · {source.goal.text}
 				</div>
-				<h1 className={styles.title}>나한테 이렇게 걸었어요</h1>
+				<h1 className={styles.title}>{betsOnMeTitle(source.bets.counts, isBetOpen(source.home.today, source.goal.betDeadlineDate))}</h1>
 			</div>
 			<BetsOnMeBody source={{ kind: "ready", bets: source.bets }} today={source.home.today} goal={source.goal} asking={askFriends} />
 		</Screen>

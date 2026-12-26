@@ -90,6 +90,23 @@ export function bettorsTitle(counts: BetCounts, open: boolean): string {
 	return open ? "아직 아무도 안 걸었어요" : "아무도 안 걸었어요";
 }
 
+/** 나한테 건 베팅의 제목(홈 베팅 모달, 나한테 건 베팅 화면) */
+export function betsOnMeTitle(counts: BetCounts, open: boolean): string {
+	if (counts.success + counts.fail > 0) return "친구들은 내가 이만큼 할 거래요";
+	return open ? "친구들은 내가 얼마나 할 거래요?" : "친구들의 베팅";
+}
+
+/** 홈 패널의 한 문장. 라벨만 색을 칠할 수 있게 앞뒤를 나눠 준다. 양쪽 다 있으면 이상 쪽을 말하고, 아무도 안 걸었으면 null */
+export function betSummary(counts: BetCounts): { before: string; pick: BetPick; after: string } | null {
+	const total = counts.success + counts.fail;
+	if (total === 0) return null;
+	const pick = counts.success > 0 ? "success" : "fail";
+	const after = "에 걸었어요";
+	if (total === 1) return { before: "1명이 ", pick, after };
+	if (counts[pick] === total) return { before: `${total}명 모두 `, pick, after };
+	return { before: `${total}명 중 ${counts.success}명이 `, pick, after };
+}
+
 /** 두 쪽의 비율(%). 합이 100 이 되게 이상 쪽을 반올림하고 나머지를 미만으로. 아무도 안 걸었으면 둘 다 0 */
 export function betPercents(counts: BetCounts): BetCounts {
 	const total = counts.success + counts.fail;

@@ -11,7 +11,7 @@ export type BetsSource = { kind: "loading" } | { kind: "ready"; bets: BetsOnMe }
 
 const NO_BETS: BetsOnMe = { counts: { success: 0, fail: 0 }, bets: [] };
 
-/** "나한테 이렇게 걸었어요"의 본문. 홈의 베팅 모달과 나한테 건 베팅 화면이 같이 쓴다 */
+/** 나한테 건 베팅의 본문. 홈의 베팅 모달과 나한테 건 베팅 화면이 같이 쓴다 */
 export function BetsOnMeBody({ source, today, goal, asking }: { source: BetsSource; today: string; goal: GoalView; asking: AskFriendsState }) {
 	const { counts, bets } = source.kind === "ready" ? source.bets : NO_BETS;
 	const deadline = betDeadlineNotice(today, goal.startDate, goal.betDeadlineDate);

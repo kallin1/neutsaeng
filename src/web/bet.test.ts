@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BET_RULE_CHANGED_AT, betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, betRuleText, bettorsTitle, isBetBeforeRuleChange, isBetOpen } from "./bet.ts";
+import { betLabel } from "../shared/bet.ts";
+import { BET_RULE_CHANGED_AT, betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, betRuleText, betSummary, bettorsTitle, betsOnMeTitle, isBetBeforeRuleChange, isBetOpen } from "./bet.ts";
 
 describe("isBetOpen", () => {
 	it("마감일 당일까지 열려 있고, 마감일이 없으면 닫혀 있다", () => {
@@ -46,6 +47,40 @@ describe("bettorsTitle", () => {
 	it("없으면 마감 전에만 '아직'", () => {
 		expect(bettorsTitle({ success: 0, fail: 0 }, true)).toBe("아직 아무도 안 걸었어요");
 		expect(bettorsTitle({ success: 0, fail: 0 }, false)).toBe("아무도 안 걸었어요");
+	});
+});
+
+describe("betsOnMeTitle", () => {
+	it("건 친구가 있으면 마감과 상관없이 같다", () => {
+		expect(betsOnMeTitle({ success: 0, fail: 1 }, true)).toBe("친구들은 내가 이만큼 할 거래요");
+		expect(betsOnMeTitle({ success: 2, fail: 0 }, false)).toBe("친구들은 내가 이만큼 할 거래요");
+	});
+	it("없으면 마감 전에는 묻고, 마감 뒤에는 묻지 않는다", () => {
+		expect(betsOnMeTitle({ success: 0, fail: 0 }, true)).toBe("친구들은 내가 얼마나 할 거래요?");
+		expect(betsOnMeTitle({ success: 0, fail: 0 }, false)).toBe("친구들의 베팅");
+	});
+});
+
+describe("betSummary", () => {
+	const text = (success: number, fail: number) => {
+		const s = betSummary({ success, fail });
+		return s && s.before + betLabel(s.pick) + s.after;
+	};
+	it("양쪽 다 있으면 미만이 더 많아도 이상 쪽을 말한다", () => {
+		expect(text(2, 1)).toBe("3명 중 2명이 50% 이상에 걸었어요");
+		expect(text(1, 2)).toBe("3명 중 1명이 50% 이상에 걸었어요");
+		expect(text(1, 1)).toBe("2명 중 1명이 50% 이상에 걸었어요");
+	});
+	it("한쪽만 있으면 모두", () => {
+		expect(text(3, 0)).toBe("3명 모두 50% 이상에 걸었어요");
+		expect(text(0, 3)).toBe("3명 모두 50% 미만에 걸었어요");
+	});
+	it("1명뿐이면 '모두'를 쓰지 않는다", () => {
+		expect(text(1, 0)).toBe("1명이 50% 이상에 걸었어요");
+		expect(text(0, 1)).toBe("1명이 50% 미만에 걸었어요");
+	});
+	it("아무도 안 걸었으면 없다", () => {
+		expect(text(0, 0)).toBeNull();
 	});
 });
 

@@ -389,9 +389,7 @@
 	word-break: keep-all;
 }
 
-.betCounts {
-	display: flex;
-	justify-content: space-between;
+.betLine {
 	font-size: 13px;
 	font-weight: 700;
 }
