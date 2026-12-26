@@ -89,4 +89,11 @@ describe("dayShareCardOf", () => {
 		expect(dayShareCardOf("2026-13-01", home(), cards())).toBeNull();
 		expect(dayShareCardOf("2026-12-24", home({ goal: null }), cards([praise("2026-12-24", null)]))).toBeNull();
 	});
+
+	it("문자 화면 짤이 있으면 공유 카드에도 싣는다", () => {
+		const meme = { memeId: "chat-no-reply", top: "24시간째 연락 없네", bottom: "잘 살아" };
+		const stored = roast("2026-12-24");
+		const card = dayShareCardOf("2026-12-24", home(), cards([{ ...stored, copy: { ...stored.copy, meme } }]));
+		expect(card?.meme).toEqual(meme);
+	});
 });

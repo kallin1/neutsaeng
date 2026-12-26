@@ -97,10 +97,14 @@ export async function handleShareView(request: Request, env: AppEnv, shareId: st
 			.bind(now.getTime(), viewerId, shareId),
 		db
 			.prepare(
-				`SELECT s.user_id = ? AS is_owner, EXISTS (SELECT 1 FROM goals WHERE user_id = ?) AS has_goal
-				 FROM share_links s WHERE s.id = ?`,
+				// 상대가 내 목표를 볼 수 있는 조건은 friends.ts 의 sees_mine 과 같다(내 링크를 엶, 나에게 베팅함, 내가 공유함).
+				`SELECT s.user_id, s.user_id = ?1 AS is_owner, EXISTS (SELECT 1 FROM goals WHERE user_id = ?1) AS has_goal,
+				   EXISTS (SELECT 1 FROM views WHERE viewer_id = s.user_id AND owner_id = ?1)
+				   OR EXISTS (SELECT 1 FROM bets WHERE bettor_id = s.user_id AND owner_id = ?1)
+				   OR EXISTS (SELECT 1 FROM reveals WHERE viewer_id = s.user_id AND owner_id = ?1) AS sees_mine
+				 FROM share_links s WHERE s.id = ?2`,
 			)
-			.bind(viewerId, viewerId, shareId),
+			.bind(viewerId, shareId),
 		// 지금 목표와 고치기 전 목표에 건 베팅을 함께 읽어 '목표 바뀜'을 가린다.
 		db
 			.prepare(
@@ -111,7 +115,7 @@ export async function handleShareView(request: Request, env: AppEnv, shareId: st
 			)
 			.bind(viewerId, shareId),
 	]);
-	const viewing = rows<{ is_owner: number; has_goal: number }>(viewer)[0];
+	const viewing = rows<{ user_id: string; is_owner: number; has_goal: number; sees_mine: number }>(viewer)[0];
 	if (!viewing) return notFound();
 	const bets = rows<BetRow & { current: number }>(bet);
 	const myBet = bets.find((b) => b.current === 1);
@@ -120,6 +124,7 @@ export async function handleShareView(request: Request, env: AppEnv, shareId: st
 		goalChanged: !myBet && bets.length > 0,
 		isOwner: viewing.is_owner === 1,
 		hasGoal: viewing.has_goal === 1,
+		shareTo: viewing.is_owner === 1 || viewing.sees_mine === 1 ? null : viewing.user_id,
 	};
 	return json({ ok: true, ...body });
 }

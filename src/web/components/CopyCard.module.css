@@ -19,7 +19,7 @@
 	font-weight: 800;
 	padding: 5px 12px;
 	border-radius: 8px;
-	border: 2.5px solid currentColor;
+	border: 1.5px solid currentColor;
 	transform: rotate(-5deg);
 	margin-bottom: 12px;
 	letter-spacing: 0.04em;
@@ -83,6 +83,8 @@
 .words {
 	flex: 1 0 auto;
 	display: grid;
+	/* iOS 사파리는 keep-all 글의 최소 폭을 줄바꿈 없는 한 줄로 재서, 칸을 안 묶으면 카드가 화면 밖으로 늘어난다 */
+	grid-template-columns: minmax(0, 1fr);
 	align-items: center;
 }
 
@@ -99,6 +101,10 @@
 	visibility: hidden;
 }
 
+.longest p {
+	word-break: break-all;
+}
+
 .goal {
 	border-top: 1px dashed var(--divider-cream);
 	padding-top: 12px;
@@ -109,11 +115,57 @@
 	overflow-wrap: anywhere;
 }
 
+/* 문자 화면 짤 */
+.chat {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 14px 12px;
+	margin: 4px 0 14px;
+	background-color: var(--bg);
+	border: var(--border);
+	border-radius: var(--radius-sm);
+}
+
+.chatRow {
+	display: flex;
+	align-items: flex-end;
+	gap: 6px;
+}
+
+.chatMine .chatRow {
+	flex-direction: row-reverse;
+}
+
+.bubble {
+	padding: 8px 12px;
+	border-radius: 16px 16px 16px 4px;
+	background-color: var(--track);
+	color: var(--ink);
+	font-size: var(--fs-body-sm);
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: left;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+.chatMine .bubble {
+	border-radius: 16px 16px 4px;
+	background-color: var(--sub);
+}
+
+.chatTime {
+	flex-shrink: 0;
+	font-size: var(--fs-tiny);
+	color: var(--text-muted);
+}
+
 .meme {
 	position: relative;
 	width: 100%;
 	height: 256px;
-	border: 2.5px solid var(--ink);
+	border: var(--border);
 	border-radius: var(--radius-sm);
 	margin-bottom: 12px;
 	overflow: hidden;

@@ -6,11 +6,20 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
 import { BackButton, BarLogo, MenuButton, TopBar } from "../components/TopBar.tsx";
 import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
+import { shareGoalWith } from "../friends.ts";
+import { forgetShare, pendingShare, type PendingShare } from "../pendingShare.ts";
+import { recordShareView } from "../shareApi.ts";
 import { useToLogin } from "../useToLogin.ts";
 import styles from "./Goal.module.css";
 
 /** 추천 칩 */
 const GOAL_CHIPS = ["하루 30분 운동", "책 20쪽 읽기", "물 2리터 마시기", "포트폴리오 1페이지", "새벽 1시 전에 자기"] as const;
+
+/** 로그인 전에 링크를 연 사람은 연 기록이 없어 공유할 수 없으므로, 기록부터 남기고 공유한다 */
+async function shareWithFriend({ shareId }: PendingShare): Promise<void> {
+	const { shareTo } = await recordShareView(shareId);
+	if (shareTo) await shareGoalWith(shareTo);
+}
 
 export function Goal() {
 	const navigate = useNavigate();
@@ -21,6 +30,10 @@ export function Goal() {
 	// 이미 목표가 있는지 확인하기 전에는 입력 화면을 그리지 않는다(있으면 홈으로 보낸다).
 	const [checking, setChecking] = useState(true);
 	const [fromShare] = useState(() => isSharePath(previousPath()));
+
+	// 공유 화면에서 "나도 목표 세우고 공유하기"로 온 사람. 여기서 끌 수 있다
+	const [friend] = useState(() => pendingShare());
+	const [sharing, setSharing] = useState(true);
 
 	useEffect(() => {
 		let active = true;
@@ -40,6 +53,9 @@ export function Goal() {
 		if (saving) return;
 		setSaving(true);
 		const result = await saveGoal("POST", goal);
+		// 공유에 실패해도 목표는 저장됐으니 넘어간다. 친구 목록에서 다시 공유할 수 있다
+		if (result.ok && friend && sharing) await shareWithFriend(friend);
+		if (result.ok) forgetShare();
 		setSaving(false);
 		if (!result.ok) {
 			if (result.error === "goal_exists") return navigate("/home");
@@ -49,7 +65,8 @@ export function Goal() {
 		navigate("/start");
 	};
 
-	const bar = <TopBar left={fromShare ? <BackButton fallback="/home" /> : <BarLogo />} right={<MenuButton />} />;
+	// 목표가 없으면 홈이 다시 이 화면으로 보내 쓰던 목표가 지워진다. 로고를 눌러도 제자리에 둔다
+	const bar = <TopBar left={fromShare ? <BackButton fallback="/home" /> : <BarLogo to="/goal" />} right={<MenuButton />} />;
 	if (checking) return <Screen label="목표 등록" bar={bar}>{null}</Screen>;
 
 	return (
@@ -75,13 +92,19 @@ export function Goal() {
 						</button>
 					))}
 				</div>
-				<FieldHint>매일 할 수 있는 크기로. 어차피 12/31이면 끝나요.</FieldHint>
+				<FieldHint>매일 체크 가능한 목표를 세워보세요!</FieldHint>
 			</TextField>
 			<ScreenFooter gap="sm">
 				{notice && (
 					<p className={styles.notice} role="alert">
 						{notice}
 					</p>
+				)}
+				{friend && (
+					<label className={styles.share}>
+						<input type="checkbox" checked={sharing} disabled={saving} onChange={(e) => setSharing(e.target.checked)} />
+						<span>{friend.name}님에게 내 목표 공유하기</span>
+					</label>
 				)}
 				<PrimaryButton onClick={confirm} disabled={saving}>
 					이걸로 확정

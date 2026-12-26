@@ -12,6 +12,16 @@
 	overflow: visible;
 }
 
+.small {
+	height: 92px;
+	margin: 0;
+}
+
+.small .svg {
+	width: 96px;
+	height: 91px;
+}
+
 .sway {
 	transform-box: fill-box;
 	transform-origin: center bottom;
@@ -22,6 +32,32 @@
 	transform-box: fill-box;
 	transform-origin: center bottom;
 	animation: flameBlaze 0.72s ease-in-out infinite;
+}
+
+/* 전부 성공: 양옆 불길과 불티까지 활활 */
+.sideLeft,
+.sideRight {
+	transform-box: fill-box;
+	transform-origin: center bottom;
+	animation: flameBlaze 0.84s ease-in-out infinite;
+}
+
+.sideRight {
+	animation-delay: -0.3s;
+}
+
+.glow {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: glowPulse 1.4s ease-in-out infinite;
+}
+
+.ember1 {
+	animation: emberRise 1.6s ease-out infinite;
+}
+
+.ember2 {
+	animation: emberRise 1.6s ease-out -0.8s infinite;
 }
 
 .smoke1 {
@@ -62,6 +98,23 @@
 	}
 }
 
+@keyframes glowPulse {
+	50% {
+		transform: scale(1.12);
+	}
+}
+
+@keyframes emberRise {
+	0% {
+		transform: translateY(0);
+		opacity: 1;
+	}
+	100% {
+		transform: translateY(-52px);
+		opacity: 0;
+	}
+}
+
 @keyframes smokeRise {
 	0% {
 		transform: translateY(3px);
@@ -95,6 +148,11 @@
 @media (prefers-reduced-motion: reduce) {
 	.sway,
 	.blaze,
+	.sideLeft,
+	.sideRight,
+	.glow,
+	.ember1,
+	.ember2,
 	.pop {
 		animation: none;
 	}

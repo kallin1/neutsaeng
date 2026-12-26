@@ -14,11 +14,13 @@ export function TopBar({ left, right }: { left?: ReactNode; right?: ReactNode })
 	);
 }
 
-/** 로고와 그 옆 작은 글자(D-day) */
-export function BarLogo({ children }: { children?: ReactNode }) {
+/** 누르면 홈으로 가는 로고와 그 옆 작은 글자(D-day). 홈에 들어갈 수 없는 화면은 to 로 갈 곳을 바꾼다 */
+export function BarLogo({ to = "/home", children }: { to?: string; children?: ReactNode }) {
 	return (
 		<span className={styles.brand}>
-			<Logo className={styles.logo} />
+			<Link to={to} className={styles.logoLink} aria-label="늦생 홈으로">
+				<Logo className={styles.logo} />
+			</Link>
 			{children && <span className={styles.brandSub}>{children}</span>}
 		</span>
 	);

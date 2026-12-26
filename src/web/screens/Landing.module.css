@@ -55,6 +55,7 @@
 	max-width: 300px;
 	font-size: 15px;
 	line-height: 1.65;
+	word-break: keep-all;
 	color: var(--text-sub);
 }
 

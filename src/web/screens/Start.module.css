@@ -1,60 +1,142 @@
-.center {
-	flex: 1;
+.screen {
+	position: relative;
+	min-height: 100dvh;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	text-align: center;
-	gap: 16px;
-}
-
-.question {
-	font-size: 20px;
-	font-weight: 700;
+	gap: 20px;
+	overflow: hidden;
+	background: var(--bg);
+	color: var(--text);
 }
 
 .lines {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 6px;
-	min-height: 240px;
+	gap: 18px;
+	padding: 0 20px;
+	text-align: center;
 }
 
-.line,
-.lineLast {
-	font-family: var(--font-display);
-	font-weight: var(--fw-display);
-	line-height: 1.15;
-	animation: appear 0.3s ease-out;
+.question {
+	margin-bottom: 14px;
+	font-size: 18px;
+	font-weight: 600;
+	color: var(--text-sub);
 }
 
 .line {
-	font-size: 44px;
-	color: var(--text-muted);
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: 34px;
+	line-height: 1.2;
 }
 
-.lineLast {
-	font-size: 64px;
+.counting {
 	color: var(--accent);
 }
 
-@keyframes appear {
-	from {
+/* 움직이지 않고 제자리에서 옅게 나타나기만 한다 */
+.hidden {
+	opacity: 0;
+}
+
+.shown {
+	opacity: 1;
+	transition: opacity 0.35s ease;
+}
+
+/* 빈 화면에 불씨가 화륵 붙고, 끝에 흐려지며 홈으로 넘어간다 */
+.ignite {
+	position: relative;
+	transform-origin: center bottom;
+	animation: ignite 1.4s ease-out both;
+}
+
+.ignite::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 32%;
+	width: 340px;
+	height: 340px;
+	margin: -170px 0 0 -170px;
+	border-radius: 50%;
+	background: radial-gradient(circle, var(--sub) 0%, transparent 65%);
+	animation: flash 1.4s ease-out both;
+}
+
+.ignite > * {
+	position: relative;
+}
+
+@keyframes ignite {
+	0% {
+		transform: scale(0.2);
 		opacity: 0;
-		transform: translateY(8px);
 	}
+	18% {
+		transform: scale(1.75, 2);
+		opacity: 1;
+	}
+	32% {
+		transform: scale(1.35, 1.2);
+	}
+	46%,
+	82% {
+		transform: scale(1.5);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(1.6);
+		opacity: 0;
+	}
+}
+
+@keyframes flash {
+	0% {
+		transform: scale(0);
+		opacity: 0;
+	}
+	18% {
+		transform: scale(1.2);
+		opacity: 0.6;
+	}
+	60%,
+	100% {
+		transform: scale(1);
+		opacity: 0.18;
+	}
+}
+
+.skip {
+	position: absolute;
+	right: 12px;
+	bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 12px;
+	border: 0;
+	background: none;
+	font-size: var(--fs-caption);
+	font-weight: 500;
+	color: var(--text-muted);
+	cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.line,
-	.lineLast {
+	.ignite,
+	.ignite::before {
 		animation: none;
 	}
-}
 
-.note {
-	text-align: center;
-	font-size: var(--fs-note);
-	color: var(--text-muted);
+	.shown {
+		transition: none;
+	}
+
+	.ignite::before {
+		opacity: 0.18;
+	}
 }

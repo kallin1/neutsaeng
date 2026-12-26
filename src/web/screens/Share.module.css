@@ -26,123 +26,6 @@
 	color: var(--ink);
 }
 
-.goalHead {
-	display: flex;
-	flex-direction: column;
-	gap: var(--gap-xs);
-}
-
-.goal {
-	font-family: var(--font-display);
-	font-weight: var(--fw-display);
-	font-size: 32px;
-	line-height: 1.15;
-}
-
-.goalFoot {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-	font-size: var(--fs-caption);
-	color: var(--text-on-cream);
-}
-
-.left {
-	font-family: var(--font-display);
-	font-weight: var(--fw-display);
-	font-size: 20px;
-	color: var(--ink);
-}
-
-.todayState {
-	font-weight: 700;
-}
-
-.bet {
-	display: flex;
-	flex-direction: column;
-	gap: 14px;
-}
-
-.result {
-	display: flex;
-	flex-direction: column;
-	gap: var(--gap);
-}
-
-.betHead {
-	display: flex;
-	flex-direction: column;
-	gap: var(--gap-xs);
-}
-
-.betTitle {
-	font-family: var(--font-display);
-	font-weight: var(--fw-display);
-	font-size: var(--fs-h2);
-}
-
-.betSub {
-	font-size: var(--fs-caption);
-	color: var(--text-muted);
-}
-
-.choices {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--gap);
-}
-
-.choice {
-	height: 104px;
-	color: var(--ink);
-	border: 2.5px solid var(--ink);
-	border-radius: 14px;
-	box-shadow: 0 4px 0 var(--ink);
-	cursor: pointer;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: var(--gap-xs);
-}
-
-.choiceSuccess {
-	background: var(--pink);
-}
-
-.choiceFail {
-	background: var(--accent);
-}
-
-.selected {
-	box-shadow: var(--shadow-selected);
-}
-
-.dimmed {
-	opacity: 0.4;
-}
-
-.choiceLabel {
-	font-family: var(--font-display);
-	font-weight: var(--fw-display);
-	font-size: var(--fs-h1);
-}
-
-.choicePct {
-	font-family: var(--font-body);
-	font-size: var(--fs-body-sm);
-	font-weight: 900;
-	min-height: 20px;
-}
-
-.lockedText {
-	text-align: center;
-	font-size: var(--fs-body-sm);
-	font-weight: 700;
-	color: var(--accent);
-}
-
 .tryLink {
 	display: block;
 	text-align: center;
@@ -182,4 +65,82 @@
 	font-size: var(--fs-body-sm);
 	line-height: var(--lh-body);
 	color: var(--warn);
+}
+
+.goalHead {
+	display: flex;
+	align-items: center;
+	gap: var(--gap-sm);
+}
+
+.goal {
+	font-family: var(--font-display);
+	font-weight: var(--fw-display);
+	font-size: 24px;
+	line-height: 1.3;
+	letter-spacing: -0.03em;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+.todayState {
+	flex: none;
+	margin-left: auto;
+	padding: 4px 10px;
+	border-radius: var(--radius-pill);
+	background: var(--accent-soft);
+	color: var(--accent);
+	font-size: var(--fs-note);
+	font-weight: 700;
+}
+
+.todayDone {
+	background: var(--pink-soft);
+	color: var(--pink-deep);
+}
+
+/* 홈 카드와 같은 결의 베팅 카드 */
+.bet,
+.result {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 24px 16px 18px;
+	background: var(--surface);
+	border: var(--border);
+	border-radius: 24px;
+	box-shadow: var(--shadow);
+}
+
+.betHead {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	text-align: center;
+}
+
+.betTitle {
+	font-family: var(--font-display);
+	font-weight: var(--fw-display);
+	font-size: 22px;
+	line-height: 1.3;
+	letter-spacing: -0.03em;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+.betSub {
+	font-size: var(--fs-caption);
+	color: var(--text-muted);
+	word-break: keep-all;
+}
+
+.lockedText {
+	padding: 12px;
+	border-radius: 14px;
+	background: var(--accent-soft);
+	text-align: center;
+	font-size: var(--fs-body-sm);
+	font-weight: 600;
+	color: var(--accent);
 }

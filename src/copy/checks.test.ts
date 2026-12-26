@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TONE_EXAMPLES } from "./examples.ts";
 import { FALLBACK_COPIES } from "./fallback.ts";
+import { MAX_COPY_LENGTH, MAX_LENGTH_BY_TONE } from "./limits.ts";
 import { isCaptionAllowed, isCopyTextAllowed, isDangerousGoal, isInputAllowed, isNameAllowed } from "./filter.ts";
 import { readModeration, readOutputText } from "./openai.ts";
 import { resultComment } from "./result.ts";
@@ -81,6 +82,10 @@ describe("금칙어 검사", () => {
 		expect(isCopyTextAllowed("연속 6일째, 대단해요")).toBe(true);
 	});
 
+	it("화면이 쓰는 최대 길이는 가장 긴 말투의 상한과 같다", () => {
+		expect(MAX_COPY_LENGTH).toBe(Math.max(...Object.values(MAX_LENGTH_BY_TONE)));
+	});
+
 	it("자막은 20자 이하", () => {
 		expect(isCaptionAllowed("")).toBe(true);
 		expect(isCaptionAllowed("가".repeat(21))).toBe(false);
@@ -88,7 +93,15 @@ describe("금칙어 검사", () => {
 
 	it("공용 문구와 톤 예시는 모두 출력 검사를 통과한다", () => {
 		for (const t of [...FALLBACK_COPIES.praise, ...FALLBACK_COPIES.roast]) expect(isCopyTextAllowed(t), t).toBe(true);
-		for (const t of [...TONE_EXAMPLES.praise, ...TONE_EXAMPLES.roast]) expect(isCopyTextAllowed(t), t).toBe(true);
+		for (const tone of ["hype", "bro", "meme", "naruto", "chat"] as const) {
+			const { praise, roast } = TONE_EXAMPLES[tone];
+			// 나루토는 상한보다 길게 쓰게 하고 서버가 자른다
+			const max = tone === "naruto" ? Infinity : MAX_LENGTH_BY_TONE[tone];
+			for (const { text, chat } of [...praise, ...roast]) {
+				expect(isCopyTextAllowed(text, max), text).toBe(true);
+				if (chat) for (const line of [chat.top, chat.bottom]) expect(isCaptionAllowed(line), line).toBe(true);
+			}
+		}
 	});
 });
 
@@ -133,8 +146,8 @@ describe("OpenAI 응답 읽기", () => {
 });
 
 describe("resultComment", () => {
-	it("기획서 예시: 9/10 은 하루 빠진 건 못 본 척", () => {
-		expect(resultComment(9, 10)).toBe("하루 빠진 건 못 본 척할게요. 이번만.");
+	it("하루만 빠진 성공은 한 해를 마무리하는 말", () => {
+		expect(resultComment(9, 10)).toBe("하루 쉬어 갔어도 끝까지 왔네요.\n2026년, 멋지게 마무리했어요.");
 	});
 
 	it("빠진 날 없음: 짧은 참여와 긴 참여를 나눈다", () => {
@@ -144,9 +157,19 @@ describe("resultComment", () => {
 
 	it("실패: 0일 / 절반 이상 / 절반 미만", () => {
 		expect(resultComment(0, 10)).toContain("쉬는 게 목표");
-		expect(resultComment(5, 10)).toContain("절반은 넘겼어요");
-		expect(resultComment(1, 2)).toContain("절반은 넘겼어요");
+		expect(resultComment(5, 10)).toContain("이만큼 해낸 사람");
+		expect(resultComment(1, 2)).toContain("이만큼 해낸 사람");
 		expect(resultComment(3, 10)).toContain("0이 아니라는 게");
+	});
+
+	it("두 문장을 한 줄씩, 두 줄로 나눈다", () => {
+		for (let joined = 1; joined <= 10; joined++) {
+			for (let s = 0; s <= joined; s++) {
+				const lines = resultComment(s, joined).split("\n");
+				expect(lines).toHaveLength(2);
+				for (const line of lines) expect(line.length).toBeLessThanOrEqual(25);
+			}
+		}
 	});
 
 	it("총평도 60자 이하이고 출력 검사를 통과한다", () => {

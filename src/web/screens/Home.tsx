@@ -13,7 +13,7 @@ import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
 import { hms, monthDay, seasonDday } from "../format.ts";
 import { checkErrorMessage, saveCheck } from "../check.ts";
-import { fetchTodayCopy, fetchYesterdayCopy, type CopyView } from "../copyApi.ts";
+import { fetchTodayCopy, fetchYesterdayCopy, memeOf, type CopyView } from "../copyApi.ts";
 import { flameOf } from "../flame.ts";
 import { fetchHome } from "../home.ts";
 import { cardKeyOf, homeCardOf, shouldAutoOpen, type HomeCard } from "../homeCard.ts";
@@ -199,10 +199,23 @@ export function Home() {
 		<HomePage today={todayDate}>
 			<section className={styles.card} aria-label="내 목표">
 				<div className={styles.cardHeader}>
+					<Link to="/friends" className={styles.friends}>
+						<svg viewBox="0 0 20 20" aria-hidden="true">
+							<path
+								d="M7.5 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 16.5c0-3 2.4-4.8 5.5-4.8s5.5 1.8 5.5 4.8M13 4a2.8 2.8 0 0 1 0 5.2M15 12.2c1.8.7 3 2.2 3 4.3"
+								fill="none"
+								stroke="currentColor"
+								strokeWidth="1.8"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+						</svg>
+						친구들
+					</Link>
 					<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
 				</div>
 
-				<Candle level={flame.level} pop={pop} />
+				<Candle level={flame.level} scale={flame.scale} pop={pop} />
 				<p className={styles.candleCopy} aria-live="polite">
 					{flame.copy}
 				</p>
@@ -311,7 +324,7 @@ export function Home() {
 							</span>
 							{betTotal === 0 ? (
 								<span className={styles.betEmpty}>
-									{betOpen ? "아직 아무도 안 걸었어요. 내가 해낼지 친구한테 걸어 보라고 해요." : "아무도 안 걸었어요. 베팅은 마감됐어요."}
+									{betOpen ? "내가 해낼지 친구에게 물어봐요!" : "아무도 안 걸었어요. 베팅은 마감됐어요."}
 								</span>
 							) : (
 								<>
@@ -373,6 +386,7 @@ export function Home() {
 					judgeDate={card.judgeDate}
 					text={cardLoading ? null : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate)))}
 					note={card.kind === "praise" ? card.note || null : null}
+					meme={card.copy ? memeOf(card.copy) : undefined}
 					onReveal={() => markRevealed(card.kind, card.judgeDate)}
 					onClose={() => setPopupOpen(false)}
 				/>

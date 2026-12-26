@@ -16,10 +16,10 @@
 	overflow-y: auto;
 	background-color: var(--surface);
 	color: var(--text);
-	border: 2.5px solid var(--ink);
-	border-radius: 22px;
+	border: var(--border);
+	border-radius: 24px;
 	padding: 24px 22px 22px;
-	box-shadow: 6px 6px 0 var(--ink);
+	box-shadow: var(--shadow);
 	text-align: left;
 	animation: modalSlideUp 0.22s ease-out;
 }
@@ -50,7 +50,7 @@
 	overflow-wrap: anywhere;
 }
 
-/* 누르는 자리는 44px, 보이는 원은 시안대로 32px */
+/* 누르는 자리는 44px, 보이는 원은 32px */
 .closeIcon {
 	flex: none;
 	width: 44px;
@@ -69,11 +69,11 @@
 	width: 32px;
 	height: 32px;
 	border-radius: 999px;
-	border: 2px solid var(--ink);
+	border: 0;
 	background-color: var(--bg);
-	color: var(--text);
-	font-size: 16px;
-	font-weight: 800;
+	color: var(--text-sub);
+	font-size: 14px;
+	font-weight: 700;
 	line-height: 1;
 	display: flex;
 	align-items: center;
@@ -85,8 +85,8 @@
 }
 
 .title {
-	font-size: 22px;
-	font-weight: 900;
+	font-size: 20px;
+	font-weight: 800;
 	letter-spacing: -0.02em;
 	margin-bottom: 18px;
 }

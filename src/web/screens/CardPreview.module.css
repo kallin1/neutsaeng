@@ -1,6 +1,6 @@
 .page {
 	min-height: 100dvh;
-	background: var(--line-dark);
+	background: var(--bg);
 	padding: 24px 0;
 	display: flex;
 	flex-direction: column;

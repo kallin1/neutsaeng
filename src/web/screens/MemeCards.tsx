@@ -5,7 +5,7 @@ import { monthDay } from "../format.ts";
 import { cardGoal, memeCards } from "../mock.ts";
 import { CardPreview } from "./CardPreview.tsx";
 
-/** 짤 붙은 카드 두 장(칭찬·돌려까기). Day 카드와 같은 틀에 문구 위로 짤 칸이 생긴다. */
+/** 짤 붙은 카드(이미지 자리 두 장, 문자 화면 두 장). Day 카드와 같은 틀에 문구 위로 짤 칸이 생긴다. */
 export function MemeCards() {
 	const { text, startDate } = cardGoal;
 	return (

@@ -1,25 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { boardStartOf } from "../../shared/day.ts";
 import type { FriendsView, FriendView } from "../../shared/friends.ts";
-import { boardCells } from "../board.ts";
-import { Avatar } from "../components/Avatar.tsx";
-import { BetPickChip } from "../components/BetParts.tsx";
-import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
+import { CandleAvatar } from "../components/CandleAvatar.tsx";
 import { Card } from "../components/Card.tsx";
-import { OutlineButton } from "../components/OutlineButton.tsx";
-import { PrimaryButton } from "../components/PrimaryButton.tsx";
-import type { DayState } from "../components/RecordBoard.tsx";
 import { Screen } from "../components/Screen.tsx";
+import { ShareGoalButton } from "../components/ShareGoalButton.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
-import { fetchFriends, friendStatus, hasRevealCandidates, revealErrorMessage, revealGoal } from "../friends.ts";
+import { fetchFriends, friendStatus } from "../friends.ts";
 import { fetchGoal } from "../goal.ts";
 import { useToLogin } from "../useToLogin.ts";
 import styles from "./Friends.module.css";
 
-const DOT_TEXT: Record<DayState, string> = { success: "성공", fail: "실패", today: "오늘", left: "남음", before: "시작 전" };
-
-/** hasGoal: 내 목표가 있어야 공개할 수 있다. */
+/** hasGoal: 내 목표가 있어야 공유할 수 있다. */
 type Source =
 	| { kind: "loading" }
 	| { kind: "ready"; view: FriendsView; hasGoal: boolean }
@@ -29,9 +21,6 @@ type Source =
 export function Friends() {
 	const toLogin = useToLogin();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
-	const [reload, setReload] = useState(0);
-	const [revealing, setRevealing] = useState(false);
-	const [notice, setNotice] = useState<string | null>(null);
 
 	useEffect(() => {
 		let alive = true;
@@ -44,19 +33,12 @@ export function Friends() {
 		return () => {
 			alive = false;
 		};
-	}, [toLogin, reload]);
-
-	const onRevealed = (count: number) => {
-		setRevealing(false);
-		setNotice(count > 0 ? `${count}명에게 내 목표를 보여 줬어요.` : "고른 사람은 이미 내 목표를 볼 수 있어요.");
-		setReload((n) => n + 1);
-	};
+	}, [toLogin]);
 
 	return (
 		<Screen label="친구들" bar={<TopBar left={<BackButton fallback="/home" />} />}>
 			<div className={styles.head}>
 				<h1 className={styles.title}>친구들</h1>
-				<p className={styles.sub}>공유 링크로 오간 사람들. 베팅은 그 사람의 베팅 마감 전까지 바꿀 수 있어요.</p>
 			</div>
 			{source.kind === "error" && (
 				<p className={styles.notice} role="alert">
@@ -65,152 +47,56 @@ export function Friends() {
 			)}
 			{source.kind === "ready" && (
 				<>
-					{notice && (
-						<p className={styles.done} role="status">
-							{notice}
-						</p>
+					{!source.hasGoal && source.view.friends.length > 0 && (
+						<p className={styles.sub}>목표를 등록하면 친구에게 바로 공유할 수 있어요.</p>
 					)}
-					{source.hasGoal ? (
-						hasRevealCandidates(source.view.friends) && <OutlineButton onClick={() => setRevealing(true)}>내 목표 보여 주기</OutlineButton>
+					{source.view.friends.length === 0 ? (
+						<p className={styles.sub}>아직 아무도 없어요. 내 공유 링크를 보내 보세요.</p>
 					) : (
-						<p className={styles.sub}>목표를 등록하면 여기 있는 사람에게 내 목표를 보여 줄 수 있어요.</p>
+						<Card as="section" label="친구 목록" radius="lg" padding="4px 16px" gap={0}>
+							{source.view.friends.map((f) => (
+								<FriendRow key={f.userId} friend={f} today={source.view.today} canShare={source.hasGoal && !f.canSeeMyGoal} />
+							))}
+						</Card>
 					)}
-					<div className={styles.list}>
-						{source.view.friends.map((f) => (
-							<FriendCard key={f.userId} friend={f} today={source.view.today} />
-						))}
-						{source.view.friends.length === 0 && <p className={styles.sub}>아직 아무도 없어요. 내 공유 링크를 보내 보세요.</p>}
-					</div>
-					<RevealSheet
-						open={revealing}
-						friends={source.view.friends}
-						onClose={() => setRevealing(false)}
-						onRevealed={onRevealed}
-					/>
 				</>
 			)}
 		</Screen>
 	);
 }
 
-function FriendCard({ friend: f, today }: { friend: FriendView; today: string }) {
+/** 이름, 오늘 상태, 목표만 보이고 기록과 베팅은 눌러서 본다. canShare: 내 목표가 있고 이 친구가 아직 못 볼 때 */
+function FriendRow({ friend: f, today, canShare }: { friend: FriendView; today: string; canShare: boolean }) {
 	const goal = f.visible;
 	const status = goal ? friendStatus(goal, today) : null;
-	const dots = goal
-		? boardCells({
-				seasonStart: boardStartOf(goal.goal.startDate),
-				startDate: goal.goal.startDate,
-				today,
-				results: goal.results,
-				todayDone: goal.todayDone,
-			})
-		: [];
+	const body = (
+		<>
+			<CandleAvatar name={f.displayName} size="sm" />
+			<span className={styles.info}>
+				<span className={styles.nameRow}>
+					<span className={styles.name}>{f.displayName}</span>
+					{status && <span className={`${styles.status} ${styles[status.tone]}`}>{status.label}</span>}
+				</span>
+				<span className={styles.goal}>{goal ? goal.goal.text : "아직 목표를 공유하지 않았어요"}</span>
+			</span>
+		</>
+	);
 
 	return (
-		<Card padding="12px 14px" gap={10}>
-			<div className={styles.row}>
-				<Avatar name={f.displayName} size="md" />
-				<div className={styles.info}>
-					<div className={styles.nameRow}>
-						<span className={styles.name}>{f.displayName}</span>
-						{status && <span className={`${styles.chip} ${styles[status.tone]}`}>{status.label}</span>}
-					</div>
-					{goal ? (
-						<div className={styles.goalRow}>
-							<span className={styles.goal}>{goal.goal.text}</span>
-							<span className={styles.dots} role="img" aria-label={`진행: ${dots.map((d) => DOT_TEXT[d.state]).join(", ")}`}>
-								{dots.map((d) => (
-									<span key={d.date} className={`${styles.dot} ${styles[d.state]}`} />
-								))}
-							</span>
-						</div>
-					) : (
-						<span className={styles.hidden}>목표는 아직 볼 수 없어요</span>
-					)}
-					{f.theirBet && (
-						<span className={styles.theirBet}>
-							나한테 <BetPickChip pick={f.theirBet} />
+		<div className={styles.row}>
+			{goal ? (
+				<Link to={`/s/${goal.shareId}`} className={styles.open}>
+					{body}
+					{!canShare && (
+						<span className={styles.arrow} aria-hidden="true">
+							›
 						</span>
 					)}
-				</div>
-			</div>
-			{goal &&
-				(goal.myBet ? (
-					<OutlineButton to={`/s/${goal.shareId}`}>
-						내가 <BetPickChip pick={goal.myBet} /> ›
-					</OutlineButton>
-				) : (
-					<Link to={`/s/${goal.shareId}`} className={styles.betOpen}>
-						목표 보기 ›
-					</Link>
-				))}
-		</Card>
-	);
-}
-
-interface RevealSheetProps {
-	open: boolean;
-	friends: readonly FriendView[];
-	onClose: () => void;
-	onRevealed: (count: number) => void;
-}
-
-/** 목록에서 골라 내 목표를 보여 준다. 이미 볼 수 있는 사람은 고를 수 없다. */
-function RevealSheet({ open, friends, onClose, onRevealed }: RevealSheetProps) {
-	const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-	const [saving, setSaving] = useState(false);
-	const [notice, setNotice] = useState<string | null>(null);
-
-	useEffect(() => {
-		if (!open) return;
-		setPicked(new Set());
-		setNotice(null);
-	}, [open]);
-
-	const toggle = (userId: string) =>
-		setPicked((prev) => {
-			const next = new Set(prev);
-			if (!next.delete(userId)) next.add(userId);
-			return next;
-		});
-
-	const submit = async () => {
-		if (saving || picked.size === 0) return;
-		setSaving(true);
-		const result = await revealGoal([...picked]);
-		setSaving(false);
-		if (result.ok) return onRevealed(result.revealed);
-		setNotice(revealErrorMessage(result.error));
-	};
-
-	return (
-		<BottomSheet open={open} onClose={onClose} label="내 목표 보여 주기">
-			<SheetTitle>내 목표 보여 주기</SheetTitle>
-			<SheetText>고른 사람은 내 링크 없이도 내 목표와 기록을 볼 수 있어요. 한 번 보여 주면 되돌릴 수 없어요.</SheetText>
-			<ul className={styles.pickList}>
-				{friends.map((f) => (
-					<li key={f.userId}>
-						<label className={`${styles.pickRow} ${f.canSeeMyGoal ? styles.pickDisabled : ""}`}>
-							<input
-								type="checkbox"
-								checked={f.canSeeMyGoal || picked.has(f.userId)}
-								disabled={f.canSeeMyGoal || saving}
-								onChange={() => toggle(f.userId)}
-							/>
-							<span className={styles.pickName}>{f.displayName}</span>
-							{f.canSeeMyGoal && <span className={styles.pickNote}>이미 볼 수 있어요</span>}
-						</label>
-					</li>
-				))}
-			</ul>
-			{notice && (
-				<p className={styles.notice} role="alert">
-					{notice}
-				</p>
+				</Link>
+			) : (
+				<div className={styles.open}>{body}</div>
 			)}
-			<PrimaryButton size="md" onClick={() => void submit()} disabled={saving || picked.size === 0}>
-				{picked.size > 0 ? `${picked.size}명에게 보여 주기` : "보여 줄 사람을 골라요"}
-			</PrimaryButton>
-		</BottomSheet>
+			{canShare && <ShareGoalButton userId={f.userId} name={f.displayName} compact />}
+		</div>
 	);
 }

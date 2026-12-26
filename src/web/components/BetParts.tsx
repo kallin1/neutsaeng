@@ -1,27 +1,88 @@
 import type { BetPick } from "../../shared/bet.ts";
 import { type BetCounts, betPercents } from "../bet.ts";
+import type { FlameLevel } from "../flame.ts";
+import { Candle } from "./Candle.tsx";
 import styles from "./BetParts.module.css";
 
 const PICK_LABEL: Record<BetPick, string> = { success: "성공에 걺", fail: "실패에 걺" };
 
+/** 성공은 활활 타는 촛불, 실패는 꺼진 촛불 */
+const SIDE: Record<BetPick, { label: string; hint: string; level: FlameLevel }> = {
+	success: { label: "성공", hint: "끝까지 활활", level: 4 },
+	fail: { label: "실패", hint: "중간에 피식", level: 0 },
+};
+const SIDES = ["success", "fail"] as const;
+
 /** 성공, 실패 수와 비율 막대 */
 export function BetStats({ counts }: { counts: BetCounts }) {
-	// 아무도 안 걸었으면 시안처럼 반반으로 둔다
-	const pct = counts.success + counts.fail === 0 ? { success: 50, fail: 50 } : betPercents(counts);
 	return (
 		<div className={styles.stats}>
-			<div className={styles.counters}>
-				<span className={`${styles.count} ${styles.success}`}>
-					성공 <span className={styles.mono}>{counts.success}</span>
-				</span>
-				<span className={`${styles.count} ${styles.fail}`}>
-					실패 <span className={styles.mono}>{counts.fail}</span>
-				</span>
+			<div className={styles.sides}>
+				{SIDES.map((side) => (
+					<div key={side} className={`${styles.side} ${styles[side]}`}>
+						<Candle level={SIDE[side].level} pop={0} small />
+						<span className={styles.label}>{SIDE[side].label}</span>
+						<span className={styles.value}>{counts[side]}명</span>
+					</div>
+				))}
 			</div>
-			<div className={styles.bar} role="img" aria-label={`성공 대 실패 비율 ${pct.success} 대 ${pct.fail}`}>
-				<div className={styles.barSuccess} style={{ width: `${pct.success}%` }} />
-				<div className={styles.barFail} style={{ width: `${pct.fail}%` }} />
+			<BetBar counts={counts} />
+		</div>
+	);
+}
+
+interface BetChoicesProps {
+	/** 지금 고른 쪽 */
+	pick: BetPick | null;
+	/** 이미 건 쪽. 있으면 비율을 보여 준다 */
+	saved: BetPick | null;
+	counts: BetCounts;
+	disabled: boolean;
+	onPick: (side: BetPick) => void;
+}
+
+/** 성공과 실패 중에 고르는 카드 두 장. 건 뒤에는 비율과 내가 건 쪽을 보여 준다 */
+export function BetChoices({ pick, saved, counts, disabled, onPick }: BetChoicesProps) {
+	const percents = saved ? betPercents(counts) : null;
+	return (
+		<div className={styles.stats}>
+			<div className={styles.sides}>
+				{SIDES.map((side) => {
+					const chosen = pick === side;
+					return (
+						<button
+							key={side}
+							type="button"
+							className={[styles.side, styles.choice, styles[side], chosen ? styles.chosen : "", pick && !chosen ? styles.dimmed : ""].join(" ")}
+							aria-pressed={chosen}
+							disabled={disabled}
+							onClick={() => onPick(side)}
+						>
+							{saved === side && <span className={styles.mine}>내 선택</span>}
+							<Candle level={SIDE[side].level} pop={chosen ? 1 : 0} small />
+							<span className={styles.label}>{SIDE[side].label}</span>
+							{percents ? <span className={styles.value}>{percents[side]}%</span> : <span className={styles.hint}>{SIDE[side].hint}</span>}
+						</button>
+					);
+				})}
+				{!saved && (
+					<span className={styles.versus} aria-hidden="true">
+						VS
+					</span>
+				)}
 			</div>
+			{saved && <BetBar counts={counts} />}
+		</div>
+	);
+}
+
+/** 비율 막대. 아무도 안 걸었으면 빈 막대 */
+function BetBar({ counts }: { counts: BetCounts }) {
+	const pct = betPercents(counts);
+	return (
+		<div className={styles.bar} role="img" aria-label={`성공 대 실패 비율 ${pct.success} 대 ${pct.fail}`}>
+			<div className={styles.barSuccess} style={{ width: `${pct.success}%` }} />
+			<div className={styles.barFail} style={{ width: `${pct.fail}%` }} />
 		</div>
 	);
 }

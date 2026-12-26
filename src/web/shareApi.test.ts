@@ -13,7 +13,7 @@ describe("recordShareView", () => {
 	afterEach(() => vi.unstubAllGlobals());
 
 	const answer = (status: number, body: unknown) => vi.stubGlobal("fetch", vi.fn(async () => Response.json(body, { status })));
-	const seen = { ok: true, myBet: null, goalChanged: false };
+	const seen = { ok: true, myBet: null, goalChanged: false, shareTo: null };
 
 	it("링크 주인, 목표 있는 사람, 목표 없는 사람을 가른다", async () => {
 		answer(200, { ...seen, isOwner: true, hasGoal: true });
@@ -25,10 +25,10 @@ describe("recordShareView", () => {
 	});
 
 	it("내 베팅과 목표 바뀜을 그대로 넘긴다", async () => {
-		answer(200, { ...seen, myBet: { pick: "fail", updatedAt: 1 }, isOwner: false, hasGoal: true });
-		expect(await recordShareView("a")).toEqual({ viewer: "hasGoal", myBet: "fail", goalChanged: false });
+		answer(200, { ...seen, myBet: { pick: "fail", updatedAt: 1 }, isOwner: false, hasGoal: true, shareTo: "u1" });
+		expect(await recordShareView("a")).toEqual({ viewer: "hasGoal", myBet: "fail", goalChanged: false, shareTo: "u1" });
 		answer(200, { ...seen, goalChanged: true, isOwner: false, hasGoal: false });
-		expect(await recordShareView("a")).toEqual({ viewer: "noGoal", myBet: null, goalChanged: true });
+		expect(await recordShareView("a")).toEqual({ viewer: "noGoal", myBet: null, goalChanged: true, shareTo: null });
 	});
 
 	it("401 은 로그인 안 한 사람, 서버와 네트워크 오류는 모르는 사람", async () => {

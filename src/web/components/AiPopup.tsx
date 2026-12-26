@@ -28,13 +28,14 @@ type Props = {
 	/** null 이면 문구를 기다리는 중(두구두구). 오면 닫힌 카드가 나온다 */
 	text: string | null;
 	note: string | null;
+	meme?: { memeId: string; top: string; bottom: string };
 	/** 닫힌 카드를 뒤집었을 때 */
 	onReveal: () => void;
 	onClose: () => void;
 };
 
 /** 홈의 칭찬, roast 팝업. 두구두구 → 닫힌 카드 → 눌러서 열린 카드. 뒤집기, 소리, 효과는 RevealCard 가 맡는다 */
-export function AiPopup({ kind, judgeDate, text, note, onReveal, onClose }: Props) {
+export function AiPopup({ kind, judgeDate, text, note, meme, onReveal, onClose }: Props) {
 	const dialogRef = useRef<HTMLDivElement>(null);
 	const [opened, setOpened] = useState(false);
 	const [soundOn, setSoundOnState] = useState(() => isSoundOn());
@@ -103,7 +104,7 @@ export function AiPopup({ kind, judgeDate, text, note, onReveal, onClose }: Prop
 						labelId={TITLE_ID.closed}
 					>
 						<CopyCardFrame kind={kind}>
-							<CopyCardBody kind={kind} judgeDate={judgeDate} text={text} note={note} titleId={TITLE_ID.open} />
+							<CopyCardBody kind={kind} judgeDate={judgeDate} text={text} note={note} meme={meme} titleId={TITLE_ID.open} />
 							<button type="button" className={styles.close} onClick={onClose}>
 								홈으로 돌아가기
 							</button>

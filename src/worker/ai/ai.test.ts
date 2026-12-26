@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COPY_CLAIM_TTL_MS, COPY_WAIT_TRIES, getCopy } from "./copy.ts";
 import { createTestD1, type TestD1 } from "./d1-sqlite.test-helper.ts";
 import type { AiServiceDeps } from "./deps.ts";
@@ -54,6 +54,14 @@ function pregenRow(id: string, date = TODAY) {
 
 beforeEach(() => {
 	db = createTestD1();
+});
+
+// 말투는 무작위로 고르므로 테스트에서는 주접(hype)으로 고정한다
+beforeEach(() => {
+	vi.spyOn(Math, "random").mockReturnValue(0.99);
+});
+afterEach(() => {
+	vi.restoreAllMocks();
 });
 
 describe("마이그레이션", () => {

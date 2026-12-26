@@ -17,6 +17,18 @@ export const PREGEN_TIMEOUT_MS = 20_000;
  */
 export const REALTIME_REASONING_EFFORT = "none";
 
+/**
+ * 실시간 문구의 temperature. 뻔한 표현으로 몰리지 않게 기본값(1)보다 조금 올린다. 0.7~1.6 을 실제로 뽑아 보고 골랐다.
+ * 추론을 쓰는 요청에 1이 아닌 값을 넣으면 400 으로 거절되므로(실측) 사전 생성에는 넣지 않는다.
+ */
+export const REALTIME_TEMPERATURE = 1.3;
+
+export interface CallOptions {
+	timeoutMs: number;
+	reasoningEffort?: string;
+	temperature?: number;
+}
+
 export type CallResult = { ok: true; json: unknown } | { ok: false; reason: FallbackReason };
 
 /**
@@ -27,11 +39,10 @@ export async function callOpenAI(
 	messages: readonly PromptMessage[],
 	schema: { name: string; schema: Record<string, unknown> },
 	deps: CopyDeps,
-	timeoutMs: number,
-	reasoningEffort?: string,
+	options: CallOptions,
 ): Promise<CallResult> {
 	const startedAt = Date.now();
-	const { result, body } = await callOnce(messages, schema, deps, timeoutMs, reasoningEffort);
+	const { result, body } = await callOnce(messages, schema, deps, options);
 	if (deps.onCall) {
 		const usage = readUsage(body);
 		try {
@@ -51,8 +62,7 @@ async function callOnce(
 	messages: readonly PromptMessage[],
 	schema: { name: string; schema: Record<string, unknown> },
 	deps: CopyDeps,
-	timeoutMs: number,
-	reasoningEffort?: string,
+	{ timeoutMs, reasoningEffort, temperature }: CallOptions,
 ): Promise<{ result: CallResult; body: unknown }> {
 	const result = (r: CallResult) => ({ result: r, body });
 	const controller = new AbortController();
@@ -70,6 +80,7 @@ async function callOnce(
 				store: false,
 				...(deps.safetyIdentifier ? { safety_identifier: deps.safetyIdentifier } : {}),
 				...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
+				...(temperature === undefined ? {} : { temperature }),
 			}),
 			signal: controller.signal,
 		});
