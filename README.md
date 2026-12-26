@@ -71,7 +71,7 @@
   <tr>
     <td align="center" width="33%"><img src="docs/images/share-page.webp" width="250" alt="친구의 목표 공유 페이지"><br><sub>공유 링크로 들어온 화면</sub></td>
     <td align="center" width="33%"><img src="docs/images/bet-done.webp" width="250" alt="성공에 건 뒤의 화면"><br><sub>성공에 걸기</sub></td>
-    <td align="center" width="33%"><img src="docs/images/friends.webp" width="250" alt="친구들의 오늘 상태 목록"><br><sub>친구들의 오늘</sub></td>
+    <td align="center" width="33%"><img src="docs/images/friends.webp" width="250" alt="오늘 완료와 내가 건 쪽이 보이는 친구 목록"><br><sub>친구 목록</sub></td>
   </tr>
 </table>
 
