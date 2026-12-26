@@ -61,14 +61,11 @@
 	text-overflow: ellipsis;
 }
 
-.status {
+.done {
 	flex: none;
-	font-size: var(--fs-note);
-	font-weight: 600;
-}
-
-.white {
-	color: var(--text-muted);
+	font-size: var(--fs-body-sm);
+	font-weight: 800;
+	color: var(--pink-deep);
 }
 
 .pink {
@@ -85,6 +82,12 @@
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+.bet {
+	flex: none;
+	font-size: var(--fs-note);
+	font-weight: 600;
 }
 
 .arrow {

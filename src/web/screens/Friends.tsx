@@ -6,7 +6,7 @@ import { Card } from "../components/Card.tsx";
 import { Screen } from "../components/Screen.tsx";
 import { ShareGoalButton } from "../components/ShareGoalButton.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
-import { fetchFriends, friendStatus } from "../friends.ts";
+import { fetchFriends } from "../friends.ts";
 import { fetchGoal } from "../goal.ts";
 import { useToLogin } from "../useToLogin.ts";
 import styles from "./Friends.module.css";
@@ -55,7 +55,7 @@ export function Friends() {
 					) : (
 						<Card as="section" label="친구 목록" radius="lg" padding="4px 16px" gap={0}>
 							{source.view.friends.map((f) => (
-								<FriendRow key={f.userId} friend={f} today={source.view.today} canShare={source.hasGoal && !f.canSeeMyGoal} />
+								<FriendRow key={f.userId} friend={f} canShare={source.hasGoal && !f.canSeeMyGoal} />
 							))}
 						</Card>
 					)}
@@ -65,20 +65,26 @@ export function Friends() {
 	);
 }
 
-/** 이름, 오늘 상태, 목표만 보이고 기록과 베팅은 눌러서 본다. canShare: 내 목표가 있고 이 친구가 아직 못 볼 때 */
-function FriendRow({ friend: f, today, canShare }: { friend: FriendView; today: string; canShare: boolean }) {
+/** 이름, 오늘 완료 표시, 목표, 내가 건 쪽만 보이고 기록은 눌러서 본다. 나에게 건 쪽은 홈의 친구들의 베팅에 있다. canShare: 내 목표가 있고 이 친구가 아직 못 볼 때 */
+function FriendRow({ friend: f, canShare }: { friend: FriendView; canShare: boolean }) {
 	const goal = f.visible;
-	const status = goal ? friendStatus(goal, today) : null;
 	const body = (
 		<>
 			<CandleAvatar name={f.displayName} size="sm" />
 			<span className={styles.info}>
 				<span className={styles.nameRow}>
 					<span className={styles.name}>{f.displayName}</span>
-					{status && <span className={`${styles.status} ${styles[status.tone]}`}>{status.label}</span>}
+					{goal?.todayDone && (
+						<span className={styles.done} role="img" aria-label="오늘 완료">
+							✓
+						</span>
+					)}
 				</span>
 				<span className={styles.goal}>{goal ? goal.goal.text : "아직 목표를 공유하지 않았어요"}</span>
 			</span>
+			{goal?.myBet && (
+				<span className={`${styles.bet} ${goal.myBet === "success" ? styles.pink : styles.orange}`}>{goal.myBet === "success" ? "성공" : "실패"}에 검</span>
+			)}
 		</>
 	);
 
