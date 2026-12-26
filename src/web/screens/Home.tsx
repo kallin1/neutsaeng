@@ -24,6 +24,7 @@ import { cardKeyOf, homeCardOf, shouldAutoOpen, type HomeCard } from "../homeCar
 import { fetchResult } from "../result.ts";
 import { isRevealed } from "../reveal.ts";
 import { ManualCopy } from "../components/ManualCopy.tsx";
+import { ShareIcon } from "../components/ShareIcon.tsx";
 import { BarLogo, MenuButton, TopBar } from "../components/TopBar.tsx";
 import { useToLogin } from "../useToLogin.ts";
 import styles from "./Home.module.css";
@@ -360,7 +361,8 @@ export function Home() {
 						</button>
 						{betOpen && askFriends.ask && (
 							<button type="button" className={styles.betAsk} onClick={() => askFrom("panel")}>
-								↗ 친구에게 걸어 보라고 하기
+								<ShareIcon />
+								<span>내 목표 공유하고 예측 받기</span>
 							</button>
 						)}
 						{betOpen && askedIn === "panel" && askFriends.manualUrl && <ManualCopy url={askFriends.manualUrl} />}

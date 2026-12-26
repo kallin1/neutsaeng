@@ -408,6 +408,10 @@
 }
 
 .betAsk {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
 	width: 100%;
 	min-height: 44px;
 	padding: 11px 14px;
