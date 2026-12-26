@@ -11,7 +11,7 @@ export function resultComment(successDays: number, joinedDays: number): string {
 	if (isSeasonSuccess(successDays, joinedDays)) {
 		if (missed === 0 && joinedDays <= 2) return "짧고 굵게, 빈틈없이. 늦게 왔지만 완벽하게 끝냈어요.";
 		if (missed === 0) return "하루도 안 빠졌다고요? 2026년이 당신 이름을 기억할 거예요.";
-		return "하루 빠진 건 못 본 척할게요. 이번만.";
+		return "하루 쉬어 갔어도 끝까지 왔네요. 2026년, 멋지게 마무리했어요.";
 	}
 
 	if (successDays === 0) return "올해는 쉬는 게 목표였던 걸로 할게요. 그건 완벽하게 해냈어요.";
