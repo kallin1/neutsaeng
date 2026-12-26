@@ -5,7 +5,7 @@ import { ONCE_LIMIT_MS, type OnceStore } from "./tabOnce.ts";
 
 const NOW = Date.parse("2026-12-26T12:00:00+09:00");
 const ID = "AbCdEfGhIjKlMnOpQr_-09";
-const visitor = (over: Partial<ShareVisit> = {}): ShareVisit => ({ viewer: "noGoal", myBet: null, goalChanged: false, ...over });
+const visitor = (over: Partial<ShareVisit> = {}): ShareVisit => ({ viewer: "noGoal", myBet: null, goalChanged: false, shareTo: null, ...over });
 
 function memoryStore() {
 	const values = new Map<string, string>();

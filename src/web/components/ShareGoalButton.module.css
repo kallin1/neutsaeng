@@ -1,0 +1,20 @@
+.done {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 8px 12px;
+	border-radius: 14px;
+	background: var(--accent-soft);
+	text-align: center;
+	font-size: var(--fs-body-sm);
+	font-weight: 600;
+	color: var(--accent);
+}
+
+.error {
+	text-align: center;
+	font-size: var(--fs-body-sm);
+	line-height: var(--lh-body);
+	color: var(--warn);
+}

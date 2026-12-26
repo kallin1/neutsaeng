@@ -1,0 +1,43 @@
+import { useState } from "react";
+import { shareGoalErrorMessage, shareGoalWith } from "../friends.ts";
+import { OutlineButton } from "./OutlineButton.tsx";
+import styles from "./ShareGoalButton.module.css";
+
+interface Props {
+	userId: string;
+	name: string;
+}
+
+/** 누르면 바로 그 친구에게 내 목표를 공유하고, 버튼 자리에 공유됐다고 적는다. 공유 화면과 친구 목록이 같이 쓴다. */
+export function ShareGoalButton({ userId, name }: Props) {
+	const [state, setState] = useState<"idle" | "saving" | "done">("idle");
+	const [error, setError] = useState<string | null>(null);
+
+	const share = async () => {
+		setState("saving");
+		setError(null);
+		const result = await shareGoalWith(userId);
+		setState(result.ok ? "done" : "idle");
+		if (!result.ok) setError(shareGoalErrorMessage(result.error));
+	};
+
+	if (state === "done") {
+		return (
+			<p className={styles.done} role="status">
+				이제 {name}님도 내 목표를 볼 수 있어요
+			</p>
+		);
+	}
+	return (
+		<>
+			<OutlineButton onClick={() => void share()} disabled={state === "saving"}>
+				{name}님에게 내 목표 공유하기
+			</OutlineButton>
+			{error && (
+				<p className={styles.error} role="alert">
+					{error}
+				</p>
+			)}
+		</>
+	);
+}

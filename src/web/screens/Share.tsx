@@ -17,11 +17,13 @@ import { Popup } from "../components/Popup.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
 import { RecordBoard } from "../components/RecordBoard.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
+import { ShareGoalButton } from "../components/ShareGoalButton.tsx";
 import { SocialButton } from "../components/SocialButton.tsx";
 import { TextButton } from "../components/TextButton.tsx";
 import { BackButton, BarLogo, TopBar } from "../components/TopBar.tsx";
 import { googleLogin, loginPath } from "../login.ts";
 import { rememberPick, takePick } from "../pendingPick.ts";
+import { rememberShare } from "../pendingShare.ts";
 import { forgetReturnPath } from "../returnPath.ts";
 import { canStart, fetchShare, recordShareView, startDaysLeft, type ShareVisit } from "../shareApi.ts";
 import styles from "./Share.module.css";
@@ -134,6 +136,7 @@ export function Share() {
 				<RecordBoard days={cells} tone="cream" size="sm" />
 			</Card>
 
+			{visit?.viewer === "hasGoal" && visit.shareTo && <ShareGoalButton userId={visit.shareTo} name={page.name} />}
 			{visit &&
 				(visit.viewer === "owner" ? (
 					<OwnerBets shareId={id} share={source.share} />
@@ -218,11 +221,12 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 	const [saved, setSaved] = useState(visit.myBet);
 	const [closed, setClosed] = useState(!isBetOpen(share.today, share.betDeadlineDate));
 	const startDays = startDaysLeft(visit.viewer, share.daysLeft);
+	const onStart = () => rememberShare({ shareId, name: share.displayName });
 
 	// 고친 목표에 다시 걸면 '목표 바뀜' 안내를 거둔다.
 	const changed = visit.goalChanged && !saved;
 	if (closed || share.betDeadlineDate === null) {
-		return <BetClosed counts={counts} goalChanged={changed} startDaysLeft={startDays} />;
+		return <BetClosed counts={counts} goalChanged={changed} startDaysLeft={startDays} onStart={onStart} />;
 	}
 
 	const place = async (pick: BetPick): Promise<PlaceOutcome> => {
@@ -251,6 +255,7 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 			shareId={shareId}
 			goalChanged={changed}
 			showStart={startDays !== null}
+			onStart={onStart}
 			deadlineNote={`마감 전까지 바꿀 수 있어요 · ${betDeadlineText(share.betDeadlineDate)} 마감`}
 		/>
 	);
@@ -272,13 +277,14 @@ interface BetOpenProps {
 	shareId: string;
 	/** 고치기 전 목표에만 걸었음 */
 	goalChanged: boolean;
-	/** "나도 해보기"를 보일지 */
+	/** "나도 목표 세우고 공유하기"를 보일지 */
 	showStart: boolean;
+	onStart: () => void;
 	deadlineNote: string;
 }
 
 /** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 비율을 보여 주고 다른 쪽을 고르면 "이걸로 바꾼다". */
-function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalChanged, showStart, deadlineNote }: BetOpenProps) {
+function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalChanged, showStart, onStart, deadlineNote }: BetOpenProps) {
 	const [pick, setPick] = useState<BetPick | null>(picked ?? saved);
 	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
@@ -339,8 +345,8 @@ function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalC
 				<div className={styles.note}>{deadlineNote}</div>
 				{/* 걸기 전에도 내 목표를 시작할 수 있게 둔다 */}
 				{showStart && (
-					<Link to="/goal" className={styles.tryLink}>
-						나도 해보기 ›
+					<Link to="/goal" className={styles.tryLink} onClick={onStart}>
+						나도 목표 세우고 공유하기 ›
 					</Link>
 				)}
 			</ScreenFooter>
@@ -379,11 +385,12 @@ function GoalChangedNote({ children }: { children: string }) {
 interface BetClosedProps {
 	counts: BetCounts;
 	goalChanged?: boolean;
-	/** 지금 시작하면 남은 날. null 이면 "나도 해보기"를 보이지 않는다 */
+	/** 지금 시작하면 남은 날. null 이면 시작 버튼을 보이지 않는다 */
 	startDaysLeft?: number | null;
+	onStart?: () => void;
 }
 
-function BetClosed({ counts, goalChanged = false, startDaysLeft = null }: BetClosedProps) {
+function BetClosed({ counts, goalChanged = false, startDaysLeft = null, onStart }: BetClosedProps) {
 	const { success, fail } = counts;
 	return (
 		<>
@@ -397,8 +404,8 @@ function BetClosed({ counts, goalChanged = false, startDaysLeft = null }: BetClo
 			</section>
 			{startDaysLeft !== null && (
 				<ScreenFooter gap="sm">
-					<PrimaryButton size="md" to="/goal">
-						나도 해보기
+					<PrimaryButton size="md" to="/goal" onClick={onStart}>
+						나도 목표 세우고 공유하기
 					</PrimaryButton>
 					<div className={styles.note}>지금 시작해도 남은 {startDaysLeft}일은 할 수 있어요</div>
 				</ScreenFooter>

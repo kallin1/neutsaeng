@@ -24,6 +24,11 @@
 	background-color: var(--accent-soft);
 }
 
+.button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
 .button:active {
 	transform: translateY(1px);
 	box-shadow: none;

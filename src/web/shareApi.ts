@@ -32,18 +32,20 @@ export interface ShareVisit {
 	viewer: ShareViewer;
 	myBet: BetPick | null;
 	goalChanged: boolean;
+	/** 내 목표를 공유할 상대의 ID. 공유할 필요가 없거나 로그인 전이면 null */
+	shareTo: string | null;
 }
 
 /** 링크를 연 기록을 남기고 보는 사람이 누구인지와 내 베팅을 받는다. 실패해도 베팅은 걸 때 서버가 다시 확인한다. */
 export async function recordShareView(shareId: string): Promise<ShareVisit> {
 	try {
 		const res = await apiFetch(`/api/share/${encodeURIComponent(shareId)}/view`, { method: "POST" });
-		if (!res.ok) return { viewer: res.status === 401 ? "guest" : "unknown", myBet: null, goalChanged: false };
+		if (!res.ok) return { viewer: res.status === 401 ? "guest" : "unknown", myBet: null, goalChanged: false, shareTo: null };
 		const body = (await res.json()) as MyBetOnShare;
 		const viewer = body.isOwner ? "owner" : body.hasGoal ? "hasGoal" : "noGoal";
-		return { viewer, myBet: body.myBet?.pick ?? null, goalChanged: body.goalChanged };
+		return { viewer, myBet: body.myBet?.pick ?? null, goalChanged: body.goalChanged, shareTo: body.shareTo };
 	} catch {
-		return { viewer: "unknown", myBet: null, goalChanged: false };
+		return { viewer: "unknown", myBet: null, goalChanged: false, shareTo: null };
 	}
 }
 
@@ -52,7 +54,7 @@ export function canStart(viewer: ShareViewer): boolean {
 	return viewer === "guest" || viewer === "noGoal";
 }
 
-/** 시즌이 끝나 남은 날이 없으면 서버가 목표 등록을 거절하므로 "나도 해보기"를 보이지 않는다 */
+/** 시즌이 끝나 남은 날이 없으면 서버가 목표 등록을 거절하므로 시작 버튼을 보이지 않는다 */
 export function startDaysLeft(viewer: ShareViewer, daysLeft: number): number | null {
 	return canStart(viewer) && daysLeft > 0 ? daysLeft : null;
 }
