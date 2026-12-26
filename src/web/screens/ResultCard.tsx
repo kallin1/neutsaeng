@@ -75,6 +75,12 @@ export function ResultCard() {
 	return (
 		<CardPreview label="결과 카드" back plain>
 			<div ref={cardRef} className={styles.frame}>
+				<div className={styles.head}>
+					<Logo className={styles.logo} />
+					<span className={styles.period}>
+						{startDate === endDate ? monthDay(startDate) : `${monthDay(startDate)} — ${monthDay(endDate)}`}
+					</span>
+				</div>
 				<h1 className={styles.headline}>
 					2026 {name && <><span className={styles.name}>{name}</span>님의</>}
 					<br />
@@ -104,12 +110,6 @@ export function ResultCard() {
 					</ol>
 					<p className={styles.closing}>{comment}</p>
 					{correctBets && <p className={styles.bets}>{correctBets}</p>}
-				</div>
-				<div className={styles.foot}>
-					<Logo className={styles.logo} />
-					<span className={styles.period}>
-						{startDate === endDate ? monthDay(startDate) : `${monthDay(startDate)} — ${monthDay(endDate)}`}
-					</span>
 				</div>
 			</div>
 			{/* 친구 이름이 공유 이미지로 퍼지지 않게 찍는 범위 밖에 둔다 */}
