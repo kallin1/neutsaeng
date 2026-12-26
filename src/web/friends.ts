@@ -3,8 +3,7 @@
  * - GET /api/friends — 내가 목표를 볼 수 있는 사람과 나에게 베팅한 사람
  * - POST /api/reveals — 친구에게 내 목표 공유(거둘 수 없음)
  */
-import { addDays } from "../shared/day.ts";
-import type { FriendGoalView, FriendsView } from "../shared/friends.ts";
+import type { FriendsView } from "../shared/friends.ts";
 import { apiFetch } from "./session.ts";
 
 export type FriendsResult = { ok: true; view: FriendsView } | { ok: false; error: string };
@@ -47,13 +46,4 @@ export function shareGoalErrorMessage(error: string): string {
 		default:
 			return "공유하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
 	}
-}
-
-export type StatusTone = "white" | "pink" | "orange";
-
-/** 이름 옆 상태 칩. 오늘 했으면 완료, 어제 실패면 그것, 아니면 아직. */
-export function friendStatus(goal: FriendGoalView, today: string): { label: string; tone: StatusTone } {
-	if (goal.todayDone) return { label: "오늘 완료", tone: "pink" };
-	if (goal.results[addDays(today, -1)] === "fail") return { label: "어제 실패", tone: "orange" };
-	return { label: "오늘 아직", tone: "white" };
 }
