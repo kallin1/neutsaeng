@@ -213,7 +213,17 @@ export function Home() {
 	}
 
 	return (
-		<HomePage today={todayDate}>
+		<HomePage
+			today={todayDate}
+			clock={
+				!seasonOver && (
+					// 오늘 결과를 남긴 뒤에는 같은 새벽 4시가 마감이 아니라 다음 판이 열리는 때다
+					<span className={`${styles.clock} ${lateNight ? styles.hintLate : ""}`}>
+						{settled ? "내일 시작까지" : "마감까지"} <strong className={styles.countdown}>{hms(Math.max(0, msLeft))}</strong>
+					</span>
+				)
+			}
+		>
 			<section className={styles.card} aria-label="내 목표">
 				<div className={styles.cardHeader}>
 					<Link to="/friends" className={styles.friends}>
@@ -325,17 +335,9 @@ export function Home() {
 					</>
 				)}
 
-				{/* 오늘 결과를 남긴 뒤에는 같은 새벽 4시가 마감이 아니라 다음 판이 열리는 때다 */}
-				<p className={`${styles.hintText} ${lateNight ? styles.hintLate : ""}`}>
-					{seasonOver ? (
-						"올해 챌린지 끝. 수고했어요!"
-					) : (
-						<>
-							{settled ? "내일 시작까지" : lateNight ? "진짜 안 할 거예요?" : "새벽 4시 마감까지"}{" "}
-							<strong className={styles.countdown}>{hms(Math.max(0, msLeft))}</strong>
-						</>
-					)}
-				</p>
+				{(seasonOver || lateNight) && (
+					<p className={`${styles.hintText} ${lateNight ? styles.hintLate : ""}`}>{seasonOver ? "올해 챌린지 끝. 수고했어요!" : "진짜 안 할 거예요?"}</p>
+				)}
 
 				{/* 친구 베팅: AI 칭찬과 같이 미는 핵심 기능이라 카드 안에 크게 둔다. 참여 1일이면 베팅이 없다 */}
 				{goal.betDeadlineDate !== null && (
@@ -412,7 +414,7 @@ export function Home() {
 				onCancel={() => setConfirming(null)}
 				onConfirm={() => void settleToday("fail")}
 			>
-				돌려까기 카드가 바로 떠요. 새벽 4시 전이어도 오늘은 다시 성공으로 바꿀 수 없어요.
+				새벽 4시 전이어도 오늘은 다시 성공으로 바꿀 수 없어요.
 			</ConfirmSheet>
 
 			{betsOpen && (
@@ -445,11 +447,19 @@ export function Home() {
 	);
 }
 
-/** today: 서버가 정한 판정일. 받기 전에는 D-day 만 비운다 */
-function HomePage({ today, children }: { today?: string; children: ReactNode }) {
+/** today: 서버가 정한 판정일. 받기 전에는 D-day 만 비운다. clock: 메뉴 버튼 옆 남은 시간 */
+function HomePage({ today, clock, children }: { today?: string; clock?: ReactNode; children: ReactNode }) {
 	return (
 		<>
-			<TopBar left={<BarLogo>{today && seasonDday(today)}</BarLogo>} right={<MenuButton />} />
+			<TopBar
+				left={<BarLogo>{today && seasonDday(today)}</BarLogo>}
+				right={
+					<div className={styles.barRight}>
+						{clock}
+						<MenuButton />
+					</div>
+				}
+			/>
 			<main className={styles.page} aria-label="홈">
 				{children}
 			</main>

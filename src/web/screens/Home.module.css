@@ -318,6 +318,19 @@
 	color: var(--text-muted);
 }
 
+.barRight {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.clock {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
 .countdown {
 	font-family: var(--font-mono);
 	font-variant-numeric: tabular-nums;
