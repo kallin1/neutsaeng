@@ -20,7 +20,7 @@ import { Privacy } from "./screens/Privacy.tsx";
 import { ResultCard } from "./screens/ResultCard.tsx";
 import { Share } from "./screens/Share.tsx";
 import { Start } from "./screens/Start.tsx";
-import { loadAccount } from "./session.ts";
+import { isServerUnreachable, loadAccount } from "./session.ts";
 
 function Layout() {
 	const location = useLocation();
@@ -42,7 +42,8 @@ async function requireLogin({ request }: LoaderFunctionArgs): Promise<AccountVie
 	const { pathname, search } = new URL(request.url);
 	if (!account) {
 		rememberReturnPath(pathname + search);
-		throw redirect("/login");
+		// 서버가 막힌 것이면 로그인이 풀린 게 아니라고 알려 준다. 복구되면 다시 열었을 때 바로 홈으로 간다
+		throw redirect(isServerUnreachable() ? "/login?error=unreachable" : "/login");
 	}
 	// 로그인하면 서버가 목표가 있는 사람은 홈, 없는 사람은 목표 등록으로 보낸다.
 	// 문서째 옮겨야 돌아간 화면의 뒤로 버튼이 로그인 화면이 아니라 홈으로 간다

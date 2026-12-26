@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forgetShare, pendingShare, rememberShare } from "./pendingShare.ts";
+import { forgetShare, markShareLogin, pendingShare, rememberShare, takeShareLogin } from "./pendingShare.ts";
 import { ONCE_LIMIT_MS, type OnceStore } from "./tabOnce.ts";
 
 const NOW = Date.parse("2026-12-26T12:00:00+09:00");
@@ -13,6 +13,20 @@ function memoryStore(): OnceStore {
 		removeItem: (k) => void values.delete(k),
 	};
 }
+
+describe("takeShareLogin", () => {
+	it("로그인하고 돌아온 그 링크에서 한 번만 참이고, 로그아웃하면 지워진다", () => {
+		const store = memoryStore();
+		markShareLogin(SHARE.shareId, NOW, store);
+		expect(takeShareLogin(SHARE.shareId, NOW + 1, store)).toBe(true);
+		expect(takeShareLogin(SHARE.shareId, NOW + 2, store)).toBe(false);
+		markShareLogin(SHARE.shareId, NOW, store);
+		expect(takeShareLogin("other", NOW + 1, store)).toBe(false);
+		markShareLogin(SHARE.shareId, NOW, store);
+		forgetShare(store);
+		expect(takeShareLogin(SHARE.shareId, NOW + 1, store)).toBe(false);
+	});
+});
 
 describe("pendingShare", () => {
 	it("로그인 앞뒤로 여러 번 읽어도 남아 있고, 지우면 없다", () => {

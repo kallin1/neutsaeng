@@ -57,7 +57,7 @@ export function CopyCardBody({ kind, judgeDate, ...words }: BodyProps) {
 function CopyCardStamp({ line }: { line: ReturnType<typeof popupLineOf> }) {
 	return (
 		<>
-			<div className={styles.stamp} data-stamp>
+			<div className={styles.stamp}>
 				{line.stamp}
 			</div>
 			<span className={styles.emoji} aria-hidden="true">

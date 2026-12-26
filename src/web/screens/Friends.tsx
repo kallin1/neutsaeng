@@ -11,7 +11,7 @@ import { fetchGoal } from "../goal.ts";
 import { useToLogin } from "../useToLogin.ts";
 import styles from "./Friends.module.css";
 
-/** hasGoal: 내 목표가 있어야 공유할 수 있다. */
+/** hasGoal: 내 목표가 있어야 공유할 수 있다. 확인하지 못했으면 있다고 보고, 없으면 공유할 때 서버가 알려 준다. */
 type Source =
 	| { kind: "loading" }
 	| { kind: "ready"; view: FriendsView; hasGoal: boolean }
@@ -26,7 +26,7 @@ export function Friends() {
 		let alive = true;
 		void Promise.all([fetchFriends(), fetchGoal()]).then(([friends, goal]) => {
 			if (!alive) return;
-			if (friends.ok) return setSource({ kind: "ready", view: friends.view, hasGoal: goal.ok });
+			if (friends.ok) return setSource({ kind: "ready", view: friends.view, hasGoal: goal.ok || goal.error !== "no_goal" });
 			if (friends.error === "unauthorized") return toLogin();
 			setSource({ kind: "error" });
 		});

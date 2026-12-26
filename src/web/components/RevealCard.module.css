@@ -208,41 +208,7 @@
 	}
 }
 
-/* 움직임 줄이기용 제자리 조각. 카드 안 변형(흔들림·뒤집기)과 무관하게 화면 전체에 보이도록 body 에 붙는다 */
-.stillLayer {
-	position: fixed;
-	inset: 0;
-	/* 팝업 막(60) 위, 토스트(90) 아래 */
-	z-index: 70;
-	overflow: hidden;
-	pointer-events: none;
-}
-
-.paper {
-	position: absolute;
-	left: var(--left);
-	top: var(--top);
-	width: 8px;
-	height: 12px;
-	border-radius: 2px;
-	background: var(--color);
-	transform: rotate(var(--rot));
-	opacity: 0;
-	animation: appearA var(--dur) linear var(--delay) both;
-}
-
-.clap {
-	position: absolute;
-	left: var(--left);
-	top: var(--top);
-	font-size: 32px;
-	line-height: 1;
-	transform: rotate(var(--rot));
-	opacity: 0;
-	animation: appearA var(--dur) linear var(--delay) both;
-}
-
-/* 움직임에 민감한 사람용: 누르면 열리고 효과가 보이는 건 그대로, 흔들림·뒤집기·튀는 움직임만 뺀다 */
+/* 움직임에 민감한 사람용: 흔들림·뒤집기·반짝이 없이 누르면 바로 열린다(효과를 띄우지 않는 건 RevealCard.tsx) */
 @media (prefers-reduced-motion: reduce) {
 	.shaking {
 		animation: none;
@@ -270,50 +236,5 @@
 	.open .front {
 		opacity: 0;
 		visibility: hidden;
-	}
-
-	/* 효과는 그 자리에서 투명도로만 */
-	.star {
-		animation-name: appearA;
-	}
-
-	.roast :global([data-stamp])::after {
-		content: "";
-		position: absolute;
-		inset: -8px;
-		border: 3px solid var(--orange);
-		border-radius: var(--radius-sm);
-		opacity: 0;
-		pointer-events: none;
-	}
-
-	.stampFlashA :global([data-stamp])::after {
-		animation: appearA 0.9s linear;
-	}
-
-	.stampFlashB :global([data-stamp])::after {
-		animation: appearB 0.9s linear;
-	}
-}
-
-@keyframes appearA {
-	0%,
-	100% {
-		opacity: 0;
-	}
-	20%,
-	70% {
-		opacity: 1;
-	}
-}
-
-@keyframes appearB {
-	0%,
-	100% {
-		opacity: 0;
-	}
-	20%,
-	70% {
-		opacity: 1;
 	}
 }

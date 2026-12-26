@@ -15,6 +15,9 @@ import styles from "./Goal.module.css";
 /** 추천 칩 */
 const GOAL_CHIPS = ["하루 30분 운동", "책 20쪽 읽기", "물 2리터 마시기", "포트폴리오 1페이지", "새벽 1시 전에 자기"] as const;
 
+/** 목표는 이미 저장됐으니 공유 응답이 늦어도 이만큼만 기다린다 */
+const SHARE_WAIT_MS = 4000;
+
 /** 로그인 전에 링크를 연 사람은 연 기록이 없어 공유할 수 없으므로, 기록부터 남기고 공유한다 */
 async function shareWithFriend({ shareId }: PendingShare): Promise<void> {
 	const { shareTo } = await recordShareView(shareId);
@@ -54,7 +57,9 @@ export function Goal() {
 		setSaving(true);
 		const result = await saveGoal("POST", goal);
 		// 공유에 실패해도 목표는 저장됐으니 넘어간다. 친구 목록에서 다시 공유할 수 있다
-		if (result.ok && friend && sharing) await shareWithFriend(friend);
+		if (result.ok && friend && sharing) {
+			await Promise.race([shareWithFriend(friend), new Promise((resolve) => setTimeout(resolve, SHARE_WAIT_MS))]);
+		}
 		if (result.ok) forgetShare();
 		setSaving(false);
 		if (!result.ok) {

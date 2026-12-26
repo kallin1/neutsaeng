@@ -53,6 +53,8 @@ export function loginErrorMessage(code: string | null): string | null {
 			return "로그인을 취소했어요.";
 		case "provider":
 			return "로그인 서비스와 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+		case "unreachable":
+			return "지금 접속이 어려워요. 기록은 그대로 있으니 잠시 뒤 새로고침해 주세요.";
 		case "session":
 			return "다시 로그인해 주세요.";
 		case "join_expired":

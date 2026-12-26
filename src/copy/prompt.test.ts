@@ -47,6 +47,8 @@ describe("프롬프트 구성", () => {
 		expect(systemText(m)).not.toContain(injection);
 		expect(systemText(m)).not.toContain("가람");
 		expect(dataOf(m).note).toBe(injection);
+		const masked = dataOf(buildRealtimePrompt({ ...realtime, goal: "010-1234-5678", note: "010-1234-5678로 전화" }, "hype"));
+		expect(JSON.stringify(masked)).not.toContain("1234");
 	});
 
 	it("친구 이름은 최대 MAX_BETTOR_NAMES 명만 넣는다", () => {

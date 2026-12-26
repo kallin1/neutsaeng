@@ -39,7 +39,7 @@
 .note {
 	text-align: center;
 	font-size: var(--fs-note);
-	color: var(--text-faint);
+	color: var(--text-muted);
 }
 
 .later {
