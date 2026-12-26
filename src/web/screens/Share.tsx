@@ -154,7 +154,7 @@ function AboutPopup({ onClose }: { onClose: () => void }) {
 	return (
 		<Popup title="늦생이 뭔데?" onClose={onClose}>
 			<p className={styles.aboutLead}>
-				올해의 남은 날 동안 갓생을 살아보기 위한 연말 챌린지입니다. 매일 결과에 따라 AI의 코멘트가 담긴 카드를 확인할 수 있습니다.
+				올해의 남은 날 동안 갓생을 살아보기 위한 연말 챌린지입니다. 매일 결과에 따라 AI의 리뷰가 담긴 카드를 확인할 수 있습니다.
 			</p>
 			<ul className={styles.about}>
 				<li>목표 하나를 정하고, 했는지 매일 체크해요</li>
