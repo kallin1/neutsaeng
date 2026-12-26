@@ -199,6 +199,19 @@ export function Home() {
 		<HomePage today={todayDate}>
 			<section className={styles.card} aria-label="내 목표">
 				<div className={styles.cardHeader}>
+					<Link to="/friends" className={styles.friends}>
+						<svg viewBox="0 0 20 20" aria-hidden="true">
+							<path
+								d="M7.5 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 16.5c0-3 2.4-4.8 5.5-4.8s5.5 1.8 5.5 4.8M13 4a2.8 2.8 0 0 1 0 5.2M15 12.2c1.8.7 3 2.2 3 4.3"
+								fill="none"
+								stroke="currentColor"
+								strokeWidth="1.8"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+						</svg>
+						친구들
+					</Link>
 					<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
 				</div>
 
