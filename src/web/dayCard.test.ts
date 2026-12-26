@@ -19,8 +19,9 @@ const home = (v: Partial<HomeView> = {}): HomeView => ({
 	goal,
 	todayCheck: null,
 	todayCopy: null,
+	todayOpened: false,
 	results: { "2026-12-22": "success", "2026-12-23": "fail", "2026-12-24": "success" },
-	yesterday: { judgeDate: "2026-12-24", result: "success", copy: null, note: null },
+	yesterday: { judgeDate: "2026-12-24", result: "success", copy: null, note: null, opened: false },
 	betCounts: { success: 0, fail: 0 },
 	shareId: null,
 	...v,
@@ -32,8 +33,9 @@ const praise = (judgeDate: string, note: string | null) => ({
 	judgeDate,
 	copy: { kind: "praise", text: "칭찬", source: "ai" } as const,
 	note,
+	opened: false,
 });
-const roast = (judgeDate: string) => ({ judgeDate, copy: { kind: "roast", text: "실패 문구", source: "spare" } as const, note: null });
+const roast = (judgeDate: string) => ({ judgeDate, copy: { kind: "roast", text: "실패 문구", source: "spare" } as const, note: null, opened: false });
 
 describe("dayShareCardOf", () => {
 	it("지난 칭찬 카드: 그날까지의 성공 수", () => {
@@ -76,7 +78,7 @@ describe("dayShareCardOf", () => {
 	});
 
 	it("어제 실패 카드를 못 받았으면 공용 문구", () => {
-		const failed = home({ yesterday: { judgeDate: "2026-12-24", result: "fail", copy: null, note: null } });
+		const failed = home({ yesterday: { judgeDate: "2026-12-24", result: "fail", copy: null, note: null, opened: false } });
 		expect(dayShareCardOf("2026-12-24", failed, cards())).toMatchObject({
 			kind: "roast",
 			text: pickFallback("roast", fallbackSeed("2026-12-24")),

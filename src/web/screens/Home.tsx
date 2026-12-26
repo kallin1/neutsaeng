@@ -12,13 +12,14 @@ import { betDeadlineText, betPercents, isBetOpen } from "../bet.ts";
 import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
 import { hms, monthDay, seasonDday } from "../format.ts";
+import { saveCardOpened } from "../cards.ts";
 import { checkErrorMessage, saveCheck } from "../check.ts";
 import { fetchTodayCopy, fetchYesterdayCopy, memeOf, type CopyView } from "../copyApi.ts";
 import { flameOf } from "../flame.ts";
 import { fetchHome } from "../home.ts";
 import { cardKeyOf, homeCardOf, shouldAutoOpen, type HomeCard } from "../homeCard.ts";
 import { fetchResult } from "../result.ts";
-import { isRevealed, markRevealed } from "../reveal.ts";
+import { isRevealed } from "../reveal.ts";
 import { ManualCopy } from "../components/ManualCopy.tsx";
 import { BarLogo, MenuButton, TopBar } from "../components/TopBar.tsx";
 import { useToLogin } from "../useToLogin.ts";
@@ -86,6 +87,7 @@ export function Home() {
 				todayDone: !!home.todayCheck,
 				todayNote: home.todayCheck?.note ?? "",
 				todayCopy: home.todayCopy,
+				todayOpened: home.todayOpened,
 				yesterday: home.yesterday,
 			});
 			await Promise.all([card && !card.copy && loadCardCopy(card), home.today > SEASON_LAST_DAY && loadResult()]);
@@ -120,6 +122,7 @@ export function Home() {
 				todayDone: today.done,
 				todayNote: today.done ? today.note : "",
 				todayCopy,
+				todayOpened: ready.home.todayOpened,
 				yesterday: ready.home.yesterday && { ...ready.home.yesterday, copy: yesterdayCopy },
 			})
 		: null;
@@ -130,15 +133,16 @@ export function Home() {
 		if (msLeft <= 0) window.location.reload();
 	}, [msLeft]);
 
-	// 이 기기에서 아직 안 연 카드(어제 돌려까기 등)는 들어오자마자 팝업으로 한 번 띄운다
+	// 어느 기기에서도 아직 안 연 카드(어제 돌려까기 등)는 들어오자마자 팝업으로 한 번 띄운다
 	const cardKind = card?.kind;
 	const cardDate = card?.judgeDate;
+	const cardOpened = card?.opened ?? false;
 	useEffect(() => {
 		if (!cardKind || !cardDate) return;
 		const cardKey = cardKeyOf({ kind: cardKind, judgeDate: cardDate });
-		if (shouldAutoOpen({ cardKey, shownKey: shownCardKey.current, popupOpen, revealed: isRevealed(cardKind, cardDate) })) setPopupOpen(true);
+		if (shouldAutoOpen({ cardKey, shownKey: shownCardKey.current, popupOpen, revealed: cardOpened || isRevealed(cardKind, cardDate) })) setPopupOpen(true);
 		if (popupOpen) shownCardKey.current = cardKey;
-	}, [cardKind, cardDate, popupOpen]);
+	}, [cardKind, cardDate, cardOpened, popupOpen]);
 
 	// 팝업을 연 버튼은 그사이 사라지거나 꺼져서, 닫으면 다시 보기로 포커스를 돌려준다
 	useEffect(() => {
@@ -387,7 +391,7 @@ export function Home() {
 					text={cardLoading ? null : (card.copy?.text ?? pickFallback(card.kind, fallbackSeed(card.judgeDate)))}
 					note={card.kind === "praise" ? card.note || null : null}
 					meme={card.copy ? memeOf(card.copy) : undefined}
-					onReveal={() => markRevealed(card.kind, card.judgeDate)}
+					onReveal={() => saveCardOpened(card.kind, card.judgeDate)}
 					onClose={() => setPopupOpen(false)}
 				/>
 			)}

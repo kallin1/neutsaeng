@@ -1,5 +1,6 @@
 /**
- * 한 번 연 칭찬·돌려까기 카드는 새로고침해도 열린 채로 둔다(기기에만 저장).
+ * 한 번 연 칭찬·돌려까기 카드를 기기에 남긴다. 계정에도 저장하지만(cards.ts saveCardOpened) 그 요청이 늦거나 실패해도
+ * 이 기기에서는 연 카드로 보이게 한다.
  */
 import type { CopyKind } from "./components/CopyCard.tsx";
 

@@ -5,6 +5,8 @@ export interface CardView {
 	judgeDate: string;
 	copy: StoredCopyView;
 	note: string | null;
+	/** 어느 기기에서든 눌러 열었는지 */
+	opened: boolean;
 }
 
 /** GET /api/cards 응답. 저장된 카드만 읽고 AI 는 부르지 않는다 */
