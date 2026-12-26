@@ -71,6 +71,8 @@
 
 .flipper {
 	display: grid;
+	/* 안의 글이 길어도 카드가 화면 폭을 넘지 않게 묶는다 */
+	grid-template-columns: minmax(0, 1fr);
 	transform-style: preserve-3d;
 	transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
