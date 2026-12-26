@@ -157,11 +157,12 @@ function AboutPopup({ onClose }: { onClose: () => void }) {
 	return (
 		<Popup title="늦생이 뭔데?" onClose={onClose}>
 			<p className={styles.aboutLead}>
-				올해의 남은 날 동안 갓생을 살아보기 위한 연말 챌린지입니다. 매일 결과에 따라 AI의 리뷰가 담긴 카드를 확인할 수 있습니다.
+				'늦생'은 올해의 남은 날 동안 갓생을 살아보기 위한 연말 챌린지입니다. 친구들과의 예측, AI의 응원과 함께 짧은 갓생에 도전해 보세요.
 			</p>
 			<ul className={styles.about}>
 				<li>목표 하나를 정하고, 했는지 매일 체크해요</li>
-				<li>{`친구들은 내가 참여한 날의 ${BET_RATE} 이상 해낼지 미만일지 걸어요`}</li>
+				<li>그날의 챌린지 결과를 AI가 리뷰해 줘요</li>
+				<li>친구들은 내가 얼마나 해낼지 걸어요</li>
 			</ul>
 		</Popup>
 	);
