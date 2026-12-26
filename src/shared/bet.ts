@@ -1,16 +1,23 @@
 import type { DayResult } from "./home.ts";
 import { joinedDaysOf } from "./goal.ts";
-import { isSeasonSuccess, PASS_RATIO } from "./season.ts";
+import { isSeasonSuccess, PASS_RATIO, seasonPassDays } from "./season.ts";
 
 export type BetPick = "success" | "fail";
 
-/** 베팅 두 쪽을 부르는 말. 저장 값(success, fail)과 달리 화면에는 이 말만 쓴다 */
+/** 사람마다 다른 날 수로 말할 수 없는 곳에 쓰는 기준 비율 */
 export const BET_RATE = `${PASS_RATIO.num}/${PASS_RATIO.den}`;
-export const BET_SIDE: Record<BetPick, string> = { success: "이상", fail: "미만" };
+const BET_SIDE: Record<BetPick, string> = { success: "이상", fail: "미만" };
+/** 문장에서 두 쪽을 부르는 말. "못"과 "한다"가 다른 줄로 갈라지지 않게 줄바꿈 없는 공백을 쓴다 */
+const BET_VERB: Record<BetPick, string> = { success: "한다", fail: "못\u00a0한다" };
 
-/** 한 줄로 쓸 때. "2/3 이상" */
-export function betLabel(pick: BetPick): string {
-	return `${BET_RATE} ${BET_SIDE[pick]}`;
+/** 항목에 쓰는 말. "4일 이상", "4일 미만". joinedDays 를 모르면 null, 날 수 대신 비율로 쓴다 */
+export function betLabel(pick: BetPick, joinedDays: number | null): string {
+	return `${joinedDays === null ? BET_RATE : `${seasonPassDays(joinedDays)}일`} ${BET_SIDE[pick]}`;
+}
+
+/** 문장에 쓰는 말. "4일 이상 한다", "4일 이상은 못 한다". "은"이 없으면 못 한 날이 4일 이상이라는 뜻으로도 읽힌다 */
+export function betPhrase(pick: BetPick, joinedDays: number): string {
+	return `${betLabel("success", joinedDays)}${pick === "fail" ? "은" : ""} ${BET_VERB[pick]}`;
 }
 
 /** POST /api/bets 응답의 베팅 */

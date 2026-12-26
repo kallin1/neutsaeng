@@ -5,7 +5,7 @@ describe("shareMetaOf", () => {
 	it("제목에 사람과 목표가 보인다", () => {
 		const meta = shareMetaOf({ displayName: "민지", goal: "하루 30분 운동", joinedDays: 6 });
 		expect(meta.title).toBe("민지의 늦생: 하루 30분 운동");
-		expect(meta.description).toBe("민지, 6일 동안 얼마나 해낼까? 2/3 이상과 미만 중 하나에 걸어 보세요.");
+		expect(meta.description).toBe("민지, 6일 중 4일 이상 해낼까? 예상해서 걸어 보세요.");
 	});
 });
 

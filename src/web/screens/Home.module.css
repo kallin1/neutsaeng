@@ -391,6 +391,10 @@
 
 .betLine {
 	font-size: 13px;
+	font-weight: 500;
+}
+
+.betStrong {
 	font-weight: 700;
 }
 

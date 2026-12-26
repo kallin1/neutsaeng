@@ -3,7 +3,7 @@
  * - POST /api/bets — 걸기, 마감 전이면 바꾸기
  * - GET /api/bets/mine — 내 목표에 건 베팅
  */
-import { betLabel, type BetPick, type BetsOnMe, type PlacedBet } from "../shared/bet.ts";
+import { BET_RATE, type BetPick, type BetsOnMe, type PlacedBet } from "../shared/bet.ts";
 import { addDays, daysBetween } from "../shared/day.ts";
 import { seasonPassDays } from "../shared/season.ts";
 import { monthDay } from "./format.ts";
@@ -65,9 +65,9 @@ export function betDeadlineDayNumber(startDate: string, betDeadlineDate: string)
 	return daysBetween(startDate, betDeadlineDate) + 1;
 }
 
-/** 어디부터 2/3 이상인지. "5일 중 4일부터 2/3 이상" */
+/** 베팅 기준. "참여일의 2/3 기준 - 6일 중 4일" */
 export function betRuleText(joinedDays: number): string {
-	return `${joinedDays}일 중 ${seasonPassDays(joinedDays)}일부터 ${betLabel("success")}`;
+	return `참여일의 ${BET_RATE} 기준 - ${joinedDays}일 중 ${seasonPassDays(joinedDays)}일`;
 }
 
 /** 베팅 기준을 2/3로 바꾼 시각. 새 기준을 배포하는 시각과 맞춘다 */
@@ -91,15 +91,15 @@ export function betsOnMeTitle(counts: BetCounts, open: boolean): string {
 	return open ? "친구들은 내가 얼마나 할 거래요?" : "친구들의 베팅";
 }
 
-/** 홈 패널의 한 문장. 라벨만 색을 칠할 수 있게 앞뒤를 나눠 준다. 양쪽 다 있으면 이상 쪽을 말하고, 아무도 안 걸었으면 null */
-export function betSummary(counts: BetCounts): { before: string; pick: BetPick; after: string } | null {
+/** 홈 패널의 한 문장 "3명 중 2명이 4일 이상 한다에 걸었어요". 말하는 쪽의 사람 수(count)와 betPhrase 를 강조할 수 있게 나눠 준다. 양쪽 다 있으면 이상 쪽을 말하고, 아무도 안 걸었으면 null */
+export function betSummary(counts: BetCounts): { before: string; count: string; middle: string; pick: BetPick; after: string } | null {
 	const total = counts.success + counts.fail;
 	if (total === 0) return null;
 	const pick = counts.success > 0 ? "success" : "fail";
 	const after = "에 걸었어요";
-	if (total === 1) return { before: "1명이 ", pick, after };
-	if (counts[pick] === total) return { before: `${total}명 모두 `, pick, after };
-	return { before: `${total}명 중 ${counts.success}명이 `, pick, after };
+	if (total === 1) return { before: "", count: "1명", middle: "이 ", pick, after };
+	if (counts[pick] === total) return { before: "", count: `${total}명`, middle: " 모두 ", pick, after };
+	return { before: `${total}명 중 `, count: `${counts.success}명`, middle: "이 ", pick, after };
 }
 
 /** 두 쪽의 비율(%). 합이 100 이 되게 이상 쪽을 반올림하고 나머지를 미만으로. 아무도 안 걸었으면 둘 다 0 */

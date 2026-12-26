@@ -1,7 +1,6 @@
 /**
  * 시즌 결과 API 클라이언트와 결과 카드 표기. GET /api/result
  */
-import { betLabel } from "../shared/bet.ts";
 import type { ResultView, SeasonResult } from "../shared/result.ts";
 import { apiFetch } from "./session.ts";
 
@@ -21,7 +20,7 @@ export async function fetchResult(): Promise<ResultResult> {
 /** 2/3 이상 해냈고 그쪽에 건 친구가 있을 때만 적중 줄을 보여 준다 */
 export function correctBetsText(result: SeasonResult): string | null {
 	if (!result.success || result.betCounts.success === 0) return null;
-	return `${betLabel("success")}에 건 친구 ${result.correctBets}명 적중`;
+	return `내가 해낼 거라던 친구 ${result.correctBets}명 적중`;
 }
 
 /** 이름을 다 더한 길이가 이만큼을 넘으면 뒤 이름은 "외 N명"으로 돌려 한 줄에 맞춘다 */

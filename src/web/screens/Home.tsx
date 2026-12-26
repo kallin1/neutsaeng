@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
-import { betLabel, isBetOpen } from "../../shared/bet.ts";
+import { betPhrase, isBetOpen } from "../../shared/bet.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
@@ -346,12 +346,14 @@ export function Home() {
 								<>
 									<span className={styles.betLine}>
 										{betLine.before}
-										<span className={betLine.pick === "success" ? styles.betSuccess : styles.betFail}>{betLabel(betLine.pick)}</span>
+										<span className={styles.betStrong}>{betLine.count}</span>
+										{betLine.middle}
+										<span className={`${styles.betStrong} ${betLine.pick === "success" ? styles.betSuccess : styles.betFail}`}>{betPhrase(betLine.pick, joinedDays)}</span>
 										{betLine.after}
 									</span>
 									{/* 위 글자와 같은 내용이라 읽지 않는다 */}
 									<span aria-hidden="true">
-										<BetBar counts={home.betCounts} />
+										<BetBar joinedDays={joinedDays} counts={home.betCounts} />
 									</span>
 								</>
 							)}

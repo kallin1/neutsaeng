@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type BetTerms, isBetOpen } from "./bet.ts";
+import { betLabel, betPhrase, type BetTerms, isBetOpen } from "./bet.ts";
 import { addDays, daysBetween, SEASON_LAST_DAY } from "./day.ts";
 import { type GoalPeriod, goalPeriodFrom } from "./goal.ts";
 import type { DayResult } from "./home.ts";
@@ -22,6 +22,24 @@ function termsOf(period: GoalPeriod, past: DayResult[], today: "none" | "done" |
 }
 
 const patterns = (n: number): DayResult[][] => (n === 0 ? [[]] : patterns(n - 1).flatMap((p) => [[...p, "success" as const], [...p, "fail" as const]]));
+
+describe("betLabel, betPhrase", () => {
+	it.each([
+		[2, 2],
+		[6, 4],
+		[9, 6],
+	])("%i일 참여면 %i일로 말한다", (joined, pass) => {
+		expect(betLabel("success", joined)).toBe(`${pass}일 이상`);
+		expect(betLabel("fail", joined)).toBe(`${pass}일 미만`);
+		expect(betPhrase("success", joined)).toBe(`${pass}일 이상 한다`);
+		expect(betPhrase("fail", joined)).toBe(`${pass}일 이상은 못\u00a0한다`);
+	});
+
+	it("참여 일수를 모르면 비율로 말한다", () => {
+		expect(betLabel("success", null)).toBe("2/3 이상");
+		expect(betLabel("fail", null)).toBe("2/3 미만");
+	});
+});
 
 describe("isBetOpen", () => {
 	it("마감일 당일까지 열려 있고, 마감일이 없으면 닫혀 있다", () => {
