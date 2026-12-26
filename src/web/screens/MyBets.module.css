@@ -13,18 +13,8 @@
 .title {
 	font-family: var(--font-display);
 	font-weight: var(--fw-display);
-	font-size: var(--fs-h1);
-}
-
-.stats {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.note {
-	font-size: var(--fs-caption);
-	font-weight: 700;
+	font-size: 26px;
+	letter-spacing: -0.03em;
 }
 
 .list {
@@ -39,7 +29,11 @@
 	display: flex;
 	align-items: center;
 	gap: var(--gap);
-	padding: 6px 0;
+	padding: 10px 0;
+}
+
+.row + .row {
+	border-top: var(--border);
 }
 
 .who {
@@ -52,7 +46,7 @@
 
 .name {
 	font-size: 15px;
-	font-weight: 900;
+	font-weight: 700;
 }
 
 .changed {

@@ -2,12 +2,6 @@
 	margin-bottom: 12px;
 }
 
-.revealText {
-	font-size: 13px;
-	font-weight: 700;
-	margin-bottom: 6px;
-}
-
 .emptyText {
 	font-size: 13px;
 	font-weight: 600;
@@ -21,21 +15,25 @@
 	padding: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
 }
 
 .row {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: 10px;
-	font-size: 13px;
-	font-weight: 700;
+	padding: 8px 0;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.row + .row {
+	border-top: var(--border);
 }
 
 .who {
 	display: flex;
 	align-items: center;
+	flex: 1;
 	gap: 6px;
 	min-width: 0;
 	overflow-wrap: anywhere;

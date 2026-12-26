@@ -1,10 +1,10 @@
 /**
- * 친구 목록·목표 공개 API 클라이언트와 화면 표기
+ * 친구 목록·목표 공유 API 클라이언트와 화면 표기
  * - GET /api/friends — 내가 목표를 볼 수 있는 사람과 나에게 베팅한 사람
- * - POST /api/reveals — 고른 사람에게 내 목표 공개(거둘 수 없음)
+ * - POST /api/reveals — 친구에게 내 목표 공유(거둘 수 없음)
  */
 import { addDays } from "../shared/day.ts";
-import type { FriendGoalView, FriendsView, FriendView } from "../shared/friends.ts";
+import type { FriendGoalView, FriendsView } from "../shared/friends.ts";
 import { apiFetch } from "./session.ts";
 
 export type FriendsResult = { ok: true; view: FriendsView } | { ok: false; error: string };
@@ -20,37 +20,33 @@ export async function fetchFriends(): Promise<FriendsResult> {
 	}
 }
 
-export type RevealResult = { ok: true; revealed: number } | { ok: false; error: string };
+export type ShareGoalResult = { ok: true } | { ok: false; error: string };
 
-export async function revealGoal(userIds: readonly string[]): Promise<RevealResult> {
+/** 한 친구가 내 링크 없이도 내 목표를 보게 한다. 이미 볼 수 있는 친구면 아무 일도 없이 성공이다. */
+export async function shareGoalWith(userId: string): Promise<ShareGoalResult> {
 	try {
 		const res = await apiFetch("/api/reveals", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ userIds }),
+			body: JSON.stringify({ userIds: [userId] }),
 		});
 		const body = (await res.json().catch(() => ({}))) as Partial<{ revealed: number; error: string }>;
-		if (res.ok && typeof body.revealed === "number") return { ok: true, revealed: body.revealed };
+		if (res.ok && typeof body.revealed === "number") return { ok: true };
 		return { ok: false, error: body.error ?? "server" };
 	} catch {
 		return { ok: false, error: "network" };
 	}
 }
 
-export function revealErrorMessage(error: string): string {
+export function shareGoalErrorMessage(error: string): string {
 	switch (error) {
 		case "no_goal":
-			return "목표를 등록한 뒤에 보여 줄 수 있어요.";
+			return "목표를 등록한 뒤에 공유할 수 있어요.";
 		case "unauthorized":
 			return "다시 로그인해 주세요.";
 		default:
-			return "보여 주지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+			return "공유하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
 	}
-}
-
-/** 목표 공개를 고를 수 있는 사람(아직 내 목표를 못 보는 사람)이 있는지 */
-export function hasRevealCandidates(friends: readonly FriendView[]): boolean {
-	return friends.some((f) => !f.canSeeMyGoal);
 }
 
 export type StatusTone = "white" | "pink" | "orange";

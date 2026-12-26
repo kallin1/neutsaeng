@@ -10,7 +10,7 @@ type Props = {
 	children: ReactNode;
 };
 
-/** 화면 가운데 모달: 굵은 테두리와 각진 그림자. ✕, 막, Esc 로 닫는다. 열 때만 그린다 */
+/** 화면 가운데 모달: 홈 카드와 같은 얇은 테두리와 옅은 그림자. ✕, 막, Esc 로 닫는다. 열 때만 그린다 */
 export function Popup({ subtitle, title, onClose, children }: Props) {
 	const closeRef = useRef<HTMLButtonElement>(null);
 	const titleId = useId();

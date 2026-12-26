@@ -212,7 +212,10 @@ describe("POST /api/share/:id/view", () => {
 	it("로그인한 사람이 남의 링크를 열면 처음 연 시각을 남긴다", async () => {
 		const { owner, shareId } = await ownerLink();
 		const viewer = await user("가람");
-		expect(await recordView(shareId, viewer)).toEqual({ status: 200, body: { ok: true, myBet: null, goalChanged: false, isOwner: false, hasGoal: false } });
+		expect(await recordView(shareId, viewer)).toEqual({
+			status: 200,
+			body: { ok: true, myBet: null, goalChanged: false, isOwner: false, hasGoal: false, shareTo: owner },
+		});
 		expect(viewRows()).toEqual([{ viewer_id: viewer, owner_id: owner, first_viewed_at: AT.getTime() }]);
 	});
 
@@ -253,6 +256,23 @@ describe("POST /api/share/:id/view", () => {
 		expect((await recordView(shareId, owner)).body).toMatchObject({ isOwner: true, hasGoal: true });
 		expect((await recordView(shareId, await userWithGoal("가람"))).body).toMatchObject({ isOwner: false, hasGoal: true });
 		expect((await recordView(shareId, await user("나래"))).body).toMatchObject({ isOwner: false, hasGoal: false });
+	});
+
+	it("링크 주인이 아직 내 목표를 못 볼 때만 공유할 상대를 알려 준다", async () => {
+		const { owner, shareId } = await ownerLink();
+		const [plain, viewed, betOn, revealed] = [
+			await userWithGoal("가람"),
+			await userWithGoal("나래"),
+			await userWithGoal("다솜"),
+			await userWithGoal("라온"),
+		];
+		await recordView(linkOf(viewed), owner);
+		bet(betOn, owner, "success");
+		db.sql.prepare("INSERT INTO reveals (owner_id, viewer_id, revealed_at) VALUES (?, ?, 0)").run(revealed, owner);
+		expect((await recordView(shareId, plain)).body).toMatchObject({ shareTo: owner });
+		for (const seen of [viewed, betOn, revealed, owner]) {
+			expect((await recordView(shareId, seen)).body).toMatchObject({ shareTo: null });
+		}
 	});
 
 	it("로그인 안 했으면 401 이고 남기지 않는다", async () => {

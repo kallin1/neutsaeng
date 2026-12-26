@@ -35,3 +35,22 @@
 	line-height: var(--lh-body);
 	color: var(--warn);
 }
+
+.share {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--gap-sm);
+	min-height: 44px;
+	font-size: var(--fs-body-sm);
+	font-weight: 700;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+
+.share input {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	accent-color: var(--accent);
+}

@@ -12,6 +12,16 @@
 	overflow: visible;
 }
 
+.small {
+	height: 92px;
+	margin: 0;
+}
+
+.small .svg {
+	width: 96px;
+	height: 91px;
+}
+
 .sway {
 	transform-box: fill-box;
 	transform-origin: center bottom;

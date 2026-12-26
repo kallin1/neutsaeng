@@ -71,29 +71,29 @@
 .cream.success {
 	border: 1px solid var(--pink);
 	background: var(--pink);
-	color: var(--ink);
+	color: var(--white);
 }
 
 .cream.fail {
-	border: 1px solid var(--orange);
-	background: var(--orange);
-	color: var(--ink);
+	border: 1px solid var(--orange-soft);
+	background: var(--orange-soft);
+	color: var(--orange-deep);
 }
 
 .cream.today {
-	border: 1px solid var(--accent);
-	background: var(--accent);
-	color: var(--on-accent);
+	border: 1.5px solid var(--accent);
+	background: var(--surface);
+	color: var(--accent);
 }
 
 .cream.left {
-	border: 1px dashed var(--dashed-cream);
+	border: 1px solid var(--line-dark);
 	color: var(--text-muted);
 	font-weight: 700;
 }
 
 .cream.before {
-	border: 1px solid var(--line-cream);
-	color: var(--text-disabled-cream);
+	border: 1px solid transparent;
+	color: var(--text-disabled);
 	font-weight: 700;
 }

@@ -7,6 +7,11 @@
 	background: color-mix(in srgb, var(--profile) 20%, var(--white));
 }
 
+.sm {
+	width: 34px;
+	height: 34px;
+}
+
 .avatar svg {
 	display: block;
 	width: 100%;

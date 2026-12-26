@@ -7,8 +7,8 @@ import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { betDeadlineNotice, fetchBetsOnMe, isBetOpen } from "../bet.ts";
 import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
-import { Avatar } from "../components/Avatar.tsx";
 import { BetDeadlineBox, BetPickChip, BetStats } from "../components/BetParts.tsx";
+import { CandleAvatar } from "../components/CandleAvatar.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchHome } from "../home.ts";
@@ -63,7 +63,6 @@ export function MyBets() {
 	}
 
 	const page = realPage(name, source.home, source.goal, source.bets);
-	const { fail } = page.counts;
 	const { betDeadlineDate } = source.goal;
 	// 마감 뒤에는 더 걸 수 없어 묻지 않는다
 	const canAsk = betDeadlineDate !== null && isBetOpen(source.home.today, betDeadlineDate);
@@ -76,16 +75,11 @@ export function MyBets() {
 				</div>
 				<h1 className={styles.title}>나한테 이렇게 걸었어요</h1>
 			</div>
-			<div className={styles.stats}>
-				<BetStats counts={page.counts} />
-				<p className={styles.note}>
-					{fail > 0 && `실패에 건 ${fail}명이 틀렸다는 걸 보여주세요. `}결과는 1/1 새벽 4시에 공개돼요.
-				</p>
-			</div>
+			<BetStats counts={page.counts} />
 			<ul className={styles.list}>
 				{page.bets.map((b, i) => (
 					<li key={i} className={styles.row}>
-						<Avatar name={b.name ?? "?"} size="xs" />
+						<CandleAvatar name={b.name ?? "?"} />
 						<div className={styles.who}>
 							<span className={styles.name}>{b.name ?? "탈퇴한 친구"}</span>
 							{/* 목표를 고치기 전에 건 베팅은 적중 계산에서 빠진다. */}

@@ -44,4 +44,6 @@ export interface MyBetOnShare {
 	isOwner: boolean;
 	/** 보는 사람에게 등록한 목표가 있는지 */
 	hasGoal: boolean;
+	/** 내 목표를 공유할 상대(링크 주인)의 ID. 자기 링크거나 상대가 이미 내 목표를 볼 수 있으면 null */
+	shareTo: string | null;
 }

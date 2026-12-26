@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FriendGoalView, FriendView } from "../shared/friends.ts";
-import { friendStatus, hasRevealCandidates, revealErrorMessage } from "./friends.ts";
+import { friendStatus, shareGoalErrorMessage } from "./friends.ts";
 
 const goal: FriendGoalView = {
 	shareId: "AbCdEfGhIjKlMnOpQr_-09",
@@ -24,18 +24,9 @@ describe("friendStatus", () => {
 	});
 });
 
-describe("hasRevealCandidates", () => {
-	const friend = (canSeeMyGoal: boolean): FriendView => ({ userId: "u", displayName: "민지", visible: null, theirBet: null, canSeeMyGoal });
-	it("아직 내 목표를 못 보는 사람이 있을 때만", () => {
-		expect(hasRevealCandidates([friend(true), friend(false)])).toBe(true);
-		expect(hasRevealCandidates([friend(true)])).toBe(false);
-		expect(hasRevealCandidates([])).toBe(false);
-	});
-});
-
-describe("revealErrorMessage", () => {
+describe("shareGoalErrorMessage", () => {
 	it("목표 없음·그 밖", () => {
-		expect(revealErrorMessage("no_goal")).toBe("목표를 등록한 뒤에 보여 줄 수 있어요.");
-		expect(revealErrorMessage("network")).toBe("보여 주지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+		expect(shareGoalErrorMessage("no_goal")).toBe("목표를 등록한 뒤에 공유할 수 있어요.");
+		expect(shareGoalErrorMessage("network")).toBe("공유하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
 	});
 });
