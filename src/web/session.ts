@@ -3,6 +3,7 @@
  */
 import type { AccountView } from "../shared/me.ts";
 import { forgetPick } from "./pendingPick.ts";
+import { forgetShare } from "./pendingShare.ts";
 import { forgetReturnPath } from "./returnPath.ts";
 
 let refreshing: Promise<boolean> | null = null;
@@ -77,18 +78,25 @@ export function accountAfter(result: MeResult, previous: AccountView | null): Ac
 }
 
 let knownAccount: AccountView | null = null;
+let lastCheckBroken = false;
+
+/** 마지막 로그인 확인이 서버·네트워크 문제로 끝났는지. 로그인이 풀린 것과 안내가 다르다 */
+export const isServerUnreachable = (): boolean => lastCheckBroken;
 
 /** session loader 용. 받은 값을 기억해 두고 다음 일시적 오류 때 쓴다. */
 export async function loadAccount(): Promise<AccountView | null> {
-	knownAccount = accountAfter(await fetchMe(), knownAccount);
+	const result = await fetchMe();
+	lastCheckBroken = !result.ok && result.error !== "unauthorized";
+	knownAccount = accountAfter(result, knownAccount);
 	return knownAccount;
 }
 
-/** 직접 나간 사람은 다시 로그인해도 보던 화면이나 고른 쪽으로 돌아가지 않는다 */
+/** 직접 나간 사람은 다시 로그인해도 보던 화면이나 고른 쪽, 공유하려던 친구로 돌아가지 않는다 */
 function leave(): void {
 	knownAccount = null;
 	forgetReturnPath();
 	forgetPick();
+	forgetShare();
 }
 
 /** 이름 저장에 성공하면 기억한 값도 바꾼다. 바로 뒤 revalidate 가 실패해도 새 이름이 보이게. */

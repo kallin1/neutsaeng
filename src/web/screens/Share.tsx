@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { boardStartOf } from "../../shared/day.ts";
 import type { BetPick } from "../../shared/bet.ts";
 import type { ShareView } from "../../shared/share.ts";
@@ -23,7 +23,7 @@ import { TextButton } from "../components/TextButton.tsx";
 import { BackButton, BarLogo, TopBar } from "../components/TopBar.tsx";
 import { googleLogin, loginPath } from "../login.ts";
 import { rememberPick, takePick } from "../pendingPick.ts";
-import { rememberShare } from "../pendingShare.ts";
+import { rememberShare, takeShareLogin } from "../pendingShare.ts";
 import { forgetReturnPath } from "../returnPath.ts";
 import { canStart, fetchShare, recordShareView, startDaysLeft, type ShareVisit } from "../shareApi.ts";
 import styles from "./Share.module.css";
@@ -38,6 +38,7 @@ type Source =
 /** 친구 목표 공유 페이지. 로그인 없이 열린다. */
 export function Share() {
 	const { id = "" } = useParams();
+	const navigate = useNavigate();
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 	const [attempt, setAttempt] = useState(0);
 	const [aboutOpen, setAboutOpen] = useState(false);
@@ -54,6 +55,8 @@ export function Share() {
 			if (r.ok) {
 				void visiting.then((visit) => {
 					if (!alive) return;
+					// 로그인하러 가기 전에 "나도 목표 세우고 공유하기"를 눌렀으니, 목표가 없으면 하던 대로 목표 등록으로 보낸다
+					if (takeShareLogin(id) && visit.viewer === "noGoal") return navigate("/goal");
 					const picked = takePick(id, visit, isBetOpen(r.share.today, r.share.betDeadlineDate));
 					setSource({ kind: "real", share: r.share, visit, picked });
 				});
@@ -64,7 +67,7 @@ export function Share() {
 		return () => {
 			alive = false;
 		};
-	}, [id, attempt]);
+	}, [id, attempt, navigate]);
 
 	const back = <BackButton fallback="/home" />;
 	if (source.kind === "loading") return <Screen label="친구 목표" variant="share" bar={<TopBar left={fromApp && back} />}>{null}</Screen>;

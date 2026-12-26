@@ -48,7 +48,7 @@ export function Privacy() {
 							);
 						case "table":
 							return (
-								<div key={i} className={styles.tableWrap}>
+								<div key={i} className={styles.tableWrap} tabIndex={0}>
 									<table>
 										<thead>
 											<tr>

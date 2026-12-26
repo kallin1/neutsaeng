@@ -103,7 +103,7 @@
 	border-radius: 50%;
 	background-color: var(--surface);
 	box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
-	color: var(--accent);
+	color: var(--warn);
 	font-family: var(--font-mono);
 	font-size: 12px;
 	font-weight: 800;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccountView } from "../shared/me.ts";
-import { accountAfter, apiFetch, fetchMe, loadAccount, logout, rememberDisplayName, withdraw } from "./session.ts";
+import { accountAfter, apiFetch, fetchMe, isServerUnreachable, loadAccount, logout, rememberDisplayName, withdraw } from "./session.ts";
 
 /** 경로별로 차례대로 줄 응답 상태 */
 function stubFetch(responses: Record<string, number[]>) {
@@ -80,6 +80,17 @@ describe("accountAfter", () => {
 });
 
 describe("loadAccount", () => {
+	it("서버·네트워크 문제와 로그인이 풀린 것을 구분한다", async () => {
+		stubFetch({ "/api/me": [429, 401, 503], "/auth/refresh": [401] });
+		await loadAccount();
+		expect(isServerUnreachable()).toBe(true);
+		await loadAccount();
+		expect(isServerUnreachable()).toBe(false);
+		vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
+		expect(await loadAccount()).toBeNull();
+		expect(isServerUnreachable()).toBe(true);
+	});
+
 	it("일시적 오류면 앞서 받은 값(저장한 이름 반영), 로그아웃한 뒤에는 없다", async () => {
 		stubFetch({ "/api/me": [200, 503, 503, 503], "/auth/logout": [200] });
 		const first = await loadAccount();
