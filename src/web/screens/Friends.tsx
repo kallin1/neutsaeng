@@ -3,9 +3,9 @@ import { Link, useNavigate } from "react-router";
 import { boardStartOf } from "../../shared/day.ts";
 import type { FriendsView, FriendView } from "../../shared/friends.ts";
 import { boardCells } from "../board.ts";
-import { Avatar } from "../components/Avatar.tsx";
 import { BetPickChip } from "../components/BetParts.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
+import { CandleAvatar } from "../components/CandleAvatar.tsx";
 import { Card } from "../components/Card.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
 import { PrimaryButton } from "../components/PrimaryButton.tsx";
@@ -109,7 +109,7 @@ function FriendCard({ friend: f, today }: { friend: FriendView; today: string })
 	return (
 		<Card padding="12px 14px" gap={10}>
 			<div className={styles.row}>
-				<Avatar name={f.displayName} size="md" />
+				<CandleAvatar name={f.displayName} />
 				<div className={styles.info}>
 					<div className={styles.nameRow}>
 						<span className={styles.name}>{f.displayName}</span>
@@ -197,6 +197,7 @@ function RevealSheet({ open, friends, onClose, onRevealed }: RevealSheetProps) {
 								disabled={f.canSeeMyGoal || saving}
 								onChange={() => toggle(f.userId)}
 							/>
+							<CandleAvatar name={f.displayName} size="sm" />
 							<span className={styles.pickName}>{f.displayName}</span>
 							{f.canSeeMyGoal && <span className={styles.pickNote}>이미 볼 수 있어요</span>}
 						</label>

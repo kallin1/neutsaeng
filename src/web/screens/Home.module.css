@@ -326,7 +326,7 @@
 	display: block;
 	height: 8px;
 	border-radius: 999px;
-	background-color: var(--accent);
+	background-color: var(--orange);
 	overflow: hidden;
 }
 
@@ -349,7 +349,7 @@
 }
 
 .betFail {
-	color: var(--warn);
+	color: var(--orange-deep);
 }
 
 .betAsk {

@@ -5,11 +5,12 @@ import type { BetPick } from "../../shared/bet.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { historyIndex } from "../back.ts";
-import { betDeadlineText, betErrorMessage, betPercents, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
+import { betDeadlineText, betErrorMessage, isBetOpen, placeBet, type BetCounts } from "../bet.ts";
 import { boardCells, type DayResult } from "../board.ts";
 import { AskFriendsButton } from "../components/AskFriendsButton.tsx";
-import { BetStats } from "../components/BetParts.tsx";
+import { BetChoices, BetStats } from "../components/BetParts.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
+import { CandleAvatar } from "../components/CandleAvatar.tsx";
 import { Card, CardLabel } from "../components/Card.tsx";
 import { ManualCopy } from "../components/ManualCopy.tsx";
 import { Popup } from "../components/Popup.tsx";
@@ -125,16 +126,12 @@ export function Share() {
 		>
 			<Card as="section" label={`${page.name}의 목표`} radius="lg" padding="18px" gap={14}>
 				<div className={styles.goalHead}>
+					<CandleAvatar name={page.name} size="sm" />
 					<CardLabel>{page.name}의 목표</CardLabel>
-					<div className={styles.goal}>{page.goal}</div>
+					<span className={`${styles.todayState} ${page.todayDone ? styles.todayDone : ""}`}>오늘 {page.todayDone ? "완료" : "아직"}</span>
 				</div>
+				<div className={styles.goal}>{page.goal}</div>
 				<RecordBoard days={cells} tone="cream" size="sm" />
-				<div className={styles.goalFoot}>
-					<span>
-						<b className={styles.left}>남은 {page.left}일</b>
-					</span>
-					<span className={styles.todayState}>오늘 · {page.todayDone ? "완료" : "아직"}</span>
-				</div>
 			</Card>
 
 			{visit &&
@@ -170,7 +167,6 @@ interface SharePage {
 	today: string;
 	results: Readonly<Record<string, DayResult>>;
 	todayDone: boolean;
-	left: number;
 }
 
 function realPage(share: ShareView): SharePage {
@@ -178,11 +174,10 @@ function realPage(share: ShareView): SharePage {
 		name: share.displayName,
 		goal: share.goal.text,
 		startDate: share.goal.startDate,
-		// 판정일과 남은 날은 서버가 정한 값을 쓴다(기기 시계가 틀려도 어긋나지 않게).
+		// 판정일은 서버가 정한 값을 쓴다(기기 시계가 틀려도 어긋나지 않게).
 		today: share.today,
 		results: share.results,
 		todayDone: share.todayDone,
-		left: share.daysLeft,
 	};
 }
 
@@ -288,7 +283,8 @@ function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalC
 	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
-	const percents = saved ? betPercents(counts) : null;
+	/** 건 쪽을 그대로 두고 있을 때(다른 쪽을 고르는 중이 아님) */
+	const settled = saved !== null && pick === saved;
 
 	const confirm = async () => {
 		if (!pick || busy) return;
@@ -318,30 +314,12 @@ function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalC
 		<>
 			<section aria-label="베팅" className={styles.bet}>
 				<div className={styles.betHead}>
-					<h2 className={styles.betTitle}>{name}, 끝까지 해낼까?</h2>
-					<div className={styles.betSub}>하루만 빼고 다 하면 성공</div>
+					<h2 className={styles.betTitle}>{settled ? `${saved === "success" ? "성공" : "실패"}에 걸었어요!` : `${name}, 끝까지 해낼까?`}</h2>
+					<div className={styles.betSub}>{settled ? `지금까지 ${counts.success + counts.fail}명이 걸었어요` : "하루만 빼고 다 하면 성공"}</div>
 				</div>
 				{goalChanged && <GoalChangedNote>전에 건 베팅은 기록으로만 남아요. 바뀐 목표로 다시 골라 주세요.</GoalChangedNote>}
-				<div className={styles.choices}>
-					{(["success", "fail"] as const).map((side) => (
-						<button
-							key={side}
-							type="button"
-							className={[
-								styles.choice,
-								side === "success" ? styles.choiceSuccess : styles.choiceFail,
-								pick === side ? styles.selected : "",
-								pick && pick !== side ? styles.dimmed : "",
-							].join(" ")}
-							aria-pressed={pick === side}
-							disabled={busy}
-							onClick={() => setPick(side)}
-						>
-							<span className={styles.choiceLabel}>{side === "success" ? "성공" : "실패"}</span>
-							<span className={styles.choicePct}>{percents ? `${percents[side]}%` : ""}</span>
-						</button>
-					))}
-				</div>
+				<BetChoices pick={pick} saved={saved} counts={counts} disabled={busy} onPick={setPick} />
+				{settled && <p className={styles.lockedText}>결과는 1/1에 확인하세요</p>}
 			</section>
 
 			<ScreenFooter gap="sm">
@@ -358,7 +336,6 @@ function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalC
 						{saved ? "이걸로 바꾼다" : "이걸로 건다"}
 					</PrimaryButton>
 				)}
-				{saved && pick === saved && <div className={styles.lockedText}>걸었어요. 결과는 1/1에.</div>}
 				<div className={styles.note}>{deadlineNote}</div>
 				{/* 걸기 전에도 내 목표를 시작할 수 있게 둔다 */}
 				{showStart && (
@@ -413,7 +390,7 @@ function BetClosed({ counts, goalChanged = false, startDaysLeft = null }: BetClo
 			<section aria-label="베팅 결과" className={styles.result}>
 				<div className={styles.betHead}>
 					<h2 className={styles.betTitle}>{success + fail > 0 ? `친구 ${success + fail}명이 걸었어요` : "아무도 안 걸었어요"}</h2>
-					<div className={styles.betSub}>베팅은 마감됐어요. 결과는 1/1에.</div>
+					<div className={styles.betSub}>베팅이 마감됐어요. 1/1에 결과를 확인하세요.</div>
 				</div>
 				{goalChanged && <GoalChangedNote>전에 건 베팅은 기록으로만 남아요.</GoalChangedNote>}
 				<BetStats counts={counts} />

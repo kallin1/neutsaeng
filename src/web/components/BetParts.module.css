@@ -1,39 +1,119 @@
 .stats {
 	display: flex;
 	flex-direction: column;
+	gap: 12px;
+}
+
+.sides {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 10px;
 }
 
-.counters {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
+/* 성공은 초록, 실패는 회색(앱 전체의 성공·실패 색과 같다) */
+.success {
+	background-color: var(--pink-soft);
+	color: var(--pink-deep);
 }
 
-.count {
-	font-size: 24px;
-	font-weight: 900;
+.fail {
+	background-color: var(--orange-soft);
+	color: var(--orange-deep);
+}
+
+.side {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 14px 8px;
+	border: 0;
+	border-radius: 18px;
+	font-family: var(--font-body);
+	text-align: center;
+}
+
+.label {
+	margin-top: 6px;
+	font-size: 17px;
+	font-weight: 800;
 	letter-spacing: -0.02em;
 }
 
-.mono {
-	font-family: var(--font-mono);
+.value {
+	font-family: var(--font-display);
+	font-size: 22px;
+	font-weight: 800;
+	line-height: 1.3;
+	letter-spacing: -0.02em;
 }
 
-.success {
-	color: var(--pink);
+.hint {
+	margin-top: 2px;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.5;
 }
 
-/* 시안: 베팅의 실패 쪽은 회색이 아니라 메인 오렌지 */
-.fail {
+.choice {
+	padding: 18px 8px 16px;
+	cursor: pointer;
+	transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.choice:active:not(:disabled) {
+	transform: scale(0.97);
+}
+
+.choice:disabled {
+	cursor: default;
+}
+
+/* 색만으로 알리지 않게 테두리로도 표시한다(스크린 리더는 aria-pressed) */
+.chosen {
+	box-shadow: 0 0 0 2px currentColor;
+}
+
+.dimmed {
+	opacity: 0.5;
+}
+
+.mine {
+	position: absolute;
+	top: 10px;
+	left: 10px;
+	z-index: 1;
+	padding: 3px 8px;
+	border-radius: var(--radius-pill);
+	background-color: var(--surface);
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.versus {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: 36px;
+	height: 36px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background-color: var(--surface);
+	box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 	color: var(--accent);
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 800;
+	pointer-events: none;
 }
 
 .bar {
 	width: 100%;
-	height: 16px;
+	height: 8px;
 	border-radius: 999px;
-	border: 2px solid var(--ink);
 	overflow: hidden;
 	display: flex;
 	background-color: var(--track);
@@ -42,39 +122,46 @@
 .barSuccess {
 	height: 100%;
 	background-color: var(--pink);
+	transition: width 0.4s ease;
 }
 
 .barFail {
 	height: 100%;
-	background-color: var(--accent);
+	background-color: var(--orange);
+	transition: width 0.4s ease;
 }
 
 .pick {
 	flex: none;
-	font-family: var(--font-mono);
-	font-size: 11px;
-	font-weight: 800;
-	padding: 3px 8px;
+	font-size: 12px;
+	font-weight: 700;
+	padding: 4px 10px;
 	border-radius: 999px;
-	border: 1.8px solid currentColor;
 }
 
 .deadline {
 	background-color: var(--bg);
-	border: 2px solid var(--ink);
 	border-radius: 14px;
 	padding: 14px 16px;
 }
 
 .deadlineTitle {
 	font-size: 13px;
-	font-weight: 800;
+	font-weight: 700;
 	margin-bottom: 4px;
 }
 
 .deadlineText {
 	font-size: 12px;
-	font-weight: 600;
+	font-weight: 500;
 	color: var(--text-muted);
 	line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.choice,
+	.barSuccess,
+	.barFail {
+		transition: none;
+	}
 }

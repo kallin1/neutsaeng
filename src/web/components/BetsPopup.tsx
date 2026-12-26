@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { BetsOnMe } from "../../shared/bet.ts";
-import { SEASON_LAST_DAY } from "../../shared/day.ts";
 import { betDeadlineNotice, fetchBetsOnMe, isBetOpen } from "../bet.ts";
 import { AskFriendsButton } from "./AskFriendsButton.tsx";
 import { BetDeadlineBox, BetPickChip, BetStats } from "./BetParts.tsx";
+import { CandleAvatar } from "./CandleAvatar.tsx";
 import { ManualCopy } from "./ManualCopy.tsx";
 import { Popup } from "./Popup.tsx";
 import styles from "./BetsPopup.module.css";
@@ -50,7 +50,6 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 	const betOpen = isBetOpen(today, betDeadlineDate);
 	// 마감 뒤에는 더 걸 수 없어 묻지 않는다
 	const canAsk = onAsk !== null && betOpen;
-	const seasonOver = today > SEASON_LAST_DAY;
 	const nobody = source.kind === "ready" && bets.length === 0;
 
 	function ask() {
@@ -64,12 +63,6 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 				<BetStats counts={counts} />
 			</div>
 
-			{!seasonOver && (betOpen || !nobody) && (
-				<p className={styles.revealText}>
-					{counts.fail > 0 && `실패에 건 ${counts.fail}명이 틀렸다는 걸 보여주세요. `}결과는 1/1 새벽 4시에 공개돼요.
-				</p>
-			)}
-
 			{source.kind === "loading" && <p className={styles.emptyText}>불러오는 중…</p>}
 			{source.kind === "error" && (
 				<p className={styles.emptyText} role="alert">
@@ -81,6 +74,7 @@ export function BetsPopup({ name, goal, today, startDate, betDeadlineDate, onAsk
 				<ul className={styles.list}>
 					{bets.map((b, i) => (
 						<li key={i} className={styles.row}>
+							<CandleAvatar name={b.name ?? "?"} size="sm" />
 							<span className={styles.who}>
 								{b.name ?? "탈퇴한 친구"}
 								{/* 목표를 고치기 전에 건 베팅은 적중 계산에서 빠진다 */}

@@ -43,10 +43,10 @@ export function ResultCard() {
 		};
 	}, [toLogin]);
 
-	if (source.kind === "loading") return <CardPreview label="결과 카드" back plain>{null}</CardPreview>;
+	if (source.kind === "loading") return <CardPreview label="결과 카드" back>{null}</CardPreview>;
 	if (source.kind === "pending") {
 		return (
-			<CardPreview label="결과 카드" back plain>
+			<CardPreview label="결과 카드" back>
 				<div className={styles.status} role="status">
 					<p className={styles.statusTitle}>집계 중</p>
 					<p className={styles.statusText}>1/1 새벽 4시 판정이 끝나면 결과가 나와요.</p>
@@ -56,7 +56,7 @@ export function ResultCard() {
 	}
 	if (source.kind !== "ready") {
 		return (
-			<CardPreview label="결과 카드" back plain>
+			<CardPreview label="결과 카드" back>
 				<p className={styles.statusText} role="alert">
 					{source.kind === "noGoal"
 						? "이번 시즌에 등록한 목표가 없어요."
@@ -73,7 +73,7 @@ export function ResultCard() {
 	const flame = flameOf(successDays, joinedDays, true);
 
 	return (
-		<CardPreview label="결과 카드" back plain>
+		<CardPreview label="결과 카드" back>
 			<div ref={cardRef} className={styles.frame}>
 				<div className={styles.head}>
 					<Logo className={styles.logo} />
