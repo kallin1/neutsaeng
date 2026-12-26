@@ -3,9 +3,8 @@
  * - GET /api/friends — 내가 목표를 볼 수 있는 사람과 나에게 베팅한 사람
  * - POST /api/reveals — 친구에게 내 목표 공유(거둘 수 없음)
  */
-import type { BetPick } from "../shared/bet.ts";
 import { addDays } from "../shared/day.ts";
-import type { FriendGoalView, FriendsView, FriendView } from "../shared/friends.ts";
+import type { FriendGoalView, FriendsView } from "../shared/friends.ts";
 import { apiFetch } from "./session.ts";
 
 export type FriendsResult = { ok: true; view: FriendsView } | { ok: false; error: string };
@@ -48,20 +47,6 @@ export function shareGoalErrorMessage(error: string): string {
 		default:
 			return "공유하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
 	}
-}
-
-export interface FriendBetLine {
-	/** 누가 누구에게 걸었는지 */
-	who: string;
-	pick: BetPick;
-}
-
-/** 목표 아래 베팅 줄. 건 쪽만, 내가 친구에게 건 것부터. 고치기 전 목표에 건 베팅은 서버가 뺀다 */
-export function friendBetLines(friend: Pick<FriendView, "visible" | "theirBet">): FriendBetLine[] {
-	const lines: FriendBetLine[] = [];
-	if (friend.visible?.myBet) lines.push({ who: "내가 건 쪽", pick: friend.visible.myBet });
-	if (friend.theirBet) lines.push({ who: "나에게 건 쪽", pick: friend.theirBet });
-	return lines;
 }
 
 export type StatusTone = "white" | "pink" | "orange";
