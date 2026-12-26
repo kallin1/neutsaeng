@@ -12,3 +12,7 @@
 .withBar {
 	min-height: calc(100dvh - var(--top-bar-height));
 }
+
+.plain {
+	background: var(--bg);
+}
