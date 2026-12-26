@@ -311,6 +311,62 @@ describe("getCopy", () => {
 		expect(d.fetch).not.toHaveBeenCalled();
 	});
 
+	describe("오늘을 실패로 남긴 사람", () => {
+		const addFail = () => db.sql.prepare("INSERT INTO day_fails (user_id, judge_date, failed_at) VALUES ('u', ?, 1)").run(TODAY);
+		const pregenRoast = (text: string) =>
+			runPregen(deps(async () => aiBody({ praise: { text: "미리 칭찬", meme: null }, roast: { text, meme: null } })));
+
+		it("그날 바로 사전 생성 돌려까기를 '오늘'로 바꿔 저장하고, 다음 날에도 같은 문구", async () => {
+			addUser("u");
+			await pregenRoast("어제는 기타가 쉬었대요");
+			addFail();
+			const d = deps(async () => aiBody({ text: "x", meme: null }));
+			const first = await getCopy(d, "u", TODAY);
+			expect(first).toEqual({ kind: "roast", text: "오늘은 기타가 쉬었대요", source: "spare" });
+			expect(await getCopy({ ...d, now: new Date(Date.UTC(2026, 11, 25, 3)) }, "u", TODAY)).toEqual(first);
+			expect(d.fetch).not.toHaveBeenCalled();
+		});
+
+		it("바꿀 수 없는 문구면 공용 문구", async () => {
+			addUser("u");
+			await pregenRoast("어제의 너는 오늘의 너를 믿었어");
+			addFail();
+			const copy = await getCopy(deps(async () => aiBody({ text: "x", meme: null })), "u", TODAY);
+			expect(copy).toMatchObject({ kind: "roast", source: "common" });
+			expect(copy?.text).not.toContain("어제");
+		});
+
+		it("사전 생성 문구가 없으면 지금 만든 문구도 '오늘'로, AI 가 안 되면 공용 문구", async () => {
+			addUser("u");
+			addFail();
+			expect(await getCopy(deps(async () => aiBody({ text: "기타가 어제 휴가 갔대요", meme: null })), "u", TODAY)).toEqual({
+				kind: "roast",
+				text: "기타가 오늘 휴가 갔대요",
+				source: "ai",
+			});
+			db.sql.prepare("DELETE FROM copies").run();
+			const down = await getCopy(deps(async () => new Response("err", { status: 500 })), "u", TODAY);
+			expect(down).toMatchObject({ kind: "roast", source: "common", reason: "ai_error" });
+			expect(down?.text).not.toContain("어제");
+		});
+
+		it("다음 날 처음 보면 '어제' 그대로다", async () => {
+			addUser("u");
+			await pregenRoast("어제는 기타가 쉬었대요");
+			addFail();
+			const d = deps(async () => aiBody({ text: "x", meme: null }), { now: new Date(Date.UTC(2026, 11, 25, 3)) });
+			expect((await getCopy(d, "u", TODAY))?.text).toBe("어제는 기타가 쉬었대요");
+		});
+
+		it("사전 생성에서 뺀다", async () => {
+			addUser("u");
+			addFail();
+			const d = deps(async () => pregenOk());
+			await runPregen(d);
+			expect(d.fetch).not.toHaveBeenCalled();
+		});
+	});
+
 	it("사전 생성 문구가 없으면 조회 시점 생성", async () => {
 		addUser("u");
 		addCheck("u", TODAY);

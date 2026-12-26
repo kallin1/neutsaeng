@@ -14,6 +14,7 @@ describe("handleApi 의 Origin 확인", () => {
 	it.each([
 		["POST", "/api/check"],
 		["POST", "/api/copy"],
+		["POST", "/api/fail"],
 		["POST", "/api/cards/open"],
 		["POST", "/api/goal"],
 		["PUT", "/api/goal"],

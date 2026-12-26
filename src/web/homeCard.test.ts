@@ -4,7 +4,7 @@ import { cardKeyOf, homeCardOf, shouldAutoOpen } from "./homeCard.ts";
 
 const praise = { kind: "praise", text: "오늘 칭찬", source: "ai" } as const;
 const roast = { kind: "roast", text: "어제 돌려까기", source: "spare" } as const;
-const base = { today: "2026-12-25", todayDone: false, todayNote: "", todayCopy: null, todayOpened: false, yesterday: null };
+const base = { today: "2026-12-25", todayDone: false, todayFailed: false, todayNote: "", todayCopy: null, todayOpened: false, yesterday: null };
 const yesterday = (v: Partial<YesterdayView>): YesterdayView => ({
 	judgeDate: "2026-12-24",
 	result: "fail",
@@ -23,6 +23,17 @@ describe("homeCardOf", () => {
 
 	it("오늘 칭찬을 아직 못 받았으면 copy null", () => {
 		expect(homeCardOf({ ...base, todayDone: true })?.copy).toBeNull();
+	});
+
+	it("오늘을 실패로 남겼으면 어제 결과와 상관없이 오늘의 돌려까기", () => {
+		expect(homeCardOf({ ...base, todayFailed: true, todayCopy: roast, yesterday: yesterday({ result: "success", copy: praise }) })).toEqual({
+			judgeDate: "2026-12-25",
+			kind: "roast",
+			title: "오늘의 카드",
+			copy: roast,
+			note: null,
+			opened: false,
+		});
 	});
 
 	it("오늘 안 했고 어제 실패면 어제의 돌려까기(아직 없으면 copy null)", () => {

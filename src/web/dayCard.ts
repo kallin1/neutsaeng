@@ -40,7 +40,7 @@ export function dayShareCardOf(date: string, home: HomeView, cards: CardsView): 
 	};
 }
 
-/** 저장된 카드. 없으면 홈 카드가 보여 준 공용 문구(오늘 칭찬, 어제 실패 카드를 못 받았을 때) */
+/** 저장된 카드. 없으면 홈 카드가 보여 준 공용 문구(오늘 카드, 어제 실패 카드를 못 받았을 때) */
 function cardFaceOf(date: string, home: HomeView, cards: CardsView): CardFace | null {
 	const stored = cards.cards.find((c) => c.judgeDate === date);
 	if (stored) {
@@ -49,10 +49,11 @@ function cardFaceOf(date: string, home: HomeView, cards: CardsView): CardFace | 
 		return { kind, text, note: kind === "praise" ? stored.note || null : null, ...(meme ? { meme } : {}) };
 	}
 	if (date === home.today && home.todayCheck) return fallbackFace("praise", date, home.todayCheck.note || null);
+	if (date === home.today && home.todayFailed) return fallbackFace("roast", date, null, true);
 	if (date === home.yesterday?.judgeDate && home.yesterday.result === "fail") return fallbackFace("roast", date, null);
 	return null;
 }
 
-function fallbackFace(kind: CopyKind, date: string, note: string | null): CardFace {
-	return { kind, text: pickFallback(kind, fallbackSeed(date)), note };
+function fallbackFace(kind: CopyKind, date: string, note: string | null, sameDay = false): CardFace {
+	return { kind, text: pickFallback(kind, fallbackSeed(date), sameDay), note };
 }

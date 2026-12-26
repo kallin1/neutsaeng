@@ -209,7 +209,6 @@
 .noteInput {
 	width: 100%;
 	min-height: 44px;
-	margin-bottom: 12px;
 	padding: 11px 14px;
 	border: 1px solid var(--line-dark);
 	border-radius: 12px;
@@ -271,11 +270,38 @@
 	box-shadow: none;
 }
 
+.ctaBtn.failed {
+	background-color: var(--orange-deep);
+	color: var(--white);
+	box-shadow: none;
+}
+
+/* 큰 버튼은 달성 하나만 남게 밑줄 글자로 둔다 */
+.failBtn {
+	min-height: 44px;
+	margin: 4px auto -10px;
+	padding: 0 16px;
+	border: 0;
+	background: none;
+	color: var(--text-muted);
+	font-family: var(--font-body);
+	font-size: 13px;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.failBtn:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
 .ctaBtn:disabled {
 	cursor: default;
 }
 
-.ctaBtn:disabled:not(.allDone) {
+.ctaBtn:disabled:not(.allDone):not(.failed) {
 	opacity: 0.6;
 }
 
@@ -284,6 +310,19 @@
 	font-size: 11px;
 	font-weight: 600;
 	color: var(--text-muted);
+}
+
+.barRight {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.clock {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--text-muted);
+	white-space: nowrap;
 }
 
 .countdown {

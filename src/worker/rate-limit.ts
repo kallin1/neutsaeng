@@ -6,7 +6,7 @@ import { routeLabel } from "./metrics.ts";
  * 메모리 카운터가 직접 센다. 둘 중 하나라도 넘으면 막는다. 기준 수치는 cloudflare.config.ts 한 곳에 있다. 세 단계로 본다.
  *   - IP: /api·/auth·/s 전부(감시용 /api/health 제외). 통신사 NAT 로 여러 사람이 IP 하나를 쓰므로 넉넉하게.
  *   - 계정: 로그인한 사람의 /api 요청.
- *   - 엄격: 체크·베팅(POST /api/check, POST /api/bets)은 계정당 더 적게.
+ *   - 엄격: 체크·실패·베팅(POST /api/check, /api/fail, /api/bets)은 계정당 더 적게.
  * 바인딩이 없거나 오류가 나면 바인딩 쪽은 막지 않는다(제한 때문에 서비스가 멈추지 않게). 메모리 카운터는 그래도 센다.
  */
 
@@ -28,9 +28,9 @@ export function isExempt(pathname: string): boolean {
 	return pathname === "/api/health" || pathname === "/api/health/cron";
 }
 
-/** 체크·베팅: 계정당 더 엄격하게 센다. */
+/** 체크·실패·베팅: 계정당 더 엄격하게 센다. */
 export function isStrict(method: string, pathname: string): boolean {
-	return method === "POST" && (pathname === "/api/check" || pathname === "/api/bets");
+	return method === "POST" && (pathname === "/api/check" || pathname === "/api/fail" || pathname === "/api/bets");
 }
 
 /** 키를 셀 수 있는 최대 개수. 넘으면 끝난 창부터 지우고, 그래도 많으면 비운다(메모리가 끝없이 늘지 않게). */

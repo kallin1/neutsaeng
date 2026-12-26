@@ -1,5 +1,5 @@
 /**
- * 홈 카드: 가장 최근 기록 한 장. 오늘 체크했으면 오늘의 칭찬, 아니면 어제 결과에 따라 어제의 칭찬이나 돌려까기.
+ * 홈 카드: 가장 최근 기록 한 장. 오늘 체크했으면 오늘의 칭찬, 실패로 남겼으면 오늘의 돌려까기, 아니면 어제 결과에 따라 어제의 칭찬이나 돌려까기.
  */
 import type { YesterdayView } from "../shared/home.ts";
 import type { CopyKind } from "./components/CopyCard.tsx";
@@ -10,7 +10,7 @@ export interface HomeCard {
 	kind: CopyKind;
 	/** 카드 위 구역 제목 */
 	title: "오늘의 카드" | "어제의 카드";
-	/** null 이면 홈이 POST /api/copy 로 받는다(오늘 칭찬, 어제 돌려까기) */
+	/** null 이면 홈이 POST /api/copy 로 받는다(오늘 카드, 어제 돌려까기) */
 	copy: CopyView | null;
 	note: string | null;
 	/** 어느 기기에서든 눌러 열었는지 */
@@ -31,14 +31,18 @@ export function shouldAutoOpen(input: { cardKey: string; shownKey: string | null
 export function homeCardOf(input: {
 	today: string;
 	todayDone: boolean;
+	todayFailed: boolean;
 	todayNote: string;
 	todayCopy: CopyView | null;
 	todayOpened: boolean;
 	yesterday: YesterdayView | null;
 }): HomeCard | null {
-	const { today, todayDone, todayNote, todayCopy, todayOpened, yesterday } = input;
+	const { today, todayDone, todayFailed, todayNote, todayCopy, todayOpened, yesterday } = input;
 	if (todayDone) {
 		return { judgeDate: today, kind: "praise", title: "오늘의 카드", copy: todayCopy, note: todayNote, opened: todayOpened };
+	}
+	if (todayFailed) {
+		return { judgeDate: today, kind: "roast", title: "오늘의 카드", copy: todayCopy, note: null, opened: todayOpened };
 	}
 	if (!yesterday) return null;
 	if (yesterday.result === "fail") {

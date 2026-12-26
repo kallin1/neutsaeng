@@ -11,7 +11,7 @@ export function seasonDates(seasonStart: string): string[] {
 
 /**
  * 기록판 칸 상태를 만든다(화면 표시용 — 판정은 서버 cron 이 한다).
- * 시작 전 / 지난 날(결과 없으면 실패) / 오늘(체크했으면 성공) / 남은 날.
+ * 시작 전 / 지난 날(결과 없으면 실패) / 오늘(체크했으면 성공, 실패로 남겼으면 실패) / 남은 날.
  */
 export function boardCells(input: {
 	seasonStart: string;
@@ -19,12 +19,14 @@ export function boardCells(input: {
 	today: string;
 	results: Readonly<Record<string, DayResult>>;
 	todayDone: boolean;
+	/** 오늘을 실패로 남겼는지(내 홈에서만 안다) */
+	todayFailed?: boolean;
 }): DayCell[] {
 	return seasonDates(input.seasonStart).map((date) => {
 		if (daysBetween(input.startDate, date) < 0) return { date, state: "before" };
 		const fromToday = daysBetween(input.today, date);
 		if (fromToday < 0) return { date, state: input.results[date] ?? "fail" };
-		if (fromToday === 0) return { date, state: input.todayDone ? "success" : "today" };
+		if (fromToday === 0) return { date, state: input.todayDone ? "success" : input.todayFailed ? "fail" : "today" };
 		return { date, state: "left" };
 	});
 }
