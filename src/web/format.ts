@@ -33,9 +33,8 @@ export function countdownLines(daysLeft: number): string[] {
 	return [`${daysLeft}.`, `${daysLeft}주?`, last];
 }
 
-/** 12/31까지 남은 날: "D-7", 12/31 당일 "D-DAY", 지나면 "끝" */
+/** 2027년 1월 1일까지 디데이. 오늘도 체크하는 날이라 오늘을 넣어 센 남은 날과 같다: 12/26 "D-6", 12/31 "D-1", 지나면 "끝" */
 export function seasonDday(judgeDate: string): string {
-	const left = daysBetween(judgeDate, SEASON_LAST_DAY);
-	if (left > 0) return `D-${left}`;
-	return left === 0 ? "D-DAY" : "끝";
+	const left = daysBetween(judgeDate, SEASON_LAST_DAY) + 1;
+	return left > 0 ? `D-${left}` : "끝";
 }
