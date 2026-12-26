@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { boardStartOf } from "../../shared/day.ts";
 import type { BetPick } from "../../shared/bet.ts";
@@ -136,7 +136,6 @@ export function Share() {
 				<RecordBoard days={cells} tone="cream" size="sm" />
 			</Card>
 
-			{visit?.viewer === "hasGoal" && visit.shareTo && <ShareGoalButton userId={visit.shareTo} name={page.name} />}
 			{visit &&
 				(visit.viewer === "owner" ? (
 					<OwnerBets shareId={id} share={source.share} />
@@ -221,12 +220,13 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 	const [saved, setSaved] = useState(visit.myBet);
 	const [closed, setClosed] = useState(!isBetOpen(share.today, share.betDeadlineDate));
 	const startDays = startDaysLeft(visit.viewer, share.daysLeft);
+	const shareGoal = visit.viewer === "hasGoal" && visit.shareTo && <ShareGoalButton userId={visit.shareTo} name={share.displayName} />;
 	const onStart = () => rememberShare({ shareId, name: share.displayName });
 
 	// 고친 목표에 다시 걸면 '목표 바뀜' 안내를 거둔다.
 	const changed = visit.goalChanged && !saved;
 	if (closed || share.betDeadlineDate === null) {
-		return <BetClosed counts={counts} goalChanged={changed} startDaysLeft={startDays} onStart={onStart} />;
+		return <BetClosed counts={counts} goalChanged={changed} startDaysLeft={startDays} onStart={onStart} shareGoal={shareGoal} />;
 	}
 
 	const place = async (pick: BetPick): Promise<PlaceOutcome> => {
@@ -256,6 +256,7 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 			goalChanged={changed}
 			showStart={startDays !== null}
 			onStart={onStart}
+			shareGoal={shareGoal}
 			deadlineNote={`마감 전까지 바꿀 수 있어요 · ${betDeadlineText(share.betDeadlineDate)} 마감`}
 		/>
 	);
@@ -280,11 +281,13 @@ interface BetOpenProps {
 	/** "나도 목표 세우고 공유하기"를 보일지 */
 	showStart: boolean;
 	onStart: () => void;
+	/** 내 목표 공유 버튼. 베팅이 먼저라 거는 버튼보다 아래에 둔다 */
+	shareGoal: ReactNode;
 	deadlineNote: string;
 }
 
 /** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 비율을 보여 주고 다른 쪽을 고르면 "이걸로 바꾼다". */
-function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalChanged, showStart, onStart, deadlineNote }: BetOpenProps) {
+function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalChanged, showStart, onStart, shareGoal, deadlineNote }: BetOpenProps) {
 	const [pick, setPick] = useState<BetPick | null>(picked ?? saved);
 	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
@@ -343,6 +346,7 @@ function BetOpen({ name, counts, saved, picked, betBefore, place, shareId, goalC
 					</PrimaryButton>
 				)}
 				<div className={styles.note}>{deadlineNote}</div>
+				{shareGoal}
 				{/* 걸기 전에도 내 목표를 시작할 수 있게 둔다 */}
 				{showStart && (
 					<Link to="/goal" className={styles.tryLink} onClick={onStart}>
@@ -388,9 +392,10 @@ interface BetClosedProps {
 	/** 지금 시작하면 남은 날. null 이면 시작 버튼을 보이지 않는다 */
 	startDaysLeft?: number | null;
 	onStart?: () => void;
+	shareGoal?: ReactNode;
 }
 
-function BetClosed({ counts, goalChanged = false, startDaysLeft = null, onStart }: BetClosedProps) {
+function BetClosed({ counts, goalChanged = false, startDaysLeft = null, onStart, shareGoal }: BetClosedProps) {
 	const { success, fail } = counts;
 	return (
 		<>
@@ -402,6 +407,7 @@ function BetClosed({ counts, goalChanged = false, startDaysLeft = null, onStart 
 				{goalChanged && <GoalChangedNote>전에 건 베팅은 기록으로만 남아요.</GoalChangedNote>}
 				<BetStats counts={counts} />
 			</section>
+			{shareGoal && <ScreenFooter gap="sm">{shareGoal}</ScreenFooter>}
 			{startDaysLeft !== null && (
 				<ScreenFooter gap="sm">
 					<PrimaryButton size="md" to="/goal" onClick={onStart}>

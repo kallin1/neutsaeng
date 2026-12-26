@@ -44,7 +44,7 @@ export function ShareGoalButton({ userId, name, compact = false }: Props) {
 				</button>
 			) : (
 				<OutlineButton onClick={() => void share()} disabled={state === "saving"}>
-					{name}님에게 내 목표 공유하기
+					{name}님에게 내 목표도 공유하기
 				</OutlineButton>
 			)}
 			{error && (
