@@ -10,7 +10,7 @@ description: src/copy 의 칭찬·돌려까기 문구 생성(AI 프롬프트, �
   - index.ts: 공개 진입점, generate.ts: generatePregenCopies(사전 생성, 실패 시 { ok: false }) / generateRealtimeCopy(재생성·조회 시점 생성)
   - plan.ts(흐름 판단, 순수 함수): progressOf, pregenBatchLimit(사전 생성 인원, 하루 상한은 Worker 가 AI 를 부르기 전에 ai/store.ts reserveAiCalls 로 미리 뺀다), pickPregenTargets/nextPregenState/tallyPregen(사전 생성 대상·재시도 상태·지표), planCopy/resolveCopy(문구 조회), copyLogFields(로그 필드). DB·cron·API 연결은 Worker 쪽(src/worker/ai/*, routes/copy.ts)이 한다.
   - prompt.ts(지시문·데이터 구성), openai.ts(호출·응답 읽기), output.ts(스키마·출력 파싱), filter.ts(금칙어), mask.ts(AI 로 보내기 전 개인정보 가리기·다루지 않는 주제 기록 빼기), limits.ts(말투별 문구 길이 상한, 웹도 쓴다), types.ts
-  - examples.ts(말투별 예시), memes.ts(밈 말투에서 쓰는 표현), chatMemes.ts(문자 화면 짤 종류, 웹도 쓴다), fallback.ts(공용 문구), result.ts(결과 총평 템플릿)
+  - examples.ts(말투별 예시), memes.ts(밈 말투에서 쓰는 표현), chatMemes.ts(돌려까기 문자 화면 짤 종류, 웹도 쓴다), praiseMemes.ts(칭찬 문자 화면 짤 종류, 웹도 쓴다), casts.ts(무작위로 주는 조연 후보), fallback.ts(공용 문구), result.ts(결과 총평 템플릿)
 - 모델: gpt-6-luna(OpenAI Responses API), 검사: 생성 요청 안의 omni-moderation-latest
 
 ## 시작 전

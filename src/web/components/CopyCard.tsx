@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { type ChatMemeId, isChatMeme } from "../../copy/chatMemes.ts";
 import { MAX_COPY_LENGTH } from "../../copy/limits.ts";
+import { isPraiseMeme, type PraiseMemeId } from "../../copy/praiseMemes.ts";
 import { NOTE_MAX_LENGTH } from "../../shared/check.ts";
 import styles from "./CopyCard.module.css";
 
@@ -74,10 +75,15 @@ function CopyCardWords({ title, titleId, meme, text, note }: { title: string } &
 			<h2 id={titleId} className={styles.title}>
 				{title}
 			</h2>
-			{meme && (isChatMeme(meme.memeId) ? <ChatSlot id={meme.memeId} top={meme.top} bottom={meme.bottom} /> : <MemeSlot top={meme.top} bottom={meme.bottom} />)}
+			{meme && <Meme {...meme} />}
 			<CopyCardText text={text} note={note} />
 		</>
 	);
+}
+
+function Meme({ memeId, top, bottom }: NonNullable<BodyProps["meme"]>) {
+	if (isChatMeme(memeId) || isPraiseMeme(memeId)) return <ChatSlot id={memeId} top={top} bottom={bottom} />;
+	return null;
 }
 
 /** 문구, 한 줄 기록 */
@@ -125,13 +131,18 @@ export function CopyCard({ goal, fill = false, kind, judgeDate, ...words }: Prop
 }
 
 /** 누가 보낸 문자인지와 시각. 번복 문자는 마감(새벽 4시) 직전 1분 차이다 */
-const CHAT: Record<ChatMemeId, { from: "them" | "me"; times: readonly [string, string] }> = {
+const CHAT: Record<ChatMemeId | PraiseMemeId, { from: "them" | "me"; times: readonly [string, string] }> = {
 	"chat-no-reply": { from: "them", times: ["오후 11:58", "오후 11:59"] },
 	"chat-changed-mind": { from: "me", times: ["오전 3:58", "오전 3:59"] },
+	"praise-cry": { from: "them", times: ["오후 9:12", "오후 9:13"] },
+	"praise-stay": { from: "them", times: ["오후 8:58", "오후 8:59"] },
+	"praise-touching": { from: "them", times: ["오후 11:40", "오후 11:40"] },
+	"praise-applause": { from: "them", times: ["오후 8:30", "오후 8:31"] },
+	"praise-flip": { from: "them", times: ["오후 7:05", "오후 7:06"] },
 };
 
 /** 문자 화면 짤: 말풍선 두 개 */
-function ChatSlot({ id, top, bottom }: { id: ChatMemeId; top: string; bottom: string }) {
+function ChatSlot({ id, top, bottom }: { id: ChatMemeId | PraiseMemeId; top: string; bottom: string }) {
 	const { from, times } = CHAT[id];
 	return (
 		<div className={`${styles.chat} ${from === "me" ? styles.chatMine : ""}`}>
@@ -143,18 +154,6 @@ function ChatSlot({ id, top, bottom }: { id: ChatMemeId; top: string; bottom: st
 					</span>
 				</div>
 			))}
-		</div>
-	);
-}
-
-/** 짤 이미지 자리 + 위·아래 굵은 글자 */
-function MemeSlot({ top, bottom }: { top: string; bottom: string }) {
-	return (
-		<div className={styles.meme}>
-			{/* TODO: 짤 이미지(출처·저작권 기준 미정) */}
-			<div className={styles.memePicture}>짤 이미지</div>
-			<div className={`${styles.memeText} ${styles.memeTop}`}>{top}</div>
-			<div className={`${styles.memeText} ${styles.memeBottom}`}>{bottom}</div>
 		</div>
 	);
 }

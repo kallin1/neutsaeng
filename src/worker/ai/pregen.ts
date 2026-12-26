@@ -1,5 +1,5 @@
 // 사전 생성 실행 1회(한국 09:00~18:00 cron 이 1분마다 부른다).
-// D1 쿼리는 실행 1회에 7번(호출 수, 후보, 상한 미리 빼기, 잡기, 판정, 베팅 현황 batch, 저장 batch)으로 무료 한도(실행당 50) 안에 둔다.
+// D1 쿼리는 실행 1회에 7번(호출 수, 후보, 상한 미리 빼기, 잡기, 판정, 베팅 현황·최근 문구 batch, 저장 batch)으로 무료 한도(실행당 50) 안에 둔다.
 // 앞 실행이 1분 안에 안 끝나 겹쳐도 같은 사람을 두 번 부르지 않도록, AI 를 부르기 전에 대상을 잡는다.
 // 하루 상한도 AI 를 부르기 전에 고른 인원만큼 미리 빼 두고(조회 시점 생성과 겹쳐도 넘지 않게), 끝나면 안 쓴 만큼 돌려놓는다.
 // 미리 빼기·돌려놓기로 D1 쿼리가 1번 늘어 실행 1회에 7번이다.
@@ -28,6 +28,8 @@ import {
 	getAiUsed,
 	getJudgmentsBefore,
 	listPregenCandidates,
+	recentCopiesOf,
+	recentCopiesStmt,
 	reserveAiCalls,
 	savePregenStmt,
 } from "./store.ts";
@@ -71,7 +73,11 @@ export async function runPregen(deps: AiServiceDeps): Promise<PregenMetrics> {
 	const targetIds = targets.map((t) => t.userId);
 	const judgments = await getJudgmentsBefore(db, targetIds, today);
 	// 마감 전 베팅은 문구를 보여 줄 때까지 바뀔 수 있어, 마감일이 지난 사람만 넣는다.
-	const [betCounts, betNames] = await db.batch(betStatusStmts(db, targetIds, today));
+	const [betCounts, betNames, recentRows] = await db.batch([
+		...betStatusStmts(db, targetIds, today),
+		recentCopiesStmt(db, targetIds, today),
+	]);
+	const recentCopies = recentCopiesOf(recentRows);
 	const bets = betStatusesOf(betCounts, betNames);
 
 	// 사람마다 독립적으로 1번씩. 한 명이 실패해도 나머지는 저장한다.
@@ -79,11 +85,13 @@ export async function runPregen(deps: AiServiceDeps): Promise<PregenMetrics> {
 		targets.map(async (t) => {
 			const safetyIdentifier = await safetyIdentifierOf(deps.safetyKey, t.userId);
 			const betStatus = bets.get(t.userId);
+			const recent = recentCopies.get(t.userId);
 			return generatePregenCopies(
 				{
 					goal: t.goal,
 					progress: progressOf(t, today, confirmedProgressOf(judgments.get(t.userId) ?? [], today)),
 					...(betStatus ? { bets: betStatus } : {}),
+					...(recent ? { recent } : {}),
 				},
 				// 하루 상한은 위에서 미리 뺐다.
 				{

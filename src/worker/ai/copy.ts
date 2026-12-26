@@ -29,6 +29,8 @@ import {
 	getStoredCopy,
 	getStoredCopyStmt,
 	parseCopyTextJson,
+	recentCopiesOf,
+	recentCopiesStmt,
 	releaseCopyClaimStmt,
 	reserveAiCalls,
 	saveCopyStmt,
@@ -81,13 +83,14 @@ export async function getCopy(
 	if (daysBetween(judgeDate, today) < 0) return null;
 
 	// 1번 왕복으로 필요한 것을 다 읽는다.
-	const [stored, goal, check, judgments, pregen, betCounts, betNames] = await db.batch<unknown>([
+	const [stored, goal, check, judgments, pregen, betCounts, betNames, recentRows] = await db.batch<unknown>([
 		getStoredCopyStmt(db, userId, judgeDate),
 		db.prepare("SELECT text, start_date, end_date FROM goals WHERE user_id = ?").bind(userId),
 		db.prepare("SELECT checked_at, note FROM checks WHERE user_id = ? AND judge_date = ?").bind(userId, judgeDate),
 		db.prepare("SELECT judge_date, success FROM judgments WHERE user_id = ? AND judge_date <= ?").bind(userId, judgeDate),
 		getPregenCopyStmt(db, userId, judgeDate),
 		...betStatusStmts(db, [userId]),
+		recentCopiesStmt(db, [userId], judgeDate),
 	]);
 
 	const storedRow = first<CopyDbRow>(stored);
@@ -106,6 +109,7 @@ export async function getCopy(
 	const pregenCopy: CopyText | undefined = parseCopyTextJson(kind === "praise" ? pregenRow?.praise_json : pregenRow?.roast_json);
 	const safetyIdentifier = await safetyIdentifierOf(deps.safetyKey, userId);
 	const bets = betStatusesOf(betCounts, betNames).get(userId);
+	const recent = recentCopiesOf(recentRows).get(userId);
 
 	const req: CopyRequest = {
 		kind,
@@ -117,6 +121,7 @@ export async function getCopy(
 				confirmedProgressOf(judgmentRows, judgeDate),
 			),
 			...(bets ? { bets } : {}),
+			...(recent ? { recent } : {}),
 		},
 		pregen: pregenCopy,
 		fallbackSeed: fallbackSeed(userId, judgeDate),

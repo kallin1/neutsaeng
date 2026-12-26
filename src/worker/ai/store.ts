@@ -16,6 +16,7 @@ import {
 	MAX_BETTOR_NAMES,
 	PREGEN_ACTIVE_DAYS,
 	PREGEN_MAX_ATTEMPTS,
+	RECENT_COPY_LIMIT,
 } from "../../copy/index.ts";
 import { addDays } from "../../shared/day.ts";
 import { DEFAULT_DISPLAY_NAME } from "../accounts.ts";
@@ -330,12 +331,15 @@ export function addPregenMetricsStmt(db: D1Database, judgeDate: string, m: Prege
 
 // ── 보여준 문구 ─────────────────────────────────────────
 
-interface CopyDbRow {
-	kind: CopyKind;
+interface CopyTextDbRow {
 	text: string;
 	image_id: string | null;
 	meme_top: string | null;
 	meme_bottom: string | null;
+}
+
+interface CopyDbRow extends CopyTextDbRow {
+	kind: CopyKind;
 	source: CopyResult["source"];
 	reason: string | null;
 	style: CopyResult["style"] | null;
@@ -351,11 +355,17 @@ export function getStoredCopyStmt(db: D1Database, userId: string, judgeDate: str
 
 export function toCopyResult(r: CopyDbRow): CopyResult {
 	return {
+		...toCopyText(r),
 		kind: r.kind,
-		text: r.text,
 		source: r.source,
 		...(r.reason ? { reason: r.reason as NonNullable<CopyResult["reason"]> } : {}),
 		...(r.style ? { style: r.style } : {}),
+	};
+}
+
+function toCopyText(r: CopyTextDbRow): CopyText {
+	return {
+		text: r.text,
 		...(r.image_id
 			? {
 					meme: {
@@ -371,6 +381,27 @@ export function toCopyResult(r: CopyDbRow): CopyResult {
 export async function getStoredCopy(db: D1Database, userId: string, judgeDate: string): Promise<CopyResult | undefined> {
 	const row = await getStoredCopyStmt(db, userId, judgeDate).first<CopyDbRow>();
 	return row ? toCopyResult(row) : undefined;
+}
+
+/** 사람마다 그 판정일 전에 본 문구를 최근 것부터 RECENT_COPY_LIMIT 개. 결과는 recentCopiesOf 로 묶는다. */
+export function recentCopiesStmt(db: D1Database, userIds: readonly string[], judgeDate: string): D1PreparedStatement {
+	return db
+		.prepare(
+			`SELECT user_id, text, image_id, meme_top, meme_bottom FROM (
+			   SELECT user_id, judge_date, text, image_id, meme_top, meme_bottom,
+			          ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY judge_date DESC) AS rn
+			   FROM copies WHERE user_id IN (SELECT value FROM json_each(?)) AND judge_date < ?
+			 ) WHERE rn <= ? ORDER BY user_id, rn`,
+		)
+		.bind(JSON.stringify(userIds), judgeDate, RECENT_COPY_LIMIT);
+}
+
+export function recentCopiesOf(result: D1Result<unknown> | undefined): Map<string, CopyText[]> {
+	const map = new Map<string, CopyText[]>();
+	for (const r of (result?.results ?? []) as (CopyTextDbRow & { user_id: string })[]) {
+		map.set(r.user_id, [...(map.get(r.user_id) ?? []), toCopyText(r)]);
+	}
+	return map;
 }
 
 /** 1인 1판정일 1문구. 이미 있으면 덮어쓰지 않는다(동시에 두 요청이 와도 먼저 저장된 것이 남는다). */

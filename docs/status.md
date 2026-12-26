@@ -62,6 +62,7 @@
 
 - [x] AI 문구 말투 5종(과한 주접·헤이 브로·인터넷 밈·나루토 감상문·문자 화면 짤)과 말투별 예시·밈 목록 교체, 실시간 temperature 1.3, 홈 팝업·공유 카드에 짤 표시. 전후 비교는 [copy-tone-report.md](copy-tone-report.md)
 - [x] 공용 문구 20개를 새 말투로 교체(`fallback.ts`)
+- [ ] 칭찬에도 문자 화면 짤 5종(칭찬·돌려까기 합쳐 3일에 한 번), 최근 문구·무작위 조연으로 중복 줄이기(`feat/praise-meme`, 병합 전)
 - [ ] 문구 다듬기: 결과 총평(`result.ts`), 금칙어(`filter.ts`)
 - [ ] 실제 키로 1번 호출해 유해성 검사 응답 경로 확인(`openai.ts` `readModeration`)
 

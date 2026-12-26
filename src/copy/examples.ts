@@ -1,4 +1,5 @@
 import type { ChatMemeId } from "./chatMemes.ts";
+import type { PraiseMemeId } from "./praiseMemes.ts";
 import type { CopyKind, CopyTone } from "./types.ts";
 
 export interface ToneExample {
@@ -6,7 +7,7 @@ export interface ToneExample {
 	from: string;
 	text: string;
 	/** 문자 화면 짤의 말풍선(tone chat) */
-	chat?: { memeId: ChatMemeId; top: string; bottom: string };
+	chat?: { memeId: ChatMemeId | PraiseMemeId; top: string; bottom: string };
 }
 
 /** 프롬프트에 넣을 말투별 예시. 목표·기록이 문구에 어떻게 녹는지 보이도록 재료와 짝으로 둔다. 한쪽에서만 쓰는 말투는 다른 쪽이 비어 있다. */
@@ -77,7 +78,14 @@ export const TONE_EXAMPLES: Record<CopyTone, Record<CopyKind, readonly ToneExamp
 		roast: [],
 	},
 	chat: {
-		praise: [],
+		praise: [
+			{ from: "목표 헬스, 기록 '스쿼트 100개 성공', chatMeme praise-stay", chat: { memeId: "praise-stay", top: "덤벨 그만두겠습니다", bottom: "평생 모시겠습니다" }, text: "스쿼트 100개를 보고 1분 만에 사표를 찢었대요." },
+			{ from: "목표 방 청소, castHints 소파, chatMeme praise-stay", chat: { memeId: "praise-stay", top: "빗자루 그만두겠습니다", bottom: "평생 모시겠습니다" }, text: "송별회를 준비하던 소파만 난처해졌어요." },
+			{ from: "목표 영어 단어 30개, chatMeme praise-cry", chat: { memeId: "praise-cry", top: "30개를 다 외웠다고?", bottom: "어차피 오늘 울려고 했음" }, text: "단어장이 눈물에 번져서 M부터는 안 보인대요." },
+			{ from: "목표 운동, 기록 '퇴근하고 겨우 30분 채움', chatMeme praise-touching", chat: { memeId: "praise-touching", top: "“겨우 30분”", bottom: "← 이 부분 진짜 감동" }, text: "겸손까지 챙겨서 소파가 할 말을 잃었어요." },
+			{ from: "목표 러닝, 기록 '러닝머신 5km', chatMeme praise-applause", chat: { memeId: "praise-applause", top: "객관적인 평가는 됐고", bottom: "무조건 박수갈채" }, text: "심사위원이 채점표를 찢고 일어났어요." },
+			{ from: "목표 운동, 기록 '비 와서 집에서 홈트', chatMeme praise-flip", chat: { memeId: "praise-flip", top: "비 와서 쉴 줄 알았는데", bottom: "거실을 뒤집어 놓으셨다" }, text: "요가 매트가 아직도 어지럽대요." },
+		],
 		roast: [
 			{ from: "목표 러닝, chatMeme chat-no-reply", chat: { memeId: "chat-no-reply", top: "24시간째 연락 없네", bottom: "잘 살아" }, text: "어제 러닝화가 보낸 마지막 문자." },
 			{ from: "목표 피아노 연습, chatMeme chat-no-reply", chat: { memeId: "chat-no-reply", top: "하루 종일 뚜껑 닫혀 있네", bottom: "행복해라" }, text: "피아노한테 이별 통보 받으셨어요." },
