@@ -11,6 +11,7 @@ import { AiPopup } from "../components/AiPopup.tsx";
 import { betDeadlineText, betPercents, isBetOpen } from "../bet.ts";
 import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
+import { ConfirmSheet } from "../components/ConfirmSheet.tsx";
 import { hms, monthDay, seasonDday } from "../format.ts";
 import { saveCardOpened } from "../cards.ts";
 import { checkErrorMessage, saveCheck } from "../check.ts";
@@ -53,6 +54,7 @@ export function Home() {
 	const [loadingToday, setLoadingToday] = useState(false);
 	const [loadingYesterday, setLoadingYesterday] = useState(false);
 	const [saving, setSaving] = useState(false);
+	const [confirming, setConfirming] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [pop, setPop] = useState(0);
 	const [popupOpen, setPopupOpen] = useState(false);
@@ -151,6 +153,7 @@ export function Home() {
 
 	async function complete() {
 		if (saving) return;
+		setConfirming(false);
 		setSaving(true);
 		setNotice(null);
 		const result = await saveCheck(note.trim());
@@ -297,7 +300,7 @@ export function Home() {
 						오늘 목표 달성 완료!
 					</button>
 				) : (
-					<button type="button" className={styles.ctaBtn} onClick={() => void complete()} disabled={saving}>
+					<button type="button" className={styles.ctaBtn} onClick={() => setConfirming(true)} disabled={saving}>
 						{saving ? "저장 중…" : "오늘 목표 달성하기"}
 					</button>
 				)}
@@ -368,6 +371,18 @@ export function Home() {
 					{askFriends.notice}
 				</p>
 			)}
+
+			<ConfirmSheet
+				open={confirming}
+				title="오늘 목표 달성했어요?"
+				cancelLabel="아직이에요"
+				confirmLabel="네, 해냈어요"
+				tone="success"
+				onCancel={() => setConfirming(false)}
+				onConfirm={() => void complete()}
+			>
+				{note.trim() ? "기록하면 오늘 결과와 한 줄 기록은 바꿀 수 없어요." : "기록하면 오늘 결과는 바꿀 수 없고, 한 줄 기록도 더 못 남겨요."}
+			</ConfirmSheet>
 
 			{betsOpen && (
 				<BetsPopup
