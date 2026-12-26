@@ -6,7 +6,7 @@ import { Card } from "../components/Card.tsx";
 import { Screen } from "../components/Screen.tsx";
 import { ShareGoalButton } from "../components/ShareGoalButton.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
-import { fetchFriends, friendStatus } from "../friends.ts";
+import { fetchFriends, friendBetLines, friendStatus } from "../friends.ts";
 import { fetchGoal } from "../goal.ts";
 import { useToLogin } from "../useToLogin.ts";
 import styles from "./Friends.module.css";
@@ -65,10 +65,11 @@ export function Friends() {
 	);
 }
 
-/** 이름, 오늘 상태, 목표만 보이고 기록과 베팅은 눌러서 본다. canShare: 내 목표가 있고 이 친구가 아직 못 볼 때 */
+/** 이름, 오늘 상태, 목표, 서로 건 쪽만 보이고 기록은 눌러서 본다. canShare: 내 목표가 있고 이 친구가 아직 못 볼 때 */
 function FriendRow({ friend: f, today, canShare }: { friend: FriendView; today: string; canShare: boolean }) {
 	const goal = f.visible;
 	const status = goal ? friendStatus(goal, today) : null;
+	const bets = friendBetLines(f);
 	const body = (
 		<>
 			<CandleAvatar name={f.displayName} size="sm" />
@@ -78,6 +79,18 @@ function FriendRow({ friend: f, today, canShare }: { friend: FriendView; today: 
 					{status && <span className={`${styles.status} ${styles[status.tone]}`}>{status.label}</span>}
 				</span>
 				<span className={styles.goal}>{goal ? goal.goal.text : "아직 목표를 공유하지 않았어요"}</span>
+				{bets.length > 0 && (
+					<span className={styles.bets}>
+						{bets.map((b) => (
+							<span key={b.who} className={styles.bet}>
+								{b.who}{" "}
+								<span className={`${styles.pick} ${b.pick === "success" ? styles.pickSuccess : styles.pickFail}`}>
+									{b.pick === "success" ? "✓ 성공" : "✕ 실패"}
+								</span>
+							</span>
+						))}
+					</span>
+				)}
 			</span>
 		</>
 	);
