@@ -67,7 +67,7 @@ export function Share() {
 	if (source.kind === "loading") return <Screen label="친구 목표" variant="share" bar={<TopBar left={fromApp && back} />}>{null}</Screen>;
 	if (source.kind === "missing") {
 		return (
-			<Screen label="없는 링크" variant="share" bar={<TopBar left={fromApp ? back : <BarLogo />} />}>
+			<Screen label="없는 링크" variant="share" bar={<TopBar left={fromApp ? back : <BarLogo to="/" />} />}>
 				<p className={styles.notice} role="alert">
 					없거나 지워진 링크예요.
 				</p>
@@ -81,7 +81,7 @@ export function Share() {
 	}
 	if (source.kind === "error") {
 		return (
-			<Screen label="친구 목표" variant="share" bar={<TopBar left={fromApp ? back : <BarLogo />} />}>
+			<Screen label="친구 목표" variant="share" bar={<TopBar left={fromApp ? back : <BarLogo to="/" />} />}>
 				<p className={styles.notice} role="alert">
 					목표를 불러오지 못했어요.
 				</p>
@@ -111,7 +111,7 @@ export function Share() {
 			variant="share"
 			bar={
 				<TopBar
-					left={visit ? visit.viewer === "guest" ? <BarLogo /> : back : fromApp && back}
+					left={visit ? visit.viewer === "guest" ? <BarLogo to="/" /> : back : fromApp && back}
 					right={
 						visit &&
 						canStart(visit.viewer) && (

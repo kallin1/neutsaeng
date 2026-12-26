@@ -1,4 +1,5 @@
-import { MAX_CAPTION_LENGTH, MAX_COPY_LENGTH } from "./prompt.ts";
+import { DEFAULT_MAX_COPY_LENGTH } from "./limits.ts";
+import { MAX_CAPTION_LENGTH } from "./prompt.ts";
 
 /**
  * 자체 금칙어 검사. OpenAI 검사(moderation)와 함께 쓰는 1차 필터라, 애매하면 통과시키고(오탐 방지) 확실한 것만 막는다.
@@ -222,10 +223,10 @@ function isOutputClean(text: string): boolean {
 	return !hasProfanity(text) && !containsAny(text, OUTPUT_ONLY_WORDS) && !containsAny(text, SERVICE_BANNED_WORDS);
 }
 
-/** AI 가 만든 문구를 보여줘도 되는지 */
-export function isCopyTextAllowed(text: string): boolean {
+/** 문구를 보여줘도 되는지. AI 문구는 말투별 상한(MAX_LENGTH_BY_TONE)을 넘긴다. */
+export function isCopyTextAllowed(text: string, maxLength: number = DEFAULT_MAX_COPY_LENGTH): boolean {
 	const trimmed = text.trim();
-	if (trimmed.length === 0 || [...trimmed].length > MAX_COPY_LENGTH) return false;
+	if (trimmed.length === 0 || [...trimmed].length > maxLength) return false;
 	return isOutputClean(trimmed);
 }
 

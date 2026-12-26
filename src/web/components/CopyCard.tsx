@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { type ChatMemeId, isChatMeme } from "../../copy/chatMemes.ts";
 import { MAX_COPY_LENGTH } from "../../copy/limits.ts";
 import { NOTE_MAX_LENGTH } from "../../shared/check.ts";
 import styles from "./CopyCard.module.css";
@@ -36,8 +37,8 @@ type BodyProps = {
 	judgeDate: string;
 	text: string;
 	note?: string | null;
-	/** 짤 칸(위, 아래 글자). 없으면 짤 칸을 그리지 않는다 */
-	meme?: { top: string; bottom: string };
+	/** 짤 칸(위, 아래 글자). 없으면 짤 칸을 그리지 않는다. 문자 화면 짤이면 말풍선으로 그린다 */
+	meme?: { memeId?: string; top: string; bottom: string };
 	titleId?: string;
 };
 
@@ -73,7 +74,7 @@ function CopyCardWords({ title, titleId, meme, text, note }: { title: string } &
 			<h2 id={titleId} className={styles.title}>
 				{title}
 			</h2>
-			{meme && <MemeSlot top={meme.top} bottom={meme.bottom} />}
+			{meme && (isChatMeme(meme.memeId) ? <ChatSlot id={meme.memeId} top={meme.top} bottom={meme.bottom} /> : <MemeSlot top={meme.top} bottom={meme.bottom} />)}
 			<CopyCardText text={text} note={note} />
 		</>
 	);
@@ -120,6 +121,29 @@ export function CopyCard({ goal, fill = false, kind, judgeDate, ...words }: Prop
 			</div>
 			<p className={styles.goal}>{goal}</p>
 		</CopyCardFrame>
+	);
+}
+
+/** 누가 보낸 문자인지와 시각. 번복 문자는 마감(새벽 4시) 직전 1분 차이다 */
+const CHAT: Record<ChatMemeId, { from: "them" | "me"; times: readonly [string, string] }> = {
+	"chat-no-reply": { from: "them", times: ["오후 11:58", "오후 11:59"] },
+	"chat-changed-mind": { from: "me", times: ["오전 3:58", "오전 3:59"] },
+};
+
+/** 문자 화면 짤: 말풍선 두 개 */
+function ChatSlot({ id, top, bottom }: { id: ChatMemeId; top: string; bottom: string }) {
+	const { from, times } = CHAT[id];
+	return (
+		<div className={`${styles.chat} ${from === "me" ? styles.chatMine : ""}`}>
+			{[top, bottom].map((line, i) => (
+				<div key={i} className={styles.chatRow}>
+					<span className={styles.bubble}>{line}</span>
+					<span className={styles.chatTime} aria-hidden="true">
+						{times[i]}
+					</span>
+				</div>
+			))}
+		</div>
 	);
 }
 

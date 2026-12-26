@@ -21,20 +21,22 @@ export function Landing() {
 			</header>
 			<div className={styles.hero}>
 				<Candle level={2} pop={0} />
-				<div className={styles.badge}>{over ? "올해 챌린지 끝" : `2026년 남은 ${left}일`}</div>
+				<div className={styles.badge}>{over ? "올해 챌린지 끝" : `2027년까지 D-${left}`}</div>
 				<h1 className={styles.title}>
-					다 울었니?
+					다 놀았니?
 					<br />
 					이제 <span className={styles.em}>할 일</span>을 하자
 				</h1>
 				<p className={styles.lead}>
-					어차피 장기는 못 하잖아.
+					2026년을 낭비한 것 같다고요?
+					<br />
 					{!over && (
 						<>
+							당신에겐 아직 시간이 있습니다.
 							<br />
-							2026년 남은 {left}일, 지금 들어와도 안 늦음.
 						</>
 					)}
+					목표 달성한 기록을 저장하고 리포트로 보여드려요.
 				</p>
 			</div>
 			<ScreenFooter>

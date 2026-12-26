@@ -81,7 +81,7 @@ export function fetchYesterdayCopy(judgeDate: string): Promise<CopyView | null> 
 }
 
 /** 짤 자막을 카드 칸 형태로(둘 다 비면 없음) */
-export function memeOf(c: CopyView): { top: string; bottom: string } | undefined {
+export function memeOf(c: Pick<CopyView, "meme">): { memeId: string; top: string; bottom: string } | undefined {
 	if (!c.meme || (!c.meme.top && !c.meme.bottom)) return undefined;
-	return { top: c.meme.top ?? "", bottom: c.meme.bottom ?? "" };
+	return { memeId: c.meme.memeId, top: c.meme.top ?? "", bottom: c.meme.bottom ?? "" };
 }

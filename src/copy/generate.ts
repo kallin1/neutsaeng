@@ -2,16 +2,15 @@
 
 import { pickFallback } from "./fallback.ts";
 import { isInputAllowed, isNameAllowed } from "./filter.ts";
-import { callOpenAI, PREGEN_TIMEOUT_MS, REALTIME_REASONING_EFFORT, REALTIME_TIMEOUT_MS } from "./openai.ts";
+import { callOpenAI, PREGEN_TIMEOUT_MS, REALTIME_REASONING_EFFORT, REALTIME_TEMPERATURE, REALTIME_TIMEOUT_MS } from "./openai.ts";
 import { parseCopyItem, PREGEN_SCHEMA, REALTIME_SCHEMA } from "./output.ts";
-import { buildPregenPrompt, buildRealtimePrompt, pickPraiseStyle } from "./prompt.ts";
+import { buildPregenPrompt, buildRealtimePrompt, pickTone, praiseStyleOf } from "./prompt.ts";
 import type {
 	CopyDeps,
 	CopyKind,
 	CopyResult,
 	CopyText,
 	FallbackReason,
-	PraiseStyle,
 	PregenCopyInput,
 	PregenCopyResult,
 	RealtimeCopyInput,
@@ -28,13 +27,17 @@ export async function generatePregenCopies(input: PregenCopyInput, deps: CopyDep
 		return { ok: false, reason: "input_blocked", aiCalls: 0 };
 	}
 
-	const res = await callOpenAI(buildPregenPrompt(input, deps.memes), PREGEN_SCHEMA, deps, PREGEN_TIMEOUT_MS);
+	// 말투마다 길이 상한이 달라 여기서 정해 프롬프트와 출력 검사에 같이 쓴다.
+	const tones = { praise: pickTone("praise"), roast: pickTone("roast") };
+	const res = await callOpenAI(buildPregenPrompt(input, tones, deps.memes), PREGEN_SCHEMA, deps, {
+		timeoutMs: PREGEN_TIMEOUT_MS,
+	});
 	if (!res.ok) return { ok: false, reason: res.reason, aiCalls: 1 };
 	if (typeof res.json !== "object" || res.json === null) return { ok: false, reason: "bad_output", aiCalls: 1 };
 
 	const { praise, roast } = res.json as Record<string, unknown>;
-	const praiseItem = parseCopyItem(praise, deps.memes);
-	const roastItem = parseCopyItem(roast, deps.memes);
+	const praiseItem = parseCopyItem(praise, tones.praise, deps.memes);
+	const roastItem = parseCopyItem(roast, tones.roast, deps.memes);
 	if (!praiseItem || !roastItem) return { ok: false, reason: "bad_output", aiCalls: 1 };
 	return { ok: true, praise: praiseItem, roast: roastItem, aiCalls: 1 };
 }
@@ -51,25 +54,18 @@ export async function generateRealtimeCopy(input: RealtimeCopyInput, deps: CopyD
 		return { copy: fallbackFor(input, "input_blocked"), aiCalls: 0 };
 	}
 
-	// 스타일을 여기서 정해 프롬프트와 결과에 같이 싣는다(무엇으로 만들었는지 저장해 확인할 수 있게).
-	const style = praiseStyleFor(input);
-	const res = await callOpenAI(
-		buildRealtimePrompt(style ? { ...input, style } : input, deps.memes),
-		REALTIME_SCHEMA,
-		deps,
-		REALTIME_TIMEOUT_MS,
-		REALTIME_REASONING_EFFORT,
-	);
+	// 말투를 여기서 정해 프롬프트·출력 검사에 쓰고, 스타일은 결과에도 싣는다(무엇으로 만들었는지 저장해 확인할 수 있게).
+	const tone = input.tone ?? pickTone(input.kind, Math.random, input.kind === "praise" ? input.style : undefined);
+	const style = praiseStyleOf(input, tone);
+	const res = await callOpenAI(buildRealtimePrompt(input, tone, deps.memes), REALTIME_SCHEMA, deps, {
+		timeoutMs: REALTIME_TIMEOUT_MS,
+		reasoningEffort: REALTIME_REASONING_EFFORT,
+		temperature: REALTIME_TEMPERATURE,
+	});
 	if (!res.ok) return { copy: fallbackFor(input, res.reason), aiCalls: 1 };
-	const item = parseCopyItem(res.json, deps.memes);
+	const item = parseCopyItem(res.json, tone, deps.memes);
 	if (!item) return { copy: fallbackFor(input, "bad_output"), aiCalls: 1 };
 	return { copy: { ...item, kind: input.kind, source: "ai", ...(style ? { style } : {}) }, aiCalls: 1 };
-}
-
-/** 한 줄 기록이 있는 칭찬만 스타일이 있다. 정해 둔 게 없으면 비율대로 고른다. */
-function praiseStyleFor(input: RealtimeCopyInput): PraiseStyle | undefined {
-	if (input.kind !== "praise" || !input.note?.trim()) return undefined;
-	return input.style ?? pickPraiseStyle();
 }
 
 /** 실시간 실패 시: 사전 생성 문구가 있으면 그것, 없으면 공용 문구 */

@@ -39,6 +39,14 @@
   --line-cream: #E2DACB;   /* 크림 카드 위 시작 전 칸 */
   --dashed-cream: #B9B3A6; /* 크림 카드 위 남은 칸 점선 */
 
+  /* ── 색: 내 계정 촛불 그림(이름마다 하나) ── */
+  --profile-1: #FF5A1F;
+  --profile-2: #F59E0B;
+  --profile-3: #16A34A;
+  --profile-4: #0EA5E9;
+  --profile-5: #8B5CF6;
+  --profile-6: #EC4899;
+
   /* ── 소셜 로그인 버튼 ───────────────────── */
   --kakao: #FEE500;
   --kakao-text: #191919;              /* 카카오색 배지 글자(로그인 버튼 아님) */

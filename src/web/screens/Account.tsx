@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useRevalidator, useRouteLoaderData } from "react-router";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
+import { CandleAvatar } from "../components/CandleAvatar.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
 import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { TextField } from "../components/TextField.tsx";
@@ -67,9 +68,7 @@ export function Account() {
 
 			<section className={styles.profileCard}>
 				<div className={styles.profile}>
-					<span className={styles.avatar} aria-hidden="true">
-						{name.slice(0, 1)}
-					</span>
+					<CandleAvatar name={name} />
 					<div className={styles.profileText}>
 						<div className={styles.name}>{name}</div>
 						{session && (
