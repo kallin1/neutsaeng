@@ -5,9 +5,9 @@ import { Candle } from "../components/Candle.tsx";
 import { fetchGoal } from "../goal.ts";
 import styles from "./Start.module.css";
 
-/** 묻고 답하는 줄("6", "6주?")은 읽을 틈을 두고, 이어 세는 숫자는 그보다 빠르게 나온다 */
+/** 묻고 답하는 줄("6", "6주?")은 읽을 틈을 두고, 이어 세는 숫자는 그보다 조금 빠르게 나온다 */
 const LINE_MS = 900;
-const COUNT_MS = 550;
+const COUNT_MS = 850;
 /** 촛불이 붙고 홈으로 넘어가기까지. Start.module.css 의 ignite 길이와 같다 */
 const FLAME_MS = 1400;
 
