@@ -25,12 +25,19 @@
 
 .small span {
 	display: block;
-	padding: 8px 12px;
-	border-radius: var(--radius-pill);
-	background: var(--accent-soft);
+	padding: 9px 13px;
+	border-radius: 10px;
+	background: var(--accent);
+	box-shadow: 0 2px 6px rgba(255, 90, 31, 0.28);
 	font-size: var(--fs-caption);
 	font-weight: 700;
-	color: var(--accent);
+	color: var(--on-accent);
+	transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.small:active span {
+	transform: translateY(1px);
+	box-shadow: none;
 }
 
 .small:disabled {
