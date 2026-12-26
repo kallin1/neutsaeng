@@ -5,13 +5,13 @@
 **다 놀았니? 이제 할 일을 하자.**
 
 12월 31일까지 목표 하나를 매일 체크하는 연말 챌린지<br>
-해내면 AI가 과하게 칭찬하고, 안 하면 AI가 돌려 까요.
+해내면 AI가 과하게 칭찬하고, 실패하면 AI가 돌려 까요.
 
 **[서비스 바로 가기 →](https://neutsaeng.conoz.workers.dev)**
 
 <img src="docs/images/promo-goal.webp" width="32%" alt="다 놀았니? 이제 할 일을 하자. 목표 하나를 매일 체크하는 홈 화면">
 <img src="docs/images/promo-praise.webp" width="32%" alt="해내면 칭찬이 쏟아져요. 칭찬 카드가 열린 화면">
-<img src="docs/images/promo-roast.webp" width="32%" alt="안 하면 돌려 까요. 돌려까기 카드가 열린 화면">
+<img src="docs/images/promo-roast.webp" width="32%" alt="실패하면 돌려 까요. 돌려까기 카드가 열린 화면">
 
 </div>
 
@@ -54,7 +54,7 @@
 
 ### 3. AI 돌려까기
 
-새벽 4시까지 체크하지 않으면 다음에 들어왔을 때 돌려까기 카드가 기다려요. 상처 주는 말 대신 하루 쉰 운동화와 덤벨의 사연을 전해요.
+실패 버튼을 누르면 돌려까기 카드가 바로 도착해요. 새벽 4시까지 아무것도 누르지 않아도 다음에 들어왔을 때 카드가 기다려요. 상처 주는 말 대신 하루 쉰 운동화와 덤벨의 사연을 전해요.
 
 <table>
   <tr>
