@@ -78,10 +78,16 @@ export function accountAfter(result: MeResult, previous: AccountView | null): Ac
 }
 
 let knownAccount: AccountView | null = null;
+let lastCheckBroken = false;
+
+/** 마지막 로그인 확인이 서버·네트워크 문제로 끝났는지. 로그인이 풀린 것과 안내가 다르다 */
+export const isServerUnreachable = (): boolean => lastCheckBroken;
 
 /** session loader 용. 받은 값을 기억해 두고 다음 일시적 오류 때 쓴다. */
 export async function loadAccount(): Promise<AccountView | null> {
-	knownAccount = accountAfter(await fetchMe(), knownAccount);
+	const result = await fetchMe();
+	lastCheckBroken = !result.ok && result.error !== "unauthorized";
+	knownAccount = accountAfter(result, knownAccount);
 	return knownAccount;
 }
 

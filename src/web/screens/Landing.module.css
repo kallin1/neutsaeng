@@ -13,7 +13,7 @@
 	font-family: var(--font-mono);
 	font-size: 11px;
 	font-weight: 800;
-	color: var(--accent);
+	color: var(--warn);
 	letter-spacing: 0.04em;
 }
 
@@ -29,7 +29,7 @@
 
 .badge {
 	background: var(--accent-soft);
-	color: var(--accent);
+	color: var(--warn);
 	border-radius: var(--radius-pill);
 	padding: 5px 12px;
 	font-family: var(--font-mono);

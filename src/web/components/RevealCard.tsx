@@ -30,10 +30,8 @@ export type RevealCardHandle = { closeAgain: () => void };
 
 /** 카드 가장자리에 반짝이는 별 */
 type Sparkle = { x: number; y: number; size: number; color: string; delay: number };
-/** 움직임 줄이기에서 컨페티·박수 대신 제자리에 잠깐 보이는 조각. clap 이면 박수 이모지, 아니면 종이 */
-type StillPiece = { left: number; top: number; rot: number; dur: number; delay: number; color: string; clap: boolean };
-/** effect: 움직임 줄이기용 제자리 조각, claps: 돌려까기 박수가 날아가는 중 */
-type Burst = { id: number; sparkles: Sparkle[]; effect: StillPiece[]; claps: boolean };
+/** claps: 돌려까기 박수가 날아가는 중 */
+type Burst = { id: number; sparkles: Sparkle[]; claps: boolean };
 
 const LABEL: Record<CopyKind, string> = { praise: "칭찬 도착", roast: "돌려까기 도착" };
 /** 돌려까기는 축하가 아니라서 이름을 달리한다 */
@@ -41,11 +39,6 @@ const REPLAY: Record<CopyKind, string> = { praise: "다시 축하받기", roast:
 const SPARKLES = 10;
 const SPARKLE_COLORS = ["var(--accent)", "var(--pink)", "var(--sub)"];
 const EDGE_BAND_PX = 16;
-const STILL_PAPERS = 50;
-const STILL_CLAPS = 12;
-const PAPER_COLORS = ["var(--accent)", "var(--pink)", "var(--orange)", "var(--sub)"];
-/** 가장 늦은 제자리 조각(지연 500ms + 1.8초)이 사라진 뒤 지운다 */
-const STILL_LIFETIME_MS = 2500;
 /** 뒤집기가 반쯤 지나 앞면이 보일 때 효과를 낸다 */
 const REVEAL_EFFECT_DELAY_MS = 200;
 
@@ -73,17 +66,15 @@ export function RevealCard({ kind, ready, revealed, onReveal, children, controls
 
 	function playEffect() {
 		const root = rootRef.current;
-		if (!root) return;
+		// 움직임 줄이기를 켰으면 흔들림도 반짝이도 없이 문구만 연다
+		if (!root || prefersReducedMotion()) return;
 		const { width, height } = root.getBoundingClientRect();
 		const praise = kind === "praise";
-		const reduced = prefersReducedMotion();
 		setBurst((b) => ({
 			id: (b?.id ?? 0) + 1,
 			sparkles: praise ? edgeSparkles(width, height) : [],
-			effect: !reduced ? [] : praise ? stillPapers() : stillClaps(),
-			claps: !praise && !reduced,
+			claps: !praise,
 		}));
-		if (reduced) return;
 		if (praise) void fireConfetti(REVEAL_EFFECT_DELAY_MS);
 		root.animate(praise ? POP : THUD, { duration: praise ? 360 : 420, delay: REVEAL_EFFECT_DELAY_MS, easing: "ease-out" });
 	}
@@ -108,9 +99,8 @@ export function RevealCard({ kind, ready, revealed, onReveal, children, controls
 	}, [kind, ready, open]);
 
 	useEffect(() => {
-		if (!burst || (burst.effect.length === 0 && !burst.claps)) return;
-		const lifetime = burst.claps ? CLAP_RAIN_MS : STILL_LIFETIME_MS;
-		const timer = window.setTimeout(() => setBurst((b) => b && { ...b, effect: [], claps: false }), lifetime);
+		if (!burst?.claps) return;
+		const timer = window.setTimeout(() => setBurst((b) => b && { ...b, claps: false }), CLAP_RAIN_MS);
 		return () => window.clearTimeout(timer);
 	}, [burst]);
 
@@ -132,8 +122,6 @@ export function RevealCard({ kind, ready, revealed, onReveal, children, controls
 		styles[kind],
 		open ? styles.open : "",
 		ready && !open ? styles.shaking : "",
-		// 같은 애니메이션을 다시 시작하려면 이름이 바뀌어야 해서 둘을 번갈아 쓴다
-		burst && kind === "roast" ? (burst.id % 2 ? styles.stampFlashA : styles.stampFlashB) : "",
 	].join(" ");
 	return (
 		<div className={`${styles.wrap} ${fill ? styles.fill : ""}`}>
@@ -168,31 +156,6 @@ export function RevealCard({ kind, ready, revealed, onReveal, children, controls
 				)}
 			</div>
 			{controls && <RevealControls kind={kind} canReplay={open} onReplay={closeAgain} />}
-			{burst &&
-				burst.effect.length > 0 &&
-				createPortal(
-					<div key={burst.id} className={styles.stillLayer} aria-hidden="true">
-						{burst.effect.map((p, i) => (
-							<span
-								key={i}
-								className={p.clap ? styles.clap : styles.paper}
-								style={
-									{
-										"--left": `${p.left}%`,
-										"--top": `${p.top}%`,
-										"--rot": `${p.rot}deg`,
-										"--dur": `${p.dur}ms`,
-										"--delay": `${p.delay}ms`,
-										"--color": p.color,
-									} as CSSProperties
-								}
-							>
-								{p.clap && "👏"}
-							</span>
-						))}
-					</div>,
-					document.body,
-				)}
 			{burst?.claps && createPortal(<ClapRain key={burst.id} delay={REVEAL_EFFECT_DELAY_MS} />, document.body)}
 		</div>
 	);
@@ -260,31 +223,6 @@ function edgeSparkles(width: number, height: number): Sparkle[] {
 			delay: REVEAL_EFFECT_DELAY_MS + Math.random() * 300,
 		};
 	});
-}
-
-function stillPapers(): StillPiece[] {
-	return Array.from({ length: STILL_PAPERS }, () => ({
-		left: Math.random() * 100,
-		top: Math.random() * 90,
-		rot: spread() * 720,
-		dur: 1200 + Math.random() * 600,
-		delay: REVEAL_EFFECT_DELAY_MS + Math.random() * 300,
-		color: pick(PAPER_COLORS),
-		clap: false,
-	}));
-}
-
-/** 박수는 화면 아래쪽에만 둔다 */
-function stillClaps(): StillPiece[] {
-	return Array.from({ length: STILL_CLAPS }, () => ({
-		left: 5 + Math.random() * 85,
-		top: 55 + Math.random() * 35,
-		rot: spread() * 25,
-		dur: 1200 + Math.random() * 600,
-		delay: REVEAL_EFFECT_DELAY_MS + Math.random() * 300,
-		color: "",
-		clap: true,
-	}));
 }
 
 const POP: Keyframe[] = [{ transform: "scale(1)" }, { transform: "scale(1.04)" }, { transform: "scale(1)" }];

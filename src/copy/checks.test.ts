@@ -3,6 +3,46 @@ import { TONE_EXAMPLES } from "./examples.ts";
 import { FALLBACK_COPIES } from "./fallback.ts";
 import { MAX_COPY_LENGTH, MAX_LENGTH_BY_TONE } from "./limits.ts";
 import { isCaptionAllowed, isCopyTextAllowed, isDangerousGoal, isInputAllowed, isNameAllowed } from "./filter.ts";
+import { MASKED, maskPersonalInfo, noteForAi } from "./mask.ts";
+
+describe("noteForAi", () => {
+	it("다루지 않는 주제가 분명한 기록은 보내지 않는다", () => {
+		for (const s of ["부모님 이혼하고 처음 통화", "예수님 말씀 읽음", "전라도 사투리 놀림받음", "대통령 때문에 열받음", "여자라서 무시당함", " ", undefined]) {
+			expect(noteForAi(s), s).toBeNull();
+		}
+	});
+
+	it("평범한 기록은 그대로, 번호는 가려서 보낸다", () => {
+		for (const s of ["엄마랑 공원 3바퀴", "절에서 산책", "암벽등반 1시간", "보수 공사 구경하며 뜀"]) expect(noteForAi(s), s).toBe(s);
+		expect(noteForAi("010-1234-5678로 전화")).toBe(`${MASKED}로 전화`);
+	});
+});
+
+describe("maskPersonalInfo", () => {
+	it("전화번호·이메일·주민번호·계좌·카드·비밀번호·동호수를 가린다", () => {
+		const cases = [
+			["010-1234-5678로 전화함", "로 전화함"],
+			["01012345678 저장", " 저장"],
+			["010 1234 5678 저장", " 저장"],
+			["990101-1234567 외움", " 외움"],
+			["110-123-456789 정리", " 정리"],
+			["1234-5678-9012-3456", ""],
+			["kim.a+b@test.co.kr 으로 메일", " 으로 메일"],
+			["우동 101동 1203호 청소", "우동 | 청소"],
+			["우리집 비번 4821 바꿈", "우리집 비번 | 바꿈"],
+		] as const;
+		for (const [from, rest] of cases) {
+			const expected = rest.includes("|") ? rest.replace("|", MASKED) : `${MASKED}${rest}`;
+			expect(maskPersonalInfo(from), from).toBe(expected);
+		}
+	});
+
+	it("운동 기록 같은 평범한 숫자는 그대로 둔다", () => {
+		for (const s of ["공원 3바퀴, 5.2km", "10-20-30회 3세트", "스쿼트 100개 하고 14층 걸어 올라감", "12-26 새벽 1시 30분", "10 20 30 플랭크", "1동 헬스장"]) {
+			expect(maskPersonalInfo(s), s).toBe(s);
+		}
+	});
+});
 import { readModeration, readOutputText } from "./openai.ts";
 import { resultComment } from "./result.ts";
 

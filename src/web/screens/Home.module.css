@@ -236,7 +236,7 @@
 }
 
 .noteInput::placeholder {
-	color: var(--text-faint);
+	color: var(--text-muted);
 }
 
 .ctaBtn {
