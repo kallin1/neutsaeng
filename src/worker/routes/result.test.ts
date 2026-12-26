@@ -118,7 +118,7 @@ describe("GET /api/result", () => {
 				comment: resultComment(3, 3),
 				betCounts: { success: 2, fail: 1 },
 				correctBets: 2,
-				correctNames: [],
+				supporterNames: [],
 			},
 		});
 	});
@@ -144,7 +144,7 @@ describe("GET /api/result", () => {
 		expect((body.days as { result: string }[]).map((d) => d.result)).toEqual(["success", "fail", "fail", "success"]);
 	});
 
-	it("성공하면 맞힌 친구 이름을 먼저 건 순으로 3명까지, 틀린 친구·탈퇴한 친구·다른 사람에게 건 친구는 뺀다", async () => {
+	it("성공에 건 친구 이름을 먼저 건 순으로 3명까지, 실패에 건 친구·탈퇴한 친구·다른 사람에게 건 친구는 뺀다", async () => {
 		const u = await newUser();
 		const other = await newUser();
 		addGoal(u, "매일 기타", "2026-12-31");
@@ -158,25 +158,26 @@ describe("GET /api/result", () => {
 		await addBet(u, "셋째", "success", 5);
 		await addBet(u, "넷째", "success", 6);
 		addResult(u, 1, 1, 5, 1);
-		expect((await result(u)).body).toMatchObject({ correctBets: 5, correctNames: ["첫째", "둘째", "셋째"] });
+		expect((await result(u)).body).toMatchObject({ correctBets: 5, supporterNames: ["첫째", "둘째", "셋째"] });
 	});
 
-	it("목표를 고치기 전에 건 친구는 맞힌 친구에서 뺀다", async () => {
+	it("목표를 고치기 전에 건 친구는 이름에서 뺀다", async () => {
 		const u = await newUser();
 		addGoal(u, "매일 기타", "2026-12-31");
 		db.sql.prepare("UPDATE goals SET edited_at = 1 WHERE user_id = ?").run(u);
 		await addBet(u, "예전", "success", 1, 0);
 		await addBet(u, "지금", "success", 2, 1);
 		addResult(u, 1, 1, 1, 0);
-		expect((await result(u)).body).toMatchObject({ correctNames: ["지금"] });
+		expect((await result(u)).body).toMatchObject({ supporterNames: ["지금"] });
 	});
 
-	it("실패하면 실패를 맞힌 친구 이름을 주지 않는다", async () => {
+	it("실패해도 성공에 걸어 준 친구 이름만 준다", async () => {
 		const u = await newUser();
 		addGoal(u, "매일 기타", "2026-12-31");
 		await addBet(u, "지훈", "fail", 1);
-		addResult(u, 0, 1, 0, 1);
-		expect((await result(u)).body).toMatchObject({ correctBets: 1, correctNames: [] });
+		await addBet(u, "수아", "success", 2);
+		addResult(u, 0, 1, 1, 1);
+		expect((await result(u)).body).toMatchObject({ correctBets: 1, supporterNames: ["수아"] });
 	});
 
 	it("다른 사용자의 목표·기록·결과가 섞이지 않는다", async () => {

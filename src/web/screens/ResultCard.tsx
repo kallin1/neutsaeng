@@ -5,7 +5,7 @@ import { Candle } from "../components/Candle.tsx";
 import { ShareImageActions } from "../components/ShareImageActions.tsx";
 import { flameOf } from "../flame.ts";
 import { monthDay } from "../format.ts";
-import { correctBetsText, correctFriendsText, fetchResult } from "../result.ts";
+import { correctBetsText, fetchResult, supportersLine } from "../result.ts";
 import { loadAccount } from "../session.ts";
 import { needsExternalBrowser } from "../shareApi.ts";
 import { CardPreview } from "./CardPreview.tsx";
@@ -69,7 +69,7 @@ export function ResultCard() {
 	const { goal, startDate, endDate, successDays, joinedDays, days, comment } = source.result;
 	const { name } = source;
 	const correctBets = correctBetsText(source.result);
-	const correctFriends = correctFriendsText(source.result);
+	const supporters = supportersLine(source.result);
 	const flame = flameOf(successDays, joinedDays, true);
 
 	return (
@@ -113,9 +113,9 @@ export function ResultCard() {
 				</div>
 			</div>
 			{/* 친구 이름이 공유 이미지로 퍼지지 않게 찍는 범위 밖에 둔다 */}
-			{correctFriends && (
+			{supporters && (
 				<p className={styles.friends}>
-					<span aria-hidden="true">🎯</span> {correctFriends}
+					<span aria-hidden="true">{supporters.emoji}</span> {supporters.text}
 				</p>
 			)}
 			<ShareImageActions

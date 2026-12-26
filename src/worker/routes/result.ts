@@ -6,7 +6,7 @@
 
 import { resultComment } from "../../copy/result.ts";
 import { addDays, judgeDateOf, SEASON_LAST_DAY } from "../../shared/day.ts";
-import { CORRECT_NAMES_LIMIT, type ResultDay, type ResultView } from "../../shared/result.ts";
+import { SUPPORTER_NAMES_LIMIT, type ResultDay, type ResultView } from "../../shared/result.ts";
 import { isSeasonSuccess } from "../../shared/season.ts";
 import type { AppEnv } from "../env.ts";
 import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
@@ -45,7 +45,7 @@ export async function handleResult(request: Request, env: AppEnv, now = new Date
 				 WHERE b.owner_id = ? AND b.pick = 'success' AND b.goal_round = ${CURRENT_GOAL_ROUND}
 				 ORDER BY b.updated_at LIMIT ?`,
 			)
-			.bind(userId, CORRECT_NAMES_LIMIT),
+			.bind(userId, SUPPORTER_NAMES_LIMIT),
 	]);
 
 	const row = rows<GoalResultRow>(goal)[0];
@@ -76,8 +76,8 @@ export async function handleResult(request: Request, env: AppEnv, now = new Date
 		comment: resultComment(successDays, joinedDays),
 		betCounts,
 		correctBets: success ? betCounts.success : betCounts.fail,
-		// 실패를 맞힌 친구를 짚어 주면 놀리는 것처럼 보여 성공했을 때만 준다
-		correctNames: success ? rows<{ display_name: string }>(names).map((r) => r.display_name) : [],
+		// 실패를 맞힌 친구를 짚어 주면 놀리는 것처럼 보여, 결과와 상관없이 성공에 건 친구만 준다
+		supporterNames: rows<{ display_name: string }>(names).map((r) => r.display_name),
 	});
 }
 

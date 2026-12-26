@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SeasonResult } from "../shared/result.ts";
-import { correctBetsText, correctFriendsText } from "./result.ts";
+import { correctBetsText, supportersLine } from "./result.ts";
 
-function seasonResult(success: boolean, betCounts: SeasonResult["betCounts"], correctNames: string[] = []): SeasonResult {
+function seasonResult(success: boolean, betCounts: SeasonResult["betCounts"], supporterNames: string[] = []): SeasonResult {
 	return {
 		goal: "매일 기타",
 		startDate: "2026-12-29",
@@ -14,7 +14,7 @@ function seasonResult(success: boolean, betCounts: SeasonResult["betCounts"], co
 		comment: "",
 		betCounts,
 		correctBets: success ? betCounts.success : betCounts.fail,
-		correctNames,
+		supporterNames,
 	};
 }
 
@@ -32,8 +32,8 @@ describe("correctBetsText", () => {
 	});
 });
 
-describe("correctFriendsText", () => {
-	const text = (count: number, names: string[], success = true) => correctFriendsText(seasonResult(success, { success: count, fail: 0 }, names));
+describe("supportersLine", () => {
+	const text = (count: number, names: string[], success = true) => supportersLine(seasonResult(success, { success: count, fail: 1 }, names))?.text;
 
 	it("이름을 늘어놓고 나머지는 외 N명", () => {
 		expect(text(1, ["지훈"])).toBe("지훈 님이 맞혔어요");
@@ -45,8 +45,13 @@ describe("correctFriendsText", () => {
 		expect(text(3, ["가나다라마바사아자차", "카타파하가나다라마바", "민호"])).toBe("가나다라마바사아자차 외 2명이 맞혔어요");
 	});
 
-	it("실패했거나 이름을 아는 친구가 없으면 없다", () => {
-		expect(text(2, ["지훈"], false)).toBeNull();
-		expect(text(2, [])).toBeNull();
+	it("실패했으면 믿어 준 친구로 부른다", () => {
+		expect(text(1, ["지훈"], false)).toBe("지훈 님이 끝까지 믿어 줬어요");
+		expect(text(5, ["지훈", "수아", "민호"], false)).toBe("지훈, 수아, 민호 외 2명이 끝까지 믿어 줬어요");
+	});
+
+	it("이름을 아는 친구가 없으면 없다", () => {
+		expect(text(2, [])).toBeUndefined();
+		expect(text(0, [], false)).toBeUndefined();
 	});
 });
