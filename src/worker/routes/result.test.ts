@@ -45,6 +45,15 @@ function addResult(userId: string, successDays: number, joinedDays: number, bets
 		.run(userId, successDays, joinedDays, betsSuccess, betsFail);
 }
 
+async function addBet(ownerId: string, name: string, pick: "success" | "fail", at: number, round = 0): Promise<string> {
+	const bettor = await newUser();
+	db.sql.prepare("UPDATE users SET display_name = ? WHERE id = ?").run(name, bettor);
+	db.sql
+		.prepare("INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+		.run(ownerId, bettor, round, pick, at, at);
+	return bettor;
+}
+
 async function result(userId: string | null, now = AFTER) {
 	const headers: HeadersInit = {};
 	if (userId) headers.cookie = (await issueSession(env(), userId, now)).map((c) => c.split(";")[0]).join("; ");
@@ -109,6 +118,7 @@ describe("GET /api/result", () => {
 				comment: resultComment(3, 3),
 				betCounts: { success: 2, fail: 1 },
 				correctBets: 2,
+				correctNames: [],
 			},
 		});
 	});
@@ -132,6 +142,41 @@ describe("GET /api/result", () => {
 			correctBets: 1,
 		});
 		expect((body.days as { result: string }[]).map((d) => d.result)).toEqual(["success", "fail", "fail", "success"]);
+	});
+
+	it("성공하면 맞힌 친구 이름을 먼저 건 순으로 3명까지, 틀린 친구·탈퇴한 친구·다른 사람에게 건 친구는 뺀다", async () => {
+		const u = await newUser();
+		const other = await newUser();
+		addGoal(u, "매일 기타", "2026-12-31");
+		addGoal(other, "매일 달리기", "2026-12-31");
+		await addBet(u, "둘째", "success", 2);
+		await addBet(u, "첫째", "success", 1);
+		await addBet(u, "틀림", "fail", 3);
+		await addBet(other, "남의친구", "success", 1);
+		const left = await addBet(u, "탈퇴", "success", 4);
+		db.sql.prepare("UPDATE bets SET bettor_id = NULL WHERE bettor_id = ?").run(left);
+		await addBet(u, "셋째", "success", 5);
+		await addBet(u, "넷째", "success", 6);
+		addResult(u, 1, 1, 5, 1);
+		expect((await result(u)).body).toMatchObject({ correctBets: 5, correctNames: ["첫째", "둘째", "셋째"] });
+	});
+
+	it("목표를 고치기 전에 건 친구는 맞힌 친구에서 뺀다", async () => {
+		const u = await newUser();
+		addGoal(u, "매일 기타", "2026-12-31");
+		db.sql.prepare("UPDATE goals SET edited_at = 1 WHERE user_id = ?").run(u);
+		await addBet(u, "예전", "success", 1, 0);
+		await addBet(u, "지금", "success", 2, 1);
+		addResult(u, 1, 1, 1, 0);
+		expect((await result(u)).body).toMatchObject({ correctNames: ["지금"] });
+	});
+
+	it("실패하면 실패를 맞힌 친구 이름을 주지 않는다", async () => {
+		const u = await newUser();
+		addGoal(u, "매일 기타", "2026-12-31");
+		await addBet(u, "지훈", "fail", 1);
+		addResult(u, 0, 1, 0, 1);
+		expect((await result(u)).body).toMatchObject({ correctBets: 1, correctNames: [] });
 	});
 
 	it("다른 사용자의 목표·기록·결과가 섞이지 않는다", async () => {

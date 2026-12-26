@@ -147,7 +147,7 @@ describe("OpenAI 응답 읽기", () => {
 
 describe("resultComment", () => {
 	it("하루만 빠진 성공은 한 해를 마무리하는 말", () => {
-		expect(resultComment(9, 10)).toBe("하루 쉬어 갔어도 끝까지 왔네요. 2026년, 멋지게 마무리했어요.");
+		expect(resultComment(9, 10)).toBe("하루 쉬어 갔어도 끝까지 왔네요.\n2026년, 멋지게 마무리했어요.");
 	});
 
 	it("빠진 날 없음: 짧은 참여와 긴 참여를 나눈다", () => {
@@ -160,6 +160,16 @@ describe("resultComment", () => {
 		expect(resultComment(5, 10)).toContain("절반은 해냈어요");
 		expect(resultComment(1, 2)).toContain("절반은 해냈어요");
 		expect(resultComment(3, 10)).toContain("0이 아니라는 게");
+	});
+
+	it("두 문장을 한 줄씩, 두 줄로 나눈다", () => {
+		for (let joined = 1; joined <= 10; joined++) {
+			for (let s = 0; s <= joined; s++) {
+				const lines = resultComment(s, joined).split("\n");
+				expect(lines).toHaveLength(2);
+				for (const line of lines) expect(line.length).toBeLessThanOrEqual(25);
+			}
+		}
 	});
 
 	it("총평도 60자 이하이고 출력 검사를 통과한다", () => {

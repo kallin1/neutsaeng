@@ -6,9 +6,10 @@
 
 import { resultComment } from "../../copy/result.ts";
 import { addDays, judgeDateOf, SEASON_LAST_DAY } from "../../shared/day.ts";
-import type { ResultDay, ResultView } from "../../shared/result.ts";
+import { CORRECT_NAMES_LIMIT, type ResultDay, type ResultView } from "../../shared/result.ts";
 import { isSeasonSuccess } from "../../shared/season.ts";
 import type { AppEnv } from "../env.ts";
+import { CURRENT_GOAL_ROUND } from "../goal-round.ts";
 import { json } from "../http.ts";
 import { getSessionUserId } from "../session.ts";
 
@@ -28,7 +29,7 @@ export async function handleResult(request: Request, env: AppEnv, now = new Date
 
 	const db = env.DB;
 	// 1/1 04:00 에 몰리는 요청이라 1번 왕복으로 다 읽는다.
-	const [goal, judgments, checks] = await db.batch<unknown>([
+	const [goal, judgments, checks, names] = await db.batch<unknown>([
 		db
 			.prepare(
 				`SELECT g.text, g.start_date, g.end_date, r.success_days, r.joined_days, r.bets_success, r.bets_fail
@@ -38,6 +39,13 @@ export async function handleResult(request: Request, env: AppEnv, now = new Date
 			.bind(userId),
 		db.prepare("SELECT judge_date, success FROM judgments WHERE user_id = ?").bind(userId),
 		db.prepare("SELECT judge_date, note FROM checks WHERE user_id = ?").bind(userId),
+		db
+			.prepare(
+				`SELECT u.display_name FROM bets b JOIN goals g ON g.user_id = b.owner_id JOIN users u ON u.id = b.bettor_id
+				 WHERE b.owner_id = ? AND b.pick = 'success' AND b.goal_round = ${CURRENT_GOAL_ROUND}
+				 ORDER BY b.updated_at LIMIT ?`,
+			)
+			.bind(userId, CORRECT_NAMES_LIMIT),
 	]);
 
 	const row = rows<GoalResultRow>(goal)[0];
@@ -68,6 +76,8 @@ export async function handleResult(request: Request, env: AppEnv, now = new Date
 		comment: resultComment(successDays, joinedDays),
 		betCounts,
 		correctBets: success ? betCounts.success : betCounts.fail,
+		// 실패를 맞힌 친구를 짚어 주면 놀리는 것처럼 보여 성공했을 때만 준다
+		correctNames: success ? rows<{ display_name: string }>(names).map((r) => r.display_name) : [],
 	});
 }
 
