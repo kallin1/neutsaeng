@@ -16,16 +16,26 @@
 	color: var(--text-sub);
 }
 
-.list {
+/* 공유 실패 안내는 줄 아래로 넘어간다 */
+.row {
 	display: flex;
-	flex-direction: column;
-	gap: var(--gap);
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--gap-sm);
 }
 
-.row {
+.row + .row {
+	border-top: var(--border);
+}
+
+.open {
+	flex: 1;
+	min-width: 0;
+	min-height: 68px;
 	display: flex;
 	align-items: center;
 	gap: var(--gap);
+	color: var(--text);
 }
 
 .info {
@@ -33,126 +43,54 @@
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 3px;
 }
 
 .nameRow {
 	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	gap: var(--gap-sm);
+	align-items: baseline;
+	gap: 6px;
 }
 
 .name {
+	min-width: 0;
 	font-size: var(--fs-body);
 	font-weight: 700;
-}
-
-.chip {
-	flex: none;
-	border: var(--border);
-	border-radius: var(--radius-pill);
-	padding: 1px 8px;
-	font-size: 11px;
-	font-weight: 700;
-}
-
-.white {
-	background: var(--white);
-}
-
-.pink {
-	border-color: var(--pink-soft);
-	background: var(--pink-soft);
-	color: var(--pink-deep);
-}
-
-.orange {
-	border-color: var(--orange-soft);
-	background: var(--orange-soft);
-	color: var(--orange-deep);
-}
-
-.goalRow {
-	display: flex;
-	align-items: center;
-	gap: var(--gap-sm);
-}
-
-.goal {
-	flex: 1;
-	min-width: 0;
-	font-size: var(--fs-caption);
-	color: var(--text-on-cream);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-.dots {
+.status {
 	flex: none;
-	display: flex;
-	gap: 3px;
+	font-size: var(--fs-note);
+	font-weight: 600;
 }
 
-.dot {
-	width: 8px;
-	height: 8px;
-	border-radius: 3px;
-	border: var(--border);
+.white {
+	color: var(--text-muted);
 }
 
-.dot.success {
-	border-color: var(--pink);
-	background: var(--pink);
+.pink {
+	color: var(--pink-deep);
 }
 
-.dot.fail {
-	border-color: var(--orange);
-	background: var(--orange);
+.orange {
+	color: var(--orange-deep);
 }
 
-.dot.today {
-	border-color: var(--accent);
-	background: var(--accent);
-}
-
-.dot.left {
-	background: var(--white);
-}
-
-.dot.before {
-	border-color: var(--dashed-cream);
-	background: var(--dashed-cream);
-}
-
-.betOpen {
-	min-height: 44px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-family: var(--font-body);
-	background: var(--accent);
-	color: var(--on-accent);
-	border-radius: 10px;
+.goal {
 	font-size: var(--fs-body-sm);
-	font-weight: 700;
-	cursor: pointer;
+	color: var(--text-sub);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
-.hidden {
-	font-size: var(--fs-caption);
-	color: var(--text-on-cream);
-}
-
-.theirBet {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	margin-top: 4px;
-	font-size: var(--fs-caption);
-	font-weight: 700;
-	color: var(--text-on-cream);
+.arrow {
+	flex: none;
+	font-size: 20px;
+	color: var(--text-muted);
 }
 
 .notice {
