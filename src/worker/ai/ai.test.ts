@@ -252,6 +252,29 @@ describe("getCopy", () => {
 		expect(await getAiUsed(db.d1, TODAY)).toBe(2);
 	});
 
+	it("사전 생성과 실시간 모두 그 사람이 그날 전에 본 문구만 최근 것부터 셋을 넣는다", async () => {
+		addUser("u");
+		addUser("other");
+		const add = db.sql.prepare(
+			"INSERT INTO copies (user_id, judge_date, kind, text, image_id, meme_top, meme_bottom, created_at) VALUES (?, ?, 'praise', ?, ?, ?, ?, 0)",
+		);
+		for (const day of ["20", "21", "22"]) add.run("u", `2026-12-${day}`, `문구${day}`, null, null, null);
+		add.run("u", "2026-12-23", "문구23", "praise-cry", "위", "아래");
+		add.run("other", "2026-12-23", "남의 문구", null, null, null);
+		const recentOf = (d: ReturnType<typeof deps>) =>
+			d.fetch.mock.calls.map((c) => JSON.parse(JSON.parse((c as unknown as [string, RequestInit])[1].body as string).input.at(-1).content).recentCopies);
+		const mine = ["위 / 아래 / 문구23", "문구22", "문구21"];
+
+		const pregen = deps(async () => pregenOk());
+		await runPregen(pregen);
+		expect(recentOf(pregen)).toEqual(expect.arrayContaining([mine, ["남의 문구"]]));
+
+		addCheck("u", TODAY, "손가락 아픔");
+		const realtime = deps(async () => aiBody({ text: "새 문구", meme: null }));
+		await getCopy(realtime, "u", TODAY);
+		expect(recentOf(realtime)).toEqual([mine]);
+	});
+
 	it("AI 칭찬의 스타일을 저장하고, 다시 열면 저장된 스타일까지 그대로 돌려준다", async () => {
 		addUser("u");
 		addCheck("u", TODAY, "손가락 아픔");

@@ -1,7 +1,8 @@
 import { isChatMeme } from "./chatMemes.ts";
+import { isPraiseMeme } from "./praiseMemes.ts";
 import { isCaptionAllowed, isCopyTextAllowed } from "./filter.ts";
 import { MAX_LENGTH_BY_TONE } from "./limits.ts";
-import type { CopyText, CopyTone, MemeOption } from "./types.ts";
+import type { CopyKind, CopyText, CopyTone, MemeOption } from "./types.ts";
 
 /** 문구 하나의 JSON 스키마(structured outputs strict: 모든 키 required, 선택값은 null) */
 const COPY_ITEM_SCHEMA = {
@@ -43,13 +44,13 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
  * AI 가 준 문구 하나를 검사해 CopyText 로 바꾼다. 문구가 검사에 걸리면 undefined.
  * 짤은 목록에 없는 id 이거나 자막이 검사에 걸리면 짤만 빼고 문구는 살린다.
  */
-export function parseCopyItem(value: unknown, tone: CopyTone, memes?: readonly MemeOption[]): CopyText | undefined {
+export function parseCopyItem(value: unknown, kind: CopyKind, tone: CopyTone, memes?: readonly MemeOption[]): CopyText | undefined {
 	if (!isRecord(value) || typeof value.text !== "string") return undefined;
 	const text = tone === "naruto" ? cutOff(value.text.trim(), MAX_LENGTH_BY_TONE.naruto) : value.text.trim();
 	if (!isCopyTextAllowed(text, MAX_LENGTH_BY_TONE[tone])) return undefined;
 	if (tone === "chat") {
 		// 말풍선이 없으면 한마디만 남아 뜻이 통하지 않으므로 문구도 버린다.
-		const chat = parseMeme(value.meme, isChatMeme);
+		const chat = parseMeme(value.meme, kind === "praise" ? isPraiseMeme : isChatMeme);
 		return chat?.top && chat.bottom ? { text, meme: chat } : undefined;
 	}
 	const meme = parseMeme(value.meme, (id) => memes?.some((m) => m.id === id) ?? false);
