@@ -23,7 +23,7 @@ export async function handleCards(request: Request, env: AppEnv, now = new Date(
 		db.prepare("SELECT judge_date, success FROM judgments WHERE user_id = ?").bind(userId),
 		db
 			.prepare(
-				`SELECT judge_date, kind, text, image_id, meme_top, meme_bottom, source, reason, style
+				`SELECT judge_date, kind, text, image_id, meme_top, meme_bottom, source, reason, style, opened
 				 FROM copies WHERE user_id = ? ORDER BY judge_date DESC`,
 			)
 			.bind(userId),
@@ -36,7 +36,7 @@ export async function handleCards(request: Request, env: AppEnv, now = new Date(
 	if (!goalRow) return json({ ok: true, today, startDate: null, goalText: null, cards: [], pendingRoast: null } satisfies CardsView & { ok: true });
 
 	const notes = new Map(rows<{ judge_date: string; note: string | null }>(checks).map((c) => [c.judge_date, c.note]));
-	const copyRows = rows<CopyDbRow & { judge_date: string }>(copies).filter(
+	const copyRows = rows<CopyDbRow & { judge_date: string; opened: number }>(copies).filter(
 		(c) => c.judge_date >= goalRow.start_date && c.judge_date <= goalRow.end_date,
 	);
 	const results = dayResultsOf({
@@ -55,6 +55,7 @@ export async function handleCards(request: Request, env: AppEnv, now = new Date(
 			judgeDate: c.judge_date,
 			copy: toCopyResult(c),
 			note: c.kind === "praise" ? (notes.get(c.judge_date) ?? null) : null,
+			opened: c.opened === 1,
 		})),
 		pendingRoast: results[yesterday] === "fail" && !copyRows.some((c) => c.judge_date === yesterday) ? yesterday : null,
 	};

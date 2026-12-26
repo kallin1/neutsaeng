@@ -1,6 +1,7 @@
 import type { AppEnv } from "../env.ts";
 import { forbidden, isReadOnlyMethod, isSameOrigin, notFound } from "../http.ts";
 import { handleBetsOnMe, handlePlaceBet } from "./bets.ts";
+import { handleOpenCard } from "./card-open.ts";
 import { handleCards } from "./cards.ts";
 import { handleCheck } from "./check.ts";
 import { handleClientError } from "./client-error.ts";
@@ -35,8 +36,9 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 홈 데이터(세션 사용자)
 	if (url.pathname === "/api/home" && request.method === "GET") return handleHome(request, _env);
 
-	// 받은 카드 목록(세션 사용자)
+	// 받은 카드 목록, 카드를 열었다는 기록(세션 사용자)
 	if (url.pathname === "/api/cards" && request.method === "GET") return handleCards(request, _env);
+	if (url.pathname === "/api/cards/open" && request.method === "POST") return handleOpenCard(request, _env);
 
 	// 목표 조회·등록·수정(세션 사용자)
 	if (url.pathname === "/api/goal" && ["GET", "POST", "PUT"].includes(request.method)) return handleGoal(request, _env);
@@ -72,6 +74,7 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 완료: GET /api/me — 표시 이름·제공자·가입일(routes/me.ts)
 	// 완료: GET /api/home — 목표, 오늘 체크, 저장된 오늘 칭찬, 기록판, 어제 결과와 카드, 베팅 수, 내 공유 링크 ID(routes/home.ts). AI 는 부르지 않는다.
 	// 완료: GET /api/cards — 지금 목표 문구, 받은 카드 목록, 어제 돌려까기가 아직 없으면 그 판정일(routes/cards.ts). AI 는 부르지 않는다.
+	// 완료: POST /api/cards/open — 카드를 열었다고 남김(routes/card-open.ts). 다른 브라우저의 홈에서 다시 뜨지 않게 한다.
 	// 완료: PATCH  /api/me             이름 변경(routes/me.ts) — 1~10자, 욕 금지
 	// 목표
 	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.

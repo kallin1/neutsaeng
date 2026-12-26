@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { useNavigate } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
 import { daysBetween } from "../../shared/day.ts";
-import { fetchCards, historyCardsOf, type HistoryCard } from "../cards.ts";
+import { fetchCards, historyCardsOf, saveCardOpened, type HistoryCard } from "../cards.ts";
 import { DRAG_START_PX, dragTargetIndex } from "../carousel.ts";
 import { CopyCard } from "../components/CopyCard.tsx";
 import { OutlineButton } from "../components/OutlineButton.tsx";
@@ -11,7 +11,7 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
 import { fetchYesterdayCopy, memeOf } from "../copyApi.ts";
 import { monthDayWeekday } from "../format.ts";
-import { isRevealed, markRevealed } from "../reveal.ts";
+import { isRevealed } from "../reveal.ts";
 import { useToLogin } from "../useToLogin.ts";
 import styles from "./History.module.css";
 
@@ -54,7 +54,7 @@ export function History() {
 			const cards = historyCardsOf(r.view);
 			setSource({ kind: "ready", startDate, goalText, cards });
 			setIndex(Math.max(0, cards.length - 1));
-			setRevealed(new Set(cards.filter((c) => isRevealed(c.kind, c.judgeDate)).map(keyOf)));
+			setRevealed(new Set(cards.filter((c) => c.opened || isRevealed(c.kind, c.judgeDate)).map(keyOf)));
 			const pending = r.view.pendingRoast;
 			if (!pending) return;
 			// 사전 생성 → 없으면 생성 → 실패면 공용 문구
@@ -199,7 +199,7 @@ export function History() {
 											ready={!loading}
 											revealed={revealed.has(key)}
 											onReveal={() => {
-												markRevealed(c.kind, c.judgeDate);
+												saveCardOpened(c.kind, c.judgeDate);
 												setRevealed((s) => new Set(s).add(key));
 											}}
 											controls={false}
