@@ -200,65 +200,25 @@ npm run deploy
 
 ## 폴더 구조
 
-<details>
-<summary>펼쳐 보기</summary>
-
 ```
-AGENTS.md                  작업 규칙 (CLAUDE.md 는 이 파일을 불러온다)
-cloudflare.config.ts       Worker 설정 (이름, D1, cron, 변수·비밀값, assets 라우팅, observability)
-vite.config.ts             React + Cloudflare 플러그인
-index.html                 웹앱 진입 HTML
 src/
-  web/                     React 웹앱
-    screens/               화면 (시안 design/*.dc.html 과 1:1, 가입 화면 Join·개인정보처리방침 Privacy 는 시안 없음)
-    components/            공용 UI (고정 상단 바 TopBar, 가운데 모달 틀 Popup, 칭찬과 실패 카드 CopyCard, 베팅 표시 BetParts, 카드 공개 RevealCard, 돌려까기 박수 ClapRain 포함)
-    me.ts home.ts goal.ts check.ts copyApi.ts shareApi.ts bet.ts friends.ts result.ts cards.ts session.ts login.ts
-                           API 호출 (화면에서 fetch 를 직접 하지 않는다)
-    reveal.ts sound.ts     카드를 연 판정일·소리 끄기 기기 저장, 효과음 재생 시작
-    confetti.ts revealSound.ts
-                           칭찬 컨페티·효과음 재생 (처음 쓸 때 받는다)
-    useStopReveal.ts       화면을 벗어나면 카드 효과와 소리 정지
-    homeCard.ts dayCard.ts cardImage.ts askFriends.ts
-                           홈 카드 고르기, 공유할 일일 카드, 공유 카드 PNG(공유 화면에서만 받는다), 내 공유 링크 보내기
-    back.ts                상단 바의 뒤로 버튼이 갈 곳
-    returnPath.ts pendingPick.ts tabOnce.ts useToLogin.ts
-                           로그인 뒤 보던 화면으로 돌아가기, 고른 쪽 되돌리기, 둘이 쓰는 탭 저장(10분, 한 번), 로그인 화면으로 보내기
-    assets/sounds/         효과음 파일과 출처(CREDITS.md)
-    mock.ts                시안 예시 데이터(짤 카드 미리보기만)
-    styles/                tokens.css, global.css
-  worker/
-    index.ts               Worker 진입점 (fetch + scheduled), 모든 응답에 보안 헤더(http.ts SECURITY_HEADERS)
-    routes/                api.ts(/api/* 분기), auth, me, home, cards, goal, check, copy, result, share, bets, friends, reveals, health, client-error
-    session.ts cookie.ts oauth.ts accounts.ts token-crypto.ts join-cookie.ts
-    rate-limit.ts          요청 수 제한(IP·계정·체크·베팅, 기준 수치는 cloudflare.config.ts 의 RL_*)
-                           카카오·구글 로그인, 세션, 가입(이름·나이 확인 전까지 가입 쿠키), 탈퇴 시 연결 해제
-    goal-round.ts          지금 목표 회차 SQL 식(베팅·공유·친구·문구가 같이 쓴다)
-    og.ts                  /s/:id 공유 링크 OG 메타
-    scheduled.ts           cron 분기: 판정 확정, 문구 사전 생성, 감시
-    judge.ts               판정 확정 SQL(어제 성공·실패, 12/31엔 시즌 결과)
-    ai/                    문구 생성 연결(사전 생성, 조회 시점 생성, 저장)
-    monitor/ metrics.ts alert.ts
-                           감시 지표·알림 (docs/monitoring.md)
-  copy/                    문구 생성 모듈 (플랫폼 코드 import 금지)
-  shared/                  웹·Worker 공용 순수 함수와 타입 (day.ts 판정일, season, goal, me, home, cards, share, bet, friends, result)
-public/_headers            정적 파일(화면) 응답 보안 헤더: iframe 금지, nosniff, Referrer-Policy, HSTS. 글꼴 캐시
-public/fonts/              직접 제공하는 글꼴과 라이선스(OFL). 파일을 바꾸면 폴더 이름의 버전도 바꾼다
-migrations/                D1 스키마 (0001~)
-scripts/d1-migrate.mjs     D1 마이그레이션 래퍼
-scripts/usage-report.mjs   이용 현황 보고서(D1 읽기 전용, docs/usage-analytics.md)
-design/                    화면 시안(.dc.html)과 tokens.css
-docs/                      status.md(진행 상황·남은 작업), monitoring.md, usage-analytics.md, README.md(문서 링크), images/(README 이미지)
-.github/workflows/ci.yml   push(main)·PR: npm ci → typecheck → test
-.dev.vars.example          로컬 비밀값 이름 목록
-.claude/agents/            개발용 에이전트 정의 (파일 하나 = 에이전트 하나)
-  worker-api.md            Worker API·인증·cron
-  web-ui.md                React 웹앱
-  copy-writer.md           문구 생성 모듈
-  db-migration.md          D1 스키마·마이그레이션
-  reviewer.md              커밋 전 리뷰 (읽기 전용)
+  web/                  React 웹앱
+    screens/            화면
+    components/         공용 UI
+  worker/               Cloudflare Worker
+    routes/             API
+    ai/                 문구 생성 연결·저장
+    monitor/            감시·알림
+  copy/                 AI 문구 생성 모듈
+  shared/               웹·Worker 공용 함수와 타입
+migrations/             D1 스키마
+scripts/                마이그레이션, 이용 현황 보고서
+design/                 화면 시안
+docs/                   문서
+cloudflare.config.ts    Worker 설정
 ```
 
-</details>
+폴더별 역할과 규칙은 [AGENTS.md](AGENTS.md)에 있다.
 
 ## 판정일 규칙
 
