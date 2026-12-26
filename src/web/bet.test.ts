@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betLabel } from "../shared/bet.ts";
+import { betPhrase } from "../shared/bet.ts";
 import { BET_RULE_CHANGED_AT, betDeadlineDayNumber, betDeadlineNotice, betDeadlineText, betErrorMessage, betPercents, betRuleText, betSummary, bettorsTitle, betsOnMeTitle, isBetBeforeRuleChange } from "./bet.ts";
 
 describe("betDeadlineText", () => {
@@ -17,9 +17,9 @@ describe("betDeadlineDayNumber", () => {
 });
 
 describe("betRuleText", () => {
-	it("2/3를 올림한 날부터", () => {
-		expect(betRuleText(5)).toBe("5일 중 4일부터 2/3 이상");
-		expect(betRuleText(6)).toBe("6일 중 4일부터 2/3 이상");
+	it("2/3를 올림한 날 수", () => {
+		expect(betRuleText(5)).toBe("참여일의 2/3 기준 - 5일 중 4일");
+		expect(betRuleText(6)).toBe("참여일의 2/3 기준 - 6일 중 4일");
 	});
 });
 
@@ -56,20 +56,25 @@ describe("betsOnMeTitle", () => {
 describe("betSummary", () => {
 	const text = (success: number, fail: number) => {
 		const s = betSummary({ success, fail });
-		return s && s.before + betLabel(s.pick) + s.after;
+		return s && s.before + s.count + s.middle + betPhrase(s.pick, 6) + s.after;
 	};
 	it("양쪽 다 있으면 미만이 더 많아도 이상 쪽을 말한다", () => {
-		expect(text(2, 1)).toBe("3명 중 2명이 2/3 이상에 걸었어요");
-		expect(text(1, 2)).toBe("3명 중 1명이 2/3 이상에 걸었어요");
-		expect(text(1, 1)).toBe("2명 중 1명이 2/3 이상에 걸었어요");
+		expect(text(2, 1)).toBe("3명 중 2명이 4일 이상 한다에 걸었어요");
+		expect(text(1, 2)).toBe("3명 중 1명이 4일 이상 한다에 걸었어요");
+		expect(text(1, 1)).toBe("2명 중 1명이 4일 이상 한다에 걸었어요");
+	});
+	it("강조할 사람 수는 전체가 아니라 말하는 쪽", () => {
+		expect(betSummary({ success: 2, fail: 1 })?.count).toBe("2명");
+		expect(betSummary({ success: 0, fail: 3 })?.count).toBe("3명");
+		expect(betSummary({ success: 0, fail: 1 })?.count).toBe("1명");
 	});
 	it("한쪽만 있으면 모두", () => {
-		expect(text(3, 0)).toBe("3명 모두 2/3 이상에 걸었어요");
-		expect(text(0, 3)).toBe("3명 모두 2/3 미만에 걸었어요");
+		expect(text(3, 0)).toBe("3명 모두 4일 이상 한다에 걸었어요");
+		expect(text(0, 3)).toBe("3명 모두 4일 이상은 못\u00a0한다에 걸었어요");
 	});
 	it("1명뿐이면 '모두'를 쓰지 않는다", () => {
-		expect(text(1, 0)).toBe("1명이 2/3 이상에 걸었어요");
-		expect(text(0, 1)).toBe("1명이 2/3 미만에 걸었어요");
+		expect(text(1, 0)).toBe("1명이 4일 이상 한다에 걸었어요");
+		expect(text(0, 1)).toBe("1명이 4일 이상은 못\u00a0한다에 걸었어요");
 	});
 	it("아무도 안 걸었으면 없다", () => {
 		expect(text(0, 0)).toBeNull();
