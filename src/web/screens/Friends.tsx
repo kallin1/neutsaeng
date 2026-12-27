@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { betLabel } from "../../shared/bet.ts";
+import { joinedDaysOf } from "../../shared/goal.ts";
 import type { FriendsView, FriendView } from "../../shared/friends.ts";
 import { CandleAvatar } from "../components/CandleAvatar.tsx";
 import { Card } from "../components/Card.tsx";
@@ -69,6 +70,7 @@ export function Friends() {
 /** 이름, 오늘 완료 표시, 목표, 내가 건 쪽만 보이고 기록은 눌러서 본다. 나에게 건 쪽은 홈의 친구들의 베팅에 있다. canShare: 내 목표가 있고 이 친구가 아직 못 볼 때 */
 function FriendRow({ friend: f, canShare }: { friend: FriendView; canShare: boolean }) {
 	const goal = f.visible;
+	const myBet = goal?.myBet && betLabel(goal.myBet, joinedDaysOf(goal.goal));
 	const body = (
 		<>
 			<CandleAvatar name={f.displayName} size="sm" />
@@ -83,9 +85,9 @@ function FriendRow({ friend: f, canShare }: { friend: FriendView; canShare: bool
 				</span>
 				<span className={styles.goal}>{goal ? goal.goal.text : "아직 목표를 공유하지 않았어요"}</span>
 			</span>
-			{goal?.myBet && (
-				<span className={`${styles.bet} ${goal.myBet === "success" ? styles.pink : styles.orange}`} role="img" aria-label={`내 베팅 ${betLabel(goal.myBet)}`}>
-					{betLabel(goal.myBet)}
+			{myBet && (
+				<span className={`${styles.bet} ${goal.myBet === "success" ? styles.pink : styles.orange}`} role="img" aria-label={`내 베팅 ${myBet}`}>
+					{myBet}
 				</span>
 			)}
 		</>

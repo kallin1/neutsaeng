@@ -5,7 +5,7 @@ import type { AppEnv } from "../env.ts";
 import { issueSession } from "../session.ts";
 import { isBetOpen } from "../../shared/bet.ts";
 import { addDays, SEASON_LAST_DAY } from "../../shared/day.ts";
-import { goalPeriodFrom } from "../../shared/goal.ts";
+import { editedGoalPeriodFrom, goalPeriodFrom } from "../../shared/goal.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { BETS_ON_ME_LIMIT, handleBetsOnMe, handlePlaceBet } from "./bets.ts";
 import { handleGoal } from "./goal.ts";
@@ -201,9 +201,9 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 	const failToday = (u: string, d: string) => db.sql.prepare("INSERT INTO day_fails (user_id, judge_date, failed_at) VALUES (?, ?, 1)").run(u, d);
 	const noonOf = (d: string) => kst(`${d}T12:00:00`);
 
-	async function startedOn(startDate: string) {
+	async function startedOn(startDate: string, periodFrom = goalPeriodFrom) {
 		const o = await owner();
-		const period = goalPeriodFrom(startDate)!;
+		const period = periodFrom(startDate)!;
 		db.sql
 			.prepare("UPDATE goals SET start_date = ?, bet_deadline_date = ? WHERE user_id = ?")
 			.run(startDate, period.betDeadlineDate, o.userId);
@@ -212,9 +212,12 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 
 	it("참여 2~9일의 모든 경우에서 저장 SQL 과 isBetOpen 의 답이 같다", async () => {
 		const seen = { open: 0, closed: 0 };
-		for (let days = 2; days <= 9; days++) {
+		const registered = [2, 3, 4, 5, 6, 7, 8, 9].map((days) => ({ days, periodFrom: goalPeriodFrom }));
+		// 고친 목표의 마감일은 참여 2~3일일 때만 다르다
+		const edited = [2, 3].map((days) => ({ days, periodFrom: editedGoalPeriodFrom }));
+		for (const { days, periodFrom } of [...registered, ...edited]) {
 			const start = addDays(SEASON_LAST_DAY, 1 - days);
-			const deadline = goalPeriodFrom(start)!.betDeadlineDate!;
+			const deadline = periodFrom(start)!.betDeadlineDate!;
 			// 마감일 다음 날까지 본다
 			for (let past = 0; addDays(start, past - 1) <= deadline; past++) {
 				const today = addDays(start, past);
@@ -224,7 +227,7 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 						// 새벽 4시부터 판정 cron 이 돌기 전까지는 어제 판정이 없다
 						for (const yesterdayJudged of past === 0 ? [true] : [true, false]) {
 							db.sql.exec("DELETE FROM users");
-							const o = await startedOn(start);
+							const o = await startedOn(start, periodFrom);
 							const bettor = await user();
 							// 고치기 전 기록이 있어도 세지 않는다
 							check(o.userId, addDays(start, -1));
@@ -275,6 +278,16 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 		);
 		expect(res.status).toBe(200);
 		expect((await bet()).status).toBe(200);
+	});
+
+	it("마감일이 12/31 이면 1/1 03:59:59 까지 걸 수 있고, 04:00:00 부터는 닫힌다", async () => {
+		const o = await startedOn("2026-12-30", editedGoalPeriodFrom);
+		check(o.userId, "2026-12-30");
+		const bettor = await user();
+		const at = (t: string, pick: string) => place(bettor, { shareId: o.shareId, pick }, kst(t));
+		expect((await at("2027-01-01T03:59:59", "success")).status).toBe(200);
+		expect((await at("2027-01-01T04:00:00", "fail")).body).toEqual({ ok: false, error: "bet_closed" });
+		expect(betRows()).toMatchObject([{ pick: "success" }]);
 	});
 
 	it("새벽 4시 경계: 03:59:59 의 실패는 그날 몫이고, 04:00:00 부터는 전날 체크가 없으면 실패로 센다", async () => {

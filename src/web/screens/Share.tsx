@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { boardStartOf } from "../../shared/day.ts";
-import { BET_RATE, betLabel, isBetOpen, type BetPick } from "../../shared/bet.ts";
+import { BET_RATE, betPhrase, isBetOpen, type BetPick } from "../../shared/bet.ts";
 import { joinedDaysOf } from "../../shared/goal.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { useAskFriends } from "../askFriends.ts";
@@ -157,11 +157,12 @@ function AboutPopup({ onClose }: { onClose: () => void }) {
 	return (
 		<Popup title="늦생이 뭔데?" onClose={onClose}>
 			<p className={styles.aboutLead}>
-				올해의 남은 날 동안 갓생을 살아보기 위한 연말 챌린지입니다. 매일 결과에 따라 AI의 리뷰가 담긴 카드를 확인할 수 있습니다.
+				'늦생'은 올해의 남은 날 동안 갓생을 살아보기 위한 연말 챌린지입니다. 친구들과의 예측, AI의 응원과 함께 짧은 갓생에 도전해 보세요.
 			</p>
 			<ul className={styles.about}>
 				<li>목표 하나를 정하고, 했는지 매일 체크해요</li>
-				<li>{`친구들은 내가 참여한 날의 ${BET_RATE} 이상 해낼지 미만일지 걸어요`}</li>
+				<li>그날의 챌린지 결과를 AI가 리뷰해 줘요</li>
+				<li>친구들은 내가 얼마나 해낼지 걸어요</li>
 			</ul>
 		</Popup>
 	);
@@ -198,12 +199,13 @@ function isShareBetOpen(share: ShareView): boolean {
 function OwnerBets({ shareId, share }: { shareId: string; share: ShareView }) {
 	const askFriends = useAskFriends(share.goal, shareId);
 	const { betCounts: counts, betDeadlineDate } = share;
-	if (betDeadlineDate === null || !isShareBetOpen(share)) return <BetClosed counts={counts} />;
+	const joinedDays = joinedDaysOf(share.goal);
+	if (betDeadlineDate === null || !isShareBetOpen(share)) return <BetClosed joinedDays={joinedDays} counts={counts} />;
 
 	return (
 		<>
 			<BetBox label="지금 베팅" title={bettorsTitle(counts, true)} sub={`${betDeadlineText(betDeadlineDate)} 마감`}>
-				<BetCards counts={counts} />
+				<BetCards joinedDays={joinedDays} counts={counts} />
 			</BetBox>
 			<ScreenFooter gap="sm">
 				<AskFriends {...askFriends} />
@@ -217,6 +219,7 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 	const [saved, setSaved] = useState(visit.myBet);
 	const [savedAt, setSavedAt] = useState(visit.myBetAt);
 	const [closed, setClosed] = useState(!isShareBetOpen(share));
+	const joinedDays = joinedDaysOf(share.goal);
 	const startDays = startDaysLeft(visit.viewer, share.daysLeft);
 	const shareGoal = visit.viewer === "hasGoal" && visit.shareTo && <ShareGoalButton userId={visit.shareTo} name={share.displayName} />;
 	const onStart = () => rememberShare({ shareId, name: share.displayName });
@@ -225,7 +228,7 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 	const changed = visit.goalChanged && !saved;
 	const ruleChanged = isBetBeforeRuleChange(savedAt);
 	if (closed || share.betDeadlineDate === null) {
-		return <BetClosed counts={counts} goalChanged={changed} ruleChanged={ruleChanged} startDaysLeft={startDays} onStart={onStart} shareGoal={shareGoal} />;
+		return <BetClosed joinedDays={joinedDays} counts={counts} goalChanged={changed} ruleChanged={ruleChanged} startDaysLeft={startDays} onStart={onStart} shareGoal={shareGoal} />;
 	}
 
 	const place = async (pick: BetPick): Promise<PlaceOutcome> => {
@@ -247,7 +250,7 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 	return (
 		<BetOpen
 			name={share.displayName}
-			joinedDays={joinedDaysOf(share.goal)}
+			joinedDays={joinedDays}
 			counts={counts}
 			saved={saved}
 			picked={picked}
@@ -330,7 +333,7 @@ function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, sh
 				label="베팅"
 				title={
 					settled ? (
-						`${betLabel(saved)}에 걸었어요!`
+						`${betPhrase(saved, joinedDays)}에 걸었어요!`
 					) : (
 						<>
 							{name}, <span className={styles.betQuestion}>{joinedDays}일 동안 얼마나 해낼까?</span>
@@ -340,7 +343,7 @@ function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, sh
 				sub={settled ? `지금까지 ${counts.success + counts.fail}명이 걸었어요` : betRuleText(joinedDays)}
 			>
 				<ChangedNotes goal={goalChanged} rule={ruleChanged} open />
-				<BetCards counts={counts} choice={{ pick, saved, disabled: busy, onPick: setPick }} />
+				<BetCards joinedDays={joinedDays} counts={counts} choice={{ pick, saved, disabled: busy, onPick: setPick }} />
 				{settled && <p className={styles.lockedText}>결과는 1/1에 확인하세요</p>}
 			</BetBox>
 
@@ -351,7 +354,7 @@ function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, sh
 					</p>
 				)}
 				{betBefore && saved === betBefore && pick !== saved && (
-					<div className={styles.note}>전에 {betLabel(betBefore)}에 걸었어요.</div>
+					<div className={styles.note}>전에 {betPhrase(betBefore, joinedDays)}에 걸었어요.</div>
 				)}
 				{pick && pick !== saved && (
 					<PrimaryButton size="md" onClick={() => void confirm()} disabled={busy}>
@@ -422,6 +425,7 @@ function ChangedNotes({ goal, rule, open }: { goal: boolean; rule: boolean; open
 }
 
 interface BetClosedProps {
+	joinedDays: number;
 	counts: BetCounts;
 	goalChanged?: boolean;
 	ruleChanged?: boolean;
@@ -431,12 +435,12 @@ interface BetClosedProps {
 	shareGoal?: ReactNode;
 }
 
-function BetClosed({ counts, goalChanged = false, ruleChanged = false, startDaysLeft = null, onStart, shareGoal }: BetClosedProps) {
+function BetClosed({ joinedDays, counts, goalChanged = false, ruleChanged = false, startDaysLeft = null, onStart, shareGoal }: BetClosedProps) {
 	return (
 		<>
 			<BetBox label="베팅 결과" title={bettorsTitle(counts, false)} sub="베팅이 마감됐어요. 1/1에 결과를 확인하세요.">
 				<ChangedNotes goal={goalChanged} rule={ruleChanged} open={false} />
-				<BetCards counts={counts} />
+				<BetCards joinedDays={joinedDays} counts={counts} />
 			</BetBox>
 			{shareGoal && <ScreenFooter gap="sm">{shareGoal}</ScreenFooter>}
 			{startDaysLeft !== null && (

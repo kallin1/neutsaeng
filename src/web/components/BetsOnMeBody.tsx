@@ -28,7 +28,7 @@ export function BetsOnMeBody({ source, today, goal, betOpen, asking }: Props) {
 	return (
 		<div>
 			<div className={styles.cards}>
-				<BetCards counts={counts} />
+				<BetCards joinedDays={goal.joinedDays} counts={counts} />
 			</div>
 
 			{source.kind === "loading" && <p className={styles.emptyText}>불러오는 중…</p>}
@@ -48,7 +48,8 @@ export function BetsOnMeBody({ source, today, goal, betOpen, asking }: Props) {
 								{/* 목표를 고치기 전에 건 베팅은 적중 계산에서 빠진다 */}
 								{b.goalChanged && <span className={styles.changed}>목표 바뀜</span>}
 							</span>
-							<BetPickChip pick={b.pick} />
+							{/* 고치기 전 목표의 참여 일수는 저장돼 있지 않다 */}
+							<BetPickChip pick={b.pick} joinedDays={b.goalChanged ? null : goal.joinedDays} />
 						</li>
 					))}
 				</ul>

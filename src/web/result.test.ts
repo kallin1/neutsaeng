@@ -20,7 +20,7 @@ function seasonResult(success: boolean, betCounts: SeasonResult["betCounts"], su
 
 describe("correctBetsText", () => {
 	it("2/3 이상이고 그쪽에 건 친구가 있으면 적중 수", () => {
-		expect(correctBetsText(seasonResult(true, { success: 3, fail: 1 }))).toBe("2/3 이상에 건 친구 3명 적중");
+		expect(correctBetsText(seasonResult(true, { success: 3, fail: 1 }))).toBe("내가 해낼 거라던 친구 3명 적중");
 	});
 
 	it("2/3 이상에 건 친구가 없으면 없다", () => {

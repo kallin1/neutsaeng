@@ -66,11 +66,11 @@
 
 ### 4. 친구 베팅
 
-링크 하나만 보내면 친구들이 내가 2/3 이상 해낼지 미만일지 걸어요. 마감 전까지는 마음을 바꿀 수도 있어요.
+링크 하나만 보내면 친구들이 내가 얼마나 해낼지 걸어요. 마감 전까지는 마음을 바꿀 수도 있어요.
 <table>
   <tr>
     <td align="center" width="33%"><img src="docs/images/share-page.webp" width="250" alt="친구의 목표 공유 페이지"><br><sub>공유 링크로 들어온 화면</sub></td>
-    <td align="center" width="33%"><img src="docs/images/bet-done.webp" width="250" alt="2/3 이상에 건 뒤의 화면"><br><sub>2/3 이상에 걸기</sub></td>
+    <td align="center" width="33%"><img src="docs/images/bet-done.webp" width="250" alt="4일 이상 한다에 건 뒤의 화면"><br><sub>4일 이상 한다에 걸기</sub></td>
     <td align="center" width="33%"><img src="docs/images/friends.webp" width="250" alt="오늘 완료와 내가 건 쪽이 보이는 친구 목록"><br><sub>친구 목록</sub></td>
   </tr>
 </table>

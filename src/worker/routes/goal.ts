@@ -1,11 +1,11 @@
 // GET /api/goal — 내 목표. 없으면 404.
 // POST /api/goal — 목표 등록. body { text }. 오늘 판정일부터 12/31까지, 베팅 마감일과 공유 링크를 함께 저장한다.
-// PUT /api/goal — 목표 수정. body { text }. 베팅 마감일까지 1번만. 고친 판정일부터 참여 기간과 베팅 마감일을 다시 정한다.
+// PUT /api/goal — 목표 수정. body { text }. 베팅 마감일까지 1번만. 고친 판정일부터 참여 기간과 베팅 마감일을 다시 정하고, 새 마감일이 고친 날이면 하루 늘린다.
 // 응답 { ok, goal: GoalView }. 실패하면 { ok: false, error } 와 상태 코드.
 
 import { isDangerousGoal } from "../../copy/index.ts";
 import { daysBetween, judgeDateOf } from "../../shared/day.ts";
-import { GOAL_MAX_LENGTH, goalPeriodFrom, type GoalView } from "../../shared/goal.ts";
+import { editedGoalPeriodFrom, GOAL_MAX_LENGTH, goalPeriodFrom, type GoalView } from "../../shared/goal.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
 import { recordShare } from "../metrics.ts";
@@ -73,7 +73,7 @@ async function registerGoal(env: AppEnv, userId: string, text: string, today: st
 
 async function editGoal(db: D1Database, userId: string, text: string, today: string, now: Date): Promise<Response> {
 	// 고친 목표는 오늘을 1일째로 다시 시작한다. 전 기록은 지우지 않고 시작일 앞이라 결과에서 빠진다.
-	const period = goalPeriodFrom(today);
+	const period = editedGoalPeriodFrom(today);
 	if (!period) return editRejection(db, userId, text, today);
 
 	const at = now.getTime();
