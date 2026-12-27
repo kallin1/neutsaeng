@@ -14,10 +14,12 @@ import { BetBar } from "../components/BetParts.tsx";
 import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
 import { ConfirmSheet } from "../components/ConfirmSheet.tsx";
+import { FirstSharePopup } from "../components/FirstSharePopup.tsx";
 import { hms, monthDay, seasonDday } from "../format.ts";
 import { saveCardOpened } from "../cards.ts";
 import { checkErrorMessage, saveCheck, saveFail } from "../check.ts";
 import { fetchTodayCopy, fetchYesterdayCopy, memeOf, type CopyView } from "../copyApi.ts";
+import { takeFirstShare } from "../firstShare.ts";
 import { flameOf } from "../flame.ts";
 import { fetchHome } from "../home.ts";
 import { cardKeyOf, homeCardOf, shouldAutoOpen, type HomeCard } from "../homeCard.ts";
@@ -63,6 +65,7 @@ export function Home() {
 	const shownCardKey = useRef<string | null>(null);
 	const reopenRef = useRef<HTMLButtonElement>(null);
 	const [betsOpen, setBetsOpen] = useState(false);
+	const [firstShareOpen, setFirstShareOpen] = useState(false);
 	const toLogin = useToLogin();
 	const askFriends = useAskFriends(source.kind === "ready" ? source.goal : null, source.kind === "ready" ? source.home.shareId : null);
 	// 직접 복사할 주소는 누른 버튼 쪽에만 보여준다
@@ -81,6 +84,7 @@ export function Home() {
 			const { home } = r;
 			if (!home.goal) return navigate("/goal", { replace: true });
 			setSource({ kind: "ready", home, goal: home.goal });
+			if (takeFirstShare()) setFirstShareOpen(true);
 			setYesterdayCopy(home.yesterday?.copy ?? null);
 			if (home.todayCheck) {
 				setToday({ done: true, failed: false, note: home.todayCheck.note ?? "" });
@@ -418,6 +422,19 @@ export function Home() {
 			>
 				새벽 4시 전이어도 오늘은 다시 성공으로 바꿀 수 없어요.
 			</ConfirmSheet>
+
+			{firstShareOpen && betOpen && goal.betDeadlineDate !== null && askFriends.ask && (
+				<FirstSharePopup
+					goal={goal}
+					betDeadlineDate={goal.betDeadlineDate}
+					// 복사 안내와 직접 복사할 주소는 홈에서 보여 준다
+					onShare={() => {
+						setFirstShareOpen(false);
+						askFrom("panel");
+					}}
+					onClose={() => setFirstShareOpen(false)}
+				/>
+			)}
 
 			{betsOpen && (
 				<BetsPopup
