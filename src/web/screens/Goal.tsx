@@ -6,6 +6,7 @@ import { Screen, ScreenFooter } from "../components/Screen.tsx";
 import { FieldHint, TextField } from "../components/TextField.tsx";
 import { BackButton, BarLogo, MenuButton, TopBar } from "../components/TopBar.tsx";
 import { fetchGoal, goalErrorMessage, saveGoal } from "../goal.ts";
+import { rememberFirstShare } from "../firstShare.ts";
 import { shareGoalWith } from "../friends.ts";
 import { forgetShare, pendingShare, type PendingShare } from "../pendingShare.ts";
 import { recordShareView } from "../shareApi.ts";
@@ -67,6 +68,7 @@ export function Goal() {
 			if (result.error === "unauthorized") return toLogin();
 			return setNotice(goalErrorMessage(result.error));
 		}
+		rememberFirstShare();
 		navigate("/start");
 	};
 
