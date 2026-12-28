@@ -38,7 +38,6 @@ interface OwnerRow {
 	text: string;
 	start_date: string;
 	end_date: string;
-	bet_deadline_date: string | null;
 }
 
 export async function handleGetShare(env: AppEnv, shareId: string, now = new Date()): Promise<Response> {
@@ -52,7 +51,7 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 	const [ownerRes, checksRes, judgmentsRes, betsRes, dayFailRes] = await db.batch<unknown>([
 		db
 			.prepare(
-				`SELECT u.display_name, g.text, g.start_date, g.end_date, g.bet_deadline_date
+				`SELECT u.display_name, g.text, g.start_date, g.end_date
 				 FROM share_links s JOIN users u ON u.id = s.user_id JOIN goals g ON g.user_id = s.user_id
 				 WHERE s.id = ?`,
 			)
@@ -76,7 +75,6 @@ export async function handleGetShare(env: AppEnv, shareId: string, now = new Dat
 		todayDone: checkDates.has(today),
 		todayFailed: !checkDates.has(today) && rows(dayFailRes).length > 0,
 		daysLeft: daysLeft(now),
-		betDeadlineDate: row.bet_deadline_date,
 		betCounts: betCountsOf(rows(betsRes)),
 	};
 	return json({ ok: true, ...view });

@@ -1,9 +1,9 @@
-// POST /api/bets — 공유 링크 주인의 지금 목표에 걸기, 마감 전이면 바꾸기, body { shareId, pick }
+// POST /api/bets — 공유 링크 주인의 지금 목표에 걸기, 결과가 정해지기 전이면 바꾸기, body { shareId, pick }
 //   - 정상: 200 { ok, ...PlacedBet }
 //   - 잘못된 요청: 400
 //   - 비로그인: 401
 //   - 자기 목표: 403
-//   - 베팅 기간 아님(마감 지남, 결과가 이미 정해짐, 참여 1일): 403
+//   - 베팅을 받지 않음(결과가 이미 정해짐, 시즌 끝남, 참여 1일): 403
 //   - 존재하지 않는 링크: 404
 // GET /api/bets/mine — 내 목표에 건 베팅
 //   - 정상: 200 { ok, ...BetsOnMe }
@@ -36,7 +36,7 @@ const OPEN_GOALS = `
 	        WHERE c.user_id = g.user_id AND c.judge_date BETWEEN g.start_date AND ?1
 	          AND NOT EXISTS (SELECT 1 FROM judgments j WHERE j.user_id = c.user_id AND j.judge_date = c.judge_date)) AS success_days
 	  FROM share_links s JOIN goals g ON g.user_id = s.user_id
-	  WHERE s.id = ?2 AND ?1 <= g.bet_deadline_date
+	  WHERE s.id = ?2 AND ?1 <= g.end_date AND g.start_date < g.end_date
 	)
 	WHERE success_days * ?4 < joined_days * ?3 AND (success_days + days_left) * ?4 >= joined_days * ?3`;
 
@@ -57,8 +57,7 @@ export async function handlePlaceBet(request: Request, env: AppEnv, now = new Da
 	if (!isShareId(body.shareId)) return notFound();
 
 	const today = judgeDateOf(now);
-	// 건 사람이 있을 때만 넣는다(탈퇴한 뒤 남은 토큰). 마감 조건이 SELECT 쪽에 있어 마감 뒤에는 바꾸기도 막히고, 저장 직전에 결과가 정해져도 틈이 없다.
-	// 마감일이 NULL(참여 1일)이면 비교가 거짓이라 막힌다.
+	// 건 사람이 있을 때만 넣는다(탈퇴한 뒤 남은 토큰). 닫히는 조건이 SELECT 쪽에 있어 닫힌 뒤에는 바꾸기도 막히고, 저장 직전에 결과가 정해져도 틈이 없다.
 	const db = env.DB;
 	// 저장 뒤 수를 같은 batch 에서 센다(화면이 그 사이 다른 사람의 베팅까지 받게).
 	const [savedRes, countsRes] = await db.batch<unknown>([

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { betLabel, betPhrase, type BetTerms, isBetOpen } from "./bet.ts";
-import { addDays, daysBetween, SEASON_LAST_DAY } from "./day.ts";
+import { addDays, SEASON_LAST_DAY } from "./day.ts";
 import { type GoalPeriod, goalPeriodFrom } from "./goal.ts";
 import type { DayResult } from "./home.ts";
 import { isSeasonSuccess } from "./season.ts";
 
 /** 12/31 까지 days 일 참여하는 기간 */
-function periodOf(days: number): GoalPeriod & { betDeadlineDate: string } {
-	return goalPeriodFrom(addDays(SEASON_LAST_DAY, 1 - days)) as GoalPeriod & { betDeadlineDate: string };
+function periodOf(days: number): GoalPeriod {
+	return goalPeriodFrom(addDays(SEASON_LAST_DAY, 1 - days))!;
 }
 
 /** 시작일부터 past 순서대로 지난 뒤의 오늘 */
@@ -42,12 +42,15 @@ describe("betLabel, betPhrase", () => {
 });
 
 describe("isBetOpen", () => {
-	it("마감일 당일까지 열려 있고, 마감일이 없으면 닫혀 있다", () => {
-		const period = periodOf(6); // 12/26~12/31, 마감일 12/28
-		const mixed: DayResult[] = ["success", "fail", "success"];
-		expect(isBetOpen(termsOf(period, mixed.slice(0, 2)))).toBe(true);
-		expect(isBetOpen(termsOf(period, mixed))).toBe(false);
-		expect(isBetOpen(termsOf(goalPeriodFrom(SEASON_LAST_DAY)!, []))).toBe(false);
+	it("날짜 마감 없이 시즌 마지막 날까지 열려 있고, 시즌이 끝나면 닫힌다", () => {
+		const period = periodOf(6); // 12/26~12/31, 4일 이상이면 성공
+		const five: DayResult[] = ["success", "fail", "success", "fail", "success"];
+		expect(isBetOpen(termsOf(period, five))).toBe(true);
+		expect(isBetOpen({ ...termsOf(period, five), today: "2027-01-01" })).toBe(false);
+	});
+
+	it("참여 1일이면 닫혀 있다", () => {
+		expect(isBetOpen(termsOf(periodOf(1), []))).toBe(false);
 	});
 
 	it("당일 실패를 남겨도 2/3가 아직 가능하면 열려 있고, 안 되면 닫힌다", () => {
@@ -60,7 +63,7 @@ describe("isBetOpen", () => {
 	it("닫히는 건 남은 날을 다 해도, 다 안 해도 결과가 같을 때뿐이다", () => {
 		for (let days = 2; days <= 9; days++) {
 			const period = periodOf(days);
-			for (let day = 0; addDays(period.startDate, day) <= period.betDeadlineDate; day++) {
+			for (let day = 0; day < days; day++) {
 				for (const past of patterns(day)) {
 					for (const today of ["none", "done", "failed"] as const) {
 						const done = past.filter((r) => r === "success").length + (today === "done" ? 1 : 0);
@@ -70,15 +73,6 @@ describe("isBetOpen", () => {
 					}
 				}
 			}
-		}
-	});
-
-	it("마감일이 시작될 때 이상과 미만이 둘 다 가능하다(8일 참여만 앞에서 다 실패하면 예외)", () => {
-		for (let days = 2; days <= 9; days++) {
-			const period = periodOf(days);
-			const before = patterns(daysBetween(period.startDate, period.betDeadlineDate));
-			const closed = before.filter((past) => !isBetOpen(termsOf(period, past)));
-			expect(closed, `${days}일`).toEqual(days === 8 ? [["fail", "fail", "fail"]] : []);
 		}
 	});
 });

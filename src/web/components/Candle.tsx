@@ -17,13 +17,13 @@ const CORE = "var(--flame-core)";
 /**
  * 성공할수록 불꽃이 커지는 양초(시안 그대로, 얼굴 포함).
  * scale 은 같은 단계 안에서 불꽃만 키우는 배율(심지 끝 기준).
- * small 은 베팅 카드 안에 넣는 작은 크기.
+ * size: md 는 한 화면에 다 보여야 하는 홈, sm 은 베팅 카드 안.
  * pop 이 바뀔 때마다 한 번 튄다(체크 직후).
  */
-export function Candle({ level, scale = 1, pop, small = false }: { level: FlameLevel; scale?: number; pop: number; small?: boolean }) {
+export function Candle({ level, scale = 1, pop, size = "lg" }: { level: FlameLevel; scale?: number; pop: number; size?: "lg" | "md" | "sm" }) {
 	const { sparks, face, flame } = PARTS[level];
 	return (
-		<div key={pop} className={`${styles.stage} ${small ? styles.small : ""} ${pop > 0 ? styles.pop : ""}`} aria-hidden="true">
+		<div key={pop} className={`${styles.stage} ${size === "lg" ? "" : styles[size]} ${pop > 0 ? styles.pop : ""}`} aria-hidden="true">
 			<svg className={styles.svg} viewBox="0 0 180 154" fill="none">
 				{sparks}
 				<rect x="44" y="132" width="92" height="10" rx="5" style={fill(INK)} />

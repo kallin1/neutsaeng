@@ -16,6 +16,40 @@
 	color: var(--text-sub);
 }
 
+/* 나한테 건 베팅 요약. 통째로 /bets 로 가는 링크 */
+.bets {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	color: var(--text);
+}
+
+.betsHead,
+.betsSides {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: var(--fs-note);
+	font-weight: 700;
+}
+
+.betsLabel {
+	color: var(--text-sub);
+}
+
+.betsMeta {
+	flex: none;
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+.betsTitle {
+	font-size: 18px;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+}
+
 /* 공유 실패 안내는 줄 아래로 넘어간다 */
 .row {
 	display: flex;

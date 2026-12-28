@@ -1,17 +1,14 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useRouteLoaderData } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
-import { betPhrase, isBetOpen } from "../../shared/bet.ts";
+import { isBetOpen } from "../../shared/bet.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
-import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
+import { takeBetHint } from "../betHint.ts";
 import { AiPopup } from "../components/AiPopup.tsx";
-import { betDeadlineText, betSummary } from "../bet.ts";
-import { BetBar } from "../components/BetParts.tsx";
-import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
 import { ConfirmSheet } from "../components/ConfirmSheet.tsx";
 import { FirstSharePopup } from "../components/FirstSharePopup.tsx";
@@ -47,7 +44,6 @@ const DAY_STATE: Record<string, string> = { success: "성공", fail: "실패", t
 
 export function Home() {
 	const navigate = useNavigate();
-	const name = (useRouteLoaderData("session") as AccountView | undefined)?.displayName ?? "";
 	const [source, setSource] = useState<Source>({ kind: "loading" });
 	const seasonOver = source.kind === "ready" && source.home.today > SEASON_LAST_DAY;
 	const now = useNow(!seasonOver);
@@ -64,12 +60,10 @@ export function Home() {
 	const [popupOpen, setPopupOpen] = useState(false);
 	const shownCardKey = useRef<string | null>(null);
 	const reopenRef = useRef<HTMLButtonElement>(null);
-	const [betsOpen, setBetsOpen] = useState(false);
 	const [firstShareOpen, setFirstShareOpen] = useState(false);
+	const [hintOpen, setHintOpen] = useState(false);
 	const toLogin = useToLogin();
 	const askFriends = useAskFriends(source.kind === "ready" ? source.goal : null, source.kind === "ready" ? source.home.shareId : null);
-	// 직접 복사할 주소는 누른 버튼 쪽에만 보여준다
-	const [askedIn, setAskedIn] = useState<"panel" | "popup">("panel");
 	const [resultStatus, setResultStatus] = useState<ResultStatus>("loading");
 
 	// 들어올 때 홈 데이터를 받는다. 홈 카드 문구가 아직 없으면 이어서 받는다(오늘 카드는 지난번 요청 실패, 어제 돌려까기는 다음 접속 때 공개).
@@ -84,7 +78,11 @@ export function Home() {
 			const { home } = r;
 			if (!home.goal) return navigate("/goal", { replace: true });
 			setSource({ kind: "ready", home, goal: home.goal });
-			if (takeFirstShare()) setFirstShareOpen(true);
+			if (takeFirstShare()) {
+				setFirstShareOpen(true);
+				// 같은 말을 하는 팝업이 떴으니 오늘은 말풍선을 쉰다
+				takeBetHint(home.today);
+			}
 			setYesterdayCopy(home.yesterday?.copy ?? null);
 			if (home.todayCheck) {
 				setToday({ done: true, failed: false, note: home.todayCheck.note ?? "" });
@@ -161,6 +159,17 @@ export function Home() {
 		if (!popupOpen && shownCardKey.current) reopenRef.current?.focus({ preventScroll: true });
 	}, [popupOpen]);
 
+	const betOpen = ready !== null && isBetOpen({ ...ready.goal, today: ready.home.today, results: ready.home.results, todayDone: today.done, todayFailed: today.failed });
+	const betTotal = ready ? ready.home.betCounts.success + ready.home.betCounts.fail : 0;
+	/** 아직 아무도 안 걸어서 베팅을 받아 보라고 권할 때 */
+	const inviting = betOpen && betTotal === 0;
+	/** 버튼 아래 말풍선. 하루에 하나만 띄우고, 아무도 안 걸었으면 공유를 먼저 권한다 */
+	const hint = inviting ? "친구에게 공유하고 베팅 받아 보세요!" : ready?.home.hasMyBet && !seasonOver ? "친구는 잘 하고 있을까요?" : null;
+	const hintDay = hint && !popupOpen && !firstShareOpen ? ready?.home.today : undefined;
+	useEffect(() => {
+		if (hintDay && takeBetHint(hintDay)) setHintOpen(true);
+	}, [hintDay]);
+
 	/** 확인 창에서 고른 오늘 결과를 저장하고 카드를 띄운다. 저장하면 되돌릴 수 없다 */
 	async function settleToday(result: "success" | "fail") {
 		if (saving) return;
@@ -209,13 +218,6 @@ export function Home() {
 		(c) => c.state !== "before",
 	);
 	const flame = flameOf(days.filter((d) => d.state === "success").length, joinedDays, seasonOver);
-	const betLine = betSummary(home.betCounts);
-	const betOpen = isBetOpen({ ...goal, today: todayDate, results: home.results, todayDone: today.done, todayFailed: today.failed });
-
-	function askFrom(place: "panel" | "popup") {
-		setAskedIn(place);
-		askFriends.ask?.();
-	}
 
 	return (
 		<HomePage
@@ -231,36 +233,44 @@ export function Home() {
 		>
 			<section className={styles.card} aria-label="내 목표">
 				<div className={styles.cardHeader}>
-					<Link to="/friends" className={styles.friends}>
-						<svg viewBox="0 0 20 20" aria-hidden="true">
-							<path
-								d="M7.5 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 16.5c0-3 2.4-4.8 5.5-4.8s5.5 1.8 5.5 4.8M13 4a2.8 2.8 0 0 1 0 5.2M15 12.2c1.8.7 3 2.2 3 4.3"
-								fill="none"
-								stroke="currentColor"
-								strokeWidth="1.8"
-								strokeLinecap="round"
-								strokeLinejoin="round"
-							/>
-						</svg>
-						친구들
+					{/* 친구 목록과 나한테 건 베팅으로 가는 하나뿐인 입구. 참여 1일이면 베팅이 없다 */}
+					<Link to="/friends" className={`${styles.friends} ${inviting ? styles.inviting : ""}`}>
+						{joinedDays > 1 ? (
+							<>
+								<span aria-hidden="true">🎲</span> {betTotal > 0 ? "베팅한 친구" : "친구 베팅"}
+								{betTotal > 0 && <span className={styles.betCount}>{betTotal}명</span>}
+							</>
+						) : (
+							"친구들"
+						)}
 					</Link>
 					<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
+					{hintOpen && hintDay && (
+						<div className={styles.hint}>
+							<Link to="/friends" className={styles.hintLink}>
+								{hint}
+							</Link>
+							<button type="button" className={styles.hintClose} onClick={() => setHintOpen(false)} aria-label="안내 닫기">
+								✕
+							</button>
+						</div>
+					)}
 				</div>
 
-				<Candle level={flame.level} scale={flame.scale} pop={pop} />
+				<Candle level={flame.level} scale={flame.scale} pop={pop} size="md" />
 				<p className={styles.candleCopy} aria-live="polite">
 					{flame.copy}
 				</p>
 
 				<div className={styles.goalBox}>
 					<div className={styles.goalLabel}>ONE GOAL</div>
-					<div className={styles.goalTitle}>{goal.text}</div>
-					{/* 고칠 수 있는 날(베팅 마감일까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
+					{/* 고칠 수 있는 날(참여 기간의 절반까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
 					{goal.editableToday && !seasonOver && (
-						<Link to="/goal/edit" className={styles.goalEdit}>
-							목표 고치기 ›
+						<Link to="/goal/edit" className={styles.goalEdit} aria-label="목표 고치기">
+							고치기 ›
 						</Link>
 					)}
+					<div className={styles.goalTitle}>{goal.text}</div>
 				</div>
 
 				<div className={styles.record} style={{ "--days": days.length } as CSSProperties}>
@@ -330,46 +340,7 @@ export function Home() {
 					<p className={`${styles.hintText} ${lateNight ? styles.hintLate : ""}`}>{seasonOver ? "올해 챌린지 끝. 수고했어요!" : "진짜 안 할 거예요?"}</p>
 				)}
 
-				{/* 친구 베팅: AI 칭찬과 같이 미는 핵심 기능이라 카드 안에 크게 둔다. 참여 1일이면 베팅이 없다 */}
-				{goal.betDeadlineDate !== null && (
-					<div className={styles.betPanel}>
-						<button type="button" className={styles.betSummary} onClick={() => setBetsOpen(true)}>
-							<span className={styles.betHead}>
-								<span className={styles.betTitle}>
-									<span aria-hidden="true">🎲</span> 친구들의 베팅
-								</span>
-								<span className={styles.betMeta}>
-									{betOpen ? `${betDeadlineText(goal.betDeadlineDate)} 마감` : "마감됨"} ›
-								</span>
-							</span>
-							{betLine === null ? (
-								<span className={styles.betEmpty}>
-									{betOpen ? "내가 얼마나 해낼지 친구에게 물어봐요!" : "아무도 안 걸었어요. 베팅은 마감됐어요."}
-								</span>
-							) : (
-								<>
-									<span className={styles.betLine}>
-										{betLine.before}
-										<span className={styles.betStrong}>{betLine.count}</span>
-										{betLine.middle}
-										<span className={`${styles.betStrong} ${betLine.pick === "success" ? styles.betSuccess : styles.betFail}`}>{betPhrase(betLine.pick, joinedDays)}</span>
-										{betLine.after}
-									</span>
-									{/* 위 글자와 같은 내용이라 읽지 않는다 */}
-									<span aria-hidden="true">
-										<BetBar joinedDays={joinedDays} counts={home.betCounts} />
-									</span>
-								</>
-							)}
-						</button>
-						{betOpen && askFriends.ask && (
-							<button type="button" className={styles.betAsk} onClick={() => askFrom("panel")}>
-								↗ 친구에게 걸어 보라고 하기
-							</button>
-						)}
-						{betOpen && askedIn === "panel" && askFriends.manualUrl && <ManualCopy url={askFriends.manualUrl} />}
-					</div>
-				)}
+				{askFriends.manualUrl && <ManualCopy url={askFriends.manualUrl} />}
 			</section>
 
 			<nav className={styles.links} aria-label="더 보기">
@@ -423,30 +394,15 @@ export function Home() {
 				새벽 4시 전이어도 오늘은 다시 성공으로 바꿀 수 없어요.
 			</ConfirmSheet>
 
-			{firstShareOpen && betOpen && goal.betDeadlineDate !== null && askFriends.ask && (
+			{firstShareOpen && betOpen && askFriends.ask && (
 				<FirstSharePopup
 					goal={goal}
-					betDeadlineDate={goal.betDeadlineDate}
 					// 복사 안내와 직접 복사할 주소는 홈에서 보여 준다
 					onShare={() => {
 						setFirstShareOpen(false);
-						askFrom("panel");
+						askFriends.ask?.();
 					}}
 					onClose={() => setFirstShareOpen(false)}
-				/>
-			)}
-
-			{betsOpen && (
-				<BetsPopup
-					name={name}
-					goal={goal}
-					today={todayDate}
-					betOpen={betOpen}
-					homeCounts={home.betCounts}
-					// 복사 안내는 토스트로 보여 준다
-					asking={{ ask: askFriends.ask && (() => askFrom("popup")), manualUrl: askedIn === "popup" ? askFriends.manualUrl : null, notice: null }}
-					onClose={() => setBetsOpen(false)}
-					onUnauthorized={toLogin}
 				/>
 			)}
 

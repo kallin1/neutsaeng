@@ -1,11 +1,11 @@
 // GET /api/goal — 내 목표. 없으면 404.
-// POST /api/goal — 목표 등록. body { text }. 오늘 판정일부터 12/31까지, 베팅 마감일과 공유 링크를 함께 저장한다.
-// PUT /api/goal — 목표 수정. body { text }. 베팅 마감일까지 1번만. 고친 판정일부터 참여 기간과 베팅 마감일을 다시 정하고, 새 마감일이 고친 날이면 하루 늘린다.
+// POST /api/goal — 목표 등록. body { text }. 오늘 판정일부터 12/31까지, 수정 기한과 공유 링크를 함께 저장한다.
+// PUT /api/goal — 목표 수정. body { text }. 수정 기한(참여 일수의 절반째 날)까지 1번만. 고친 판정일부터 참여 기간을 다시 정한다.
 // 응답 { ok, goal: GoalView }. 실패하면 { ok: false, error } 와 상태 코드.
 
 import { isDangerousGoal } from "../../copy/index.ts";
 import { daysBetween, judgeDateOf } from "../../shared/day.ts";
-import { editedGoalPeriodFrom, GOAL_MAX_LENGTH, goalPeriodFrom, type GoalView } from "../../shared/goal.ts";
+import { GOAL_MAX_LENGTH, goalPeriodFrom, type GoalView } from "../../shared/goal.ts";
 import type { AppEnv } from "../env.ts";
 import { json } from "../http.ts";
 import { recordShare } from "../metrics.ts";
@@ -16,6 +16,7 @@ export interface GoalRow {
 	text: string;
 	start_date: string;
 	end_date: string;
+	/** 목표 수정 기한. 이름은 베팅 마감일이 있던 때의 것 */
 	bet_deadline_date: string | null;
 	edited_at: number | null;
 }
@@ -58,7 +59,7 @@ async function registerGoal(env: AppEnv, userId: string, text: string, today: st
 				 ON CONFLICT(user_id) DO NOTHING
 				 RETURNING ${GOAL_COLUMNS}`,
 			)
-			.bind(text, period.startDate, period.endDate, period.betDeadlineDate, at, at, userId),
+			.bind(text, period.startDate, period.endDate, period.editDeadlineDate, at, at, userId),
 		createShareLinkStmt(db, userId, at),
 	]);
 	const row = inserted?.results[0];
@@ -73,7 +74,7 @@ async function registerGoal(env: AppEnv, userId: string, text: string, today: st
 
 async function editGoal(db: D1Database, userId: string, text: string, today: string, now: Date): Promise<Response> {
 	// 고친 목표는 오늘을 1일째로 다시 시작한다. 전 기록은 지우지 않고 시작일 앞이라 결과에서 빠진다.
-	const period = editedGoalPeriodFrom(today);
+	const period = goalPeriodFrom(today);
 	if (!period) return editRejection(db, userId, text, today);
 
 	const at = now.getTime();
@@ -84,7 +85,7 @@ async function editGoal(db: D1Database, userId: string, text: string, today: str
 				 WHERE user_id = ? AND bet_deadline_date >= ? AND edited_at IS NULL AND text <> ?
 				 RETURNING ${GOAL_COLUMNS}`,
 			)
-			.bind(text, at, at, period.startDate, period.endDate, period.betDeadlineDate, userId, today, text),
+			.bind(text, at, at, period.startDate, period.endDate, period.editDeadlineDate, userId, today, text),
 		// 오늘 사전 생성 문구는 고치기 전 목표로 만든 것이라 지운다. 이미 보여준 문구(copies)는 둔다.
 		db
 			.prepare(
@@ -115,7 +116,7 @@ export function goalViewOf(row: GoalRow, today: string): GoalView {
 		startDate: row.start_date,
 		endDate: row.end_date,
 		joinedDays: daysBetween(row.start_date, row.end_date) + 1,
-		betDeadlineDate: row.bet_deadline_date,
+		editDeadlineDate: row.bet_deadline_date,
 		edited: row.edited_at !== null,
 		editableToday: row.bet_deadline_date !== null && today <= row.bet_deadline_date && row.edited_at === null,
 	};

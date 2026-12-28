@@ -94,21 +94,18 @@ export async function getJudgmentsBefore(
 
 /**
  * 사람별 지금 목표에 건 베팅 수와 최근에 걸거나 바꾼 사람 이름을 읽는 두 문장. 결과는 betStatusesOf 로 묶는다.
- * closedBefore 를 주면 베팅 마감일이 그 판정일보다 앞선 사람만 읽는다.
  * 기본 이름은 "참여자 님"으로 부르게 되어 이름 후보에서 뺀다.
  */
-export function betStatusStmts(db: D1Database, userIds: readonly string[], closedBefore?: string): D1PreparedStatement[] {
+export function betStatusStmts(db: D1Database, userIds: readonly string[]): D1PreparedStatement[] {
 	const ids = JSON.stringify(userIds);
-	const closed = closedBefore === undefined ? "" : " AND g.bet_deadline_date < ?";
-	const closedArgs = closedBefore === undefined ? [] : [closedBefore];
-	const where = `b.owner_id IN (SELECT value FROM json_each(?)) AND b.goal_round = ${CURRENT_GOAL_ROUND}${closed}`;
+	const where = `b.owner_id IN (SELECT value FROM json_each(?)) AND b.goal_round = ${CURRENT_GOAL_ROUND}`;
 	return [
 		db
 			.prepare(
 				`SELECT b.owner_id, b.pick, COUNT(*) AS n FROM bets b JOIN goals g ON g.user_id = b.owner_id
 				 WHERE ${where} GROUP BY b.owner_id, b.pick`,
 			)
-			.bind(ids, ...closedArgs),
+			.bind(ids),
 		db
 			.prepare(
 				`SELECT owner_id, display_name FROM (
@@ -117,7 +114,7 @@ export function betStatusStmts(db: D1Database, userIds: readonly string[], close
 				   WHERE ${where} AND u.display_name <> ?
 				 ) WHERE rn <= ? ORDER BY owner_id, rn`,
 			)
-			.bind(ids, ...closedArgs, DEFAULT_DISPLAY_NAME, MAX_BETTOR_NAMES),
+			.bind(ids, DEFAULT_DISPLAY_NAME, MAX_BETTOR_NAMES),
 	];
 }
 

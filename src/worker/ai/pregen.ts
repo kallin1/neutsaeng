@@ -16,6 +16,7 @@ import {
 	type PregenCopyResult,
 	type PregenMetrics,
 } from "../../copy/index.ts";
+import { isBetOpen } from "../../shared/bet.ts";
 import { judgeDateOf } from "../../shared/day.ts";
 import { aiCallObserver, type AiServiceDeps } from "./deps.ts";
 import { safetyIdentifierOf } from "./safety-id.ts";
@@ -72,9 +73,8 @@ export async function runPregen(deps: AiServiceDeps): Promise<PregenMetrics> {
 
 	const targetIds = targets.map((t) => t.userId);
 	const judgments = await getJudgmentsBefore(db, targetIds, today);
-	// 마감 전 베팅은 문구를 보여 줄 때까지 바뀔 수 있어, 마감일이 지난 사람만 넣는다.
 	const [betCounts, betNames, recentRows] = await db.batch([
-		...betStatusStmts(db, targetIds, today),
+		...betStatusStmts(db, targetIds),
 		recentCopiesStmt(db, targetIds, today),
 	]);
 	const recentCopies = recentCopiesOf(recentRows);
@@ -84,7 +84,10 @@ export async function runPregen(deps: AiServiceDeps): Promise<PregenMetrics> {
 	const results: PregenCopyResult[] = await Promise.all(
 		targets.map(async (t) => {
 			const safetyIdentifier = await safetyIdentifierOf(deps.safetyKey, t.userId);
-			const betStatus = bets.get(t.userId);
+			const results = Object.fromEntries((judgments.get(t.userId) ?? []).map((j) => [j.judgeDate, j.success ? ("success" as const) : ("fail" as const)]));
+			// 받는 중인 베팅은 문구를 보여 줄 때까지 바뀔 수 있어, 결과가 정해져 닫힌 사람만 넣는다.
+			const betOpen = isBetOpen({ today, startDate: t.startDate, endDate: t.endDate, results, todayDone: false, todayFailed: false });
+			const betStatus = betOpen ? undefined : bets.get(t.userId);
 			const recent = recentCopies.get(t.userId);
 			return generatePregenCopies(
 				{

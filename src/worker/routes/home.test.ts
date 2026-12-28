@@ -122,6 +122,13 @@ describe("GET /api/home 홈 데이터", () => {
 		expect((await home(u, kst("2026-12-22T21:00:00"))).yesterday).toBeNull();
 	});
 
+	it("내가 베팅한 친구가 있는지. 나에게 건 베팅은 상관없다", async () => {
+		const [u, friend] = [await setup(), await setup()];
+		db.sql.prepare("INSERT INTO bets (owner_id, bettor_id, goal_round, pick, created_at, updated_at) VALUES (?, ?, 0, 'success', 1, 1)").run(friend, u);
+		expect((await home(u)).hasMyBet).toBe(true);
+		expect((await home(friend)).hasMyBet).toBe(false);
+	});
+
 	it("베팅 수는 지금 목표에 건 것을 성공, 실패로 나눠 센다", async () => {
 		const u = await setup();
 		const bet = db.sql.prepare(

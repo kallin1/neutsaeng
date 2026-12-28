@@ -56,7 +56,7 @@ async function send(method: Method, body: unknown, userId: string | undefined, n
 }
 
 describe("POST /api/goal", () => {
-	it("오늘 판정일부터 12/31까지, 베팅 마감일을 저장한다", async () => {
+	it("오늘 판정일부터 12/31까지, 수정 기한을 저장한다", async () => {
 		const userId = await login(REGISTER_AT);
 		const res = await send("POST", { text: "  하루 30분 운동  " }, userId, REGISTER_AT);
 		expect(res).toEqual({
@@ -68,7 +68,7 @@ describe("POST /api/goal", () => {
 					startDate: "2026-12-22",
 					endDate: "2026-12-31",
 					joinedDays: 10,
-					betDeadlineDate: "2026-12-26",
+					editDeadlineDate: "2026-12-26",
 					edited: false,
 					editableToday: true,
 				},
@@ -89,11 +89,11 @@ describe("POST /api/goal", () => {
 		expect(res.body.goal).toMatchObject({ startDate: "2026-12-22", joinedDays: 10 });
 	});
 
-	it("12/31 에 등록하면 참여 1일, 베팅과 수정 없음", async () => {
+	it("12/31 에 등록하면 참여 1일, 수정 없음", async () => {
 		const now = kst("2026-12-31T12:00:00");
 		const userId = await login(now);
 		const res = await send("POST", { text: "책 20쪽 읽기" }, userId, now);
-		expect(res.body.goal).toMatchObject({ startDate: "2026-12-31", joinedDays: 1, betDeadlineDate: null, editableToday: false });
+		expect(res.body.goal).toMatchObject({ startDate: "2026-12-31", joinedDays: 1, editDeadlineDate: null, editableToday: false });
 	});
 
 	it("1/1 새벽 4시부터는 시즌 종료", async () => {
@@ -165,11 +165,11 @@ describe("PUT /api/goal", () => {
 		return userId;
 	}
 
-	it("고치면 그날부터 12/31까지로 기간과 베팅 마감일을 다시 정한다", async () => {
+	it("고치면 그날부터 12/31까지로 기간을 다시 정한다", async () => {
 		const userId = await registered();
 		expect(await send("PUT", { text: "하루 40분 운동" }, userId, EDIT_AT)).toMatchObject({
 			status: 200,
-			body: { goal: { text: "하루 40분 운동", startDate: "2026-12-25", endDate: "2026-12-31", joinedDays: 7, betDeadlineDate: "2026-12-27", edited: true } },
+			body: { goal: { text: "하루 40분 운동", startDate: "2026-12-25", endDate: "2026-12-31", joinedDays: 7, editDeadlineDate: "2026-12-27", edited: true } },
 		});
 		expect(db.sql.prepare("SELECT start_date, end_date, bet_deadline_date FROM goals WHERE user_id = ?").get(userId)).toEqual({
 			start_date: "2026-12-25",
@@ -182,7 +182,7 @@ describe("PUT /api/goal", () => {
 		const userId = await registered();
 		expect((await send("PUT", { text: "하루 40분 운동" }, userId, REGISTER_AT)).body.goal).toMatchObject({
 			startDate: "2026-12-22",
-			betDeadlineDate: "2026-12-26",
+			editDeadlineDate: "2026-12-26",
 		});
 	});
 
@@ -231,21 +231,21 @@ describe("PUT /api/goal", () => {
 	});
 
 	it.each([
-		// 등록 시각, 고친 시각, 시작일, 새 마감일
-		["2026-12-28T12:00:00", "2026-12-29T12:00:00", "2026-12-29", "2026-12-30"],
-		["2026-12-29T12:00:00", "2026-12-30T03:59:59", "2026-12-29", "2026-12-30"],
-		["2026-12-30T12:00:00", "2026-12-30T12:00:00", "2026-12-30", "2026-12-31"],
-		["2026-12-30T12:00:00", "2026-12-31T03:59:59", "2026-12-30", "2026-12-31"],
-	])("%s 에 등록하고 마감일인 %s 에 고치면 베팅을 하루 더 받는다", async (registerAt, editAt, startDate, betDeadlineDate) => {
+		// 등록 시각, 고친 시각, 시작일, 새 수정 기한(이미 고쳐서 쓰이지 않는다)
+		["2026-12-28T12:00:00", "2026-12-29T12:00:00", "2026-12-29", "2026-12-29"],
+		["2026-12-29T12:00:00", "2026-12-30T03:59:59", "2026-12-29", "2026-12-29"],
+		["2026-12-30T12:00:00", "2026-12-30T12:00:00", "2026-12-30", "2026-12-30"],
+		["2026-12-30T12:00:00", "2026-12-31T03:59:59", "2026-12-30", "2026-12-30"],
+	])("%s 에 등록하고 수정 기한인 %s 에 고치면 그날부터 다시 시작한다", async (registerAt, editAt, startDate, editDeadlineDate) => {
 		const userId = await login(kst(registerAt));
 		await send("POST", { text: "책 20쪽 읽기" }, userId, kst(registerAt));
 		expect(await send("PUT", { text: "책 30쪽 읽기" }, userId, kst(editAt))).toMatchObject({
 			status: 200,
-			body: { goal: { startDate, betDeadlineDate, editableToday: false } },
+			body: { goal: { startDate, editDeadlineDate, editableToday: false } },
 		});
 		expect(db.sql.prepare("SELECT start_date, bet_deadline_date FROM goals WHERE user_id = ?").get(userId)).toEqual({
 			start_date: startDate,
-			bet_deadline_date: betDeadlineDate,
+			bet_deadline_date: editDeadlineDate,
 		});
 	});
 
@@ -335,7 +335,7 @@ describe("GET /api/goal", () => {
 					startDate: "2026-12-22",
 					endDate: "2026-12-31",
 					joinedDays: 10,
-					betDeadlineDate: "2026-12-26",
+					editDeadlineDate: "2026-12-26",
 					edited: false,
 					editableToday: true,
 				},

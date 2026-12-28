@@ -40,7 +40,7 @@ export function MyBets() {
 		};
 	}, [navigate, toLogin]);
 
-	const bar = <TopBar left={<BackButton fallback="/home" />} />;
+	const bar = <TopBar left={<BackButton fallback="/friends" />} />;
 	if (source.kind === "loading") return <Screen label="나한테 건 베팅" bar={bar}>{null}</Screen>;
 	if (source.kind === "error") {
 		return (
@@ -63,7 +63,7 @@ export function MyBets() {
 				</div>
 				<h1 className={styles.title}>{betsOnMeTitle(bets.counts, betOpen)}</h1>
 			</div>
-			<BetsOnMeBody source={{ kind: "ready", bets }} today={home.today} goal={goal} betOpen={betOpen} asking={askFriends} />
+			<BetsOnMeBody source={{ kind: "ready", bets }} goal={goal} betOpen={betOpen} asking={askFriends} />
 		</Screen>
 	);
 }

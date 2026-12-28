@@ -6,7 +6,7 @@ import { joinedDaysOf } from "../../shared/goal.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { historyIndex } from "../back.ts";
-import { betDeadlineText, betErrorMessage, betRuleText, bettorsTitle, isBetBeforeRuleChange, placeBet, type BetCounts } from "../bet.ts";
+import { betErrorMessage, betRuleText, bettorsTitle, isBetBeforeRuleChange, placeBet, type BetCounts } from "../bet.ts";
 import { boardCells, type DayResult } from "../board.ts";
 import { AskFriends } from "../components/AskFriends.tsx";
 import { BetCards } from "../components/BetParts.tsx";
@@ -198,13 +198,13 @@ function isShareBetOpen(share: ShareView): boolean {
 /** 내 링크를 직접 열었을 때: 내 목표에는 걸 수 없어 지금 베팅과 친구에게 묻는 버튼을 보인다 */
 function OwnerBets({ shareId, share }: { shareId: string; share: ShareView }) {
 	const askFriends = useAskFriends(share.goal, shareId);
-	const { betCounts: counts, betDeadlineDate } = share;
+	const { betCounts: counts } = share;
 	const joinedDays = joinedDaysOf(share.goal);
-	if (betDeadlineDate === null || !isShareBetOpen(share)) return <BetClosed joinedDays={joinedDays} counts={counts} />;
+	if (!isShareBetOpen(share)) return <BetClosed joinedDays={joinedDays} counts={counts} />;
 
 	return (
 		<>
-			<BetBox label="지금 베팅" title={bettorsTitle(counts, true)} sub={`${betDeadlineText(betDeadlineDate)} 마감`}>
+			<BetBox label="지금 베팅" title={bettorsTitle(counts, true)} sub={betRuleText(joinedDays)}>
 				<BetCards joinedDays={joinedDays} counts={counts} />
 			</BetBox>
 			<ScreenFooter gap="sm">
@@ -227,7 +227,7 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 	// 고친 목표에 다시 걸면 '목표 바뀜' 안내를 거둔다.
 	const changed = visit.goalChanged && !saved;
 	const ruleChanged = isBetBeforeRuleChange(savedAt);
-	if (closed || share.betDeadlineDate === null) {
+	if (closed) {
 		return <BetClosed joinedDays={joinedDays} counts={counts} goalChanged={changed} ruleChanged={ruleChanged} startDaysLeft={startDays} onStart={onStart} shareGoal={shareGoal} />;
 	}
 
@@ -262,7 +262,6 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 			showStart={startDays !== null}
 			onStart={onStart}
 			shareGoal={shareGoal}
-			deadlineNote={`마감 전까지 바꿀 수 있어요 · ${betDeadlineText(share.betDeadlineDate)} 마감`}
 		/>
 	);
 }
@@ -291,11 +290,10 @@ interface BetOpenProps {
 	onStart: () => void;
 	/** 내 목표 공유 버튼. 베팅이 먼저라 거는 버튼보다 아래에 둔다 */
 	shareGoal: ReactNode;
-	deadlineNote: string;
 }
 
 /** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 건 사람 수를 보여 주고 다른 쪽을 고르면 "이걸로 바꾼다". */
-function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, shareId, goalChanged, ruleChanged, showStart, onStart, shareGoal, deadlineNote }: BetOpenProps) {
+function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, shareId, goalChanged, ruleChanged, showStart, onStart, shareGoal }: BetOpenProps) {
 	const [pick, setPick] = useState<BetPick | null>(picked ?? saved);
 	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
@@ -361,7 +359,7 @@ function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, sh
 						{saved ? "이걸로 바꾼다" : "이걸로 건다"}
 					</PrimaryButton>
 				)}
-				<div className={styles.note}>{deadlineNote}</div>
+				<div className={styles.note}>결과가 정해지기 전까지 바꿀 수 있어요</div>
 				{shareGoal}
 				{/* 걸기 전에도 내 목표를 시작할 수 있게 둔다 */}
 				{showStart && (
@@ -406,7 +404,7 @@ function BetBox({ label, title, sub, children }: { label: string; title: ReactNo
 	);
 }
 
-/** 내가 건 뒤 목표나 기준이 바뀌었다는 안내. 마감 전에만 다시 고를 수 있다 */
+/** 내가 건 뒤 목표나 기준이 바뀌었다는 안내. 닫히기 전에만 다시 고를 수 있다 */
 function ChangedNotes({ goal, rule, open }: { goal: boolean; rule: boolean; open: boolean }) {
 	return (
 		<>
