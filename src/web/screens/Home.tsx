@@ -235,14 +235,8 @@ export function Home() {
 					<Link to="/friends" className={`${styles.friends} ${inviting ? styles.inviting : ""}`}>
 						{joinedDays > 1 ? (
 							<>
-								<span>
-									<span aria-hidden="true">🎲</span> 친구 베팅
-								</span>
-								{betTotal > 0 && (
-									<span className={styles.betCounts}>
-										<span className={styles.betSuccess}>한다 {home.betCounts.success}</span> · <span className={styles.betFail}>못 한다 {home.betCounts.fail}</span>
-									</span>
-								)}
+								<span aria-hidden="true">🎲</span> 친구 베팅
+								{betTotal > 0 && <span className={styles.betCount}>{betTotal}명</span>}
 							</>
 						) : (
 							"친구들"
