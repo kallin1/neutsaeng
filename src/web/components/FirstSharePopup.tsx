@@ -2,6 +2,7 @@ import type { GoalView } from "../../shared/goal.ts";
 import styles from "./FirstSharePopup.module.css";
 import { Popup } from "./Popup.tsx";
 import { PrimaryButton } from "./PrimaryButton.tsx";
+import { ShareIcon } from "./ShareIcon.tsx";
 import { TextButton } from "./TextButton.tsx";
 
 type Props = {
@@ -29,7 +30,10 @@ export function FirstSharePopup({ goal, onShare, onClose }: Props) {
 			</p>
 			<div className={styles.buttons}>
 				<PrimaryButton size="md" onClick={onShare}>
-					친구에게 공유하기
+					<span className={styles.share}>
+						<ShareIcon />
+						<span>친구에게 공유하기</span>
+					</span>
 				</PrimaryButton>
 				<TextButton onClick={onClose}>나중에 할게요</TextButton>
 			</div>
