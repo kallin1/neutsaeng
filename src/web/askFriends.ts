@@ -25,7 +25,7 @@ export function askText(goal: AskGoal): string {
 }
 
 /**
- * "내가 얼마나 해낼지 물어보기": 휴대폰은 공유 시트, PC 는 복사. 둘 다 안 되면 주소를 보여줘 직접 복사하게 한다.
+ * "친구에게 공유하고 베팅 받기": 휴대폰은 공유 시트, PC 는 복사. 둘 다 안 되면 주소를 보여줘 직접 복사하게 한다.
  */
 export function useAskFriends(goal: AskGoal | null, shareId: string | null): AskFriendsState {
 	const [result, setResult] = useState<Result>(null);

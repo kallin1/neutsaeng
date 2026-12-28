@@ -66,7 +66,7 @@ export function isBetBeforeRuleChange(at: number | null): boolean {
 	return at !== null && at < BET_RULE_CHANGED_AT;
 }
 
-/** 건 친구가 몇 명인지(공유 화면, 홈의 친구 줄, 친구 화면) */
+/** 건 친구가 몇 명인지(공유 화면, 친구 화면) */
 export function bettorsTitle(counts: BetCounts, open: boolean): string {
 	const total = counts.success + counts.fail;
 	if (total > 0) return `친구 ${total}명이 걸었어요`;

@@ -22,11 +22,46 @@
 	position: relative;
 }
 
-/* 양초 옆 빈자리에 띄워 높이를 차지하지 않는다 */
+/* 양초 양옆 빈자리에 띄워 높이를 차지하지 않는다 */
 .cardHeader {
 	position: absolute;
-	top: 18px;
+	z-index: 1;
+	top: 8px;
+	left: 14px;
 	right: 18px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	pointer-events: none;
+}
+
+/* 보이는 알약은 작게, 누르는 자리는 44px */
+.friends {
+	pointer-events: auto;
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 44px;
+	padding: 0 11px;
+	font-size: 12px;
+	font-weight: 800;
+	color: var(--text);
+	white-space: nowrap;
+}
+
+.friends::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	inset: 7px 0;
+	border: 1px solid var(--line-dark);
+	border-radius: 999px;
+	background-color: var(--surface);
+}
+
+.betCount {
+	color: var(--accent);
 }
 
 .rateBadge {
@@ -306,44 +341,6 @@
 
 .hintLate {
 	color: var(--warn);
-}
-
-/* 친구 화면으로 가는 한 줄 */
-.friendsRow {
-	margin-top: 14px;
-	display: flex;
-	align-items: center;
-	border-radius: 14px;
-	background-color: var(--accent-soft);
-}
-
-.friendsLink {
-	flex: 1;
-	min-width: 0;
-	min-height: 46px;
-	padding: 0 14px;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	font-size: 13px;
-	font-weight: 700;
-	color: var(--text);
-	text-align: left;
-}
-
-.askBtn {
-	flex: none;
-	min-height: 44px;
-	padding: 0 14px;
-	border: 0;
-	border-left: 1px solid var(--line-dark);
-	background: none;
-	color: var(--accent);
-	font-family: var(--font-body);
-	font-size: 13px;
-	font-weight: 800;
-	cursor: pointer;
 }
 
 .notice {

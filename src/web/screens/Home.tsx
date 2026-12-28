@@ -8,7 +8,6 @@ import type { HomeView } from "../../shared/home.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
 import { AiPopup } from "../components/AiPopup.tsx";
-import { bettorsTitle } from "../bet.ts";
 import { Candle } from "../components/Candle.tsx";
 import { ConfirmSheet } from "../components/ConfirmSheet.tsx";
 import { FirstSharePopup } from "../components/FirstSharePopup.tsx";
@@ -219,6 +218,17 @@ export function Home() {
 		>
 			<section className={styles.card} aria-label="내 목표">
 				<div className={styles.cardHeader}>
+					{/* 친구 목록과 나한테 건 베팅으로 가는 하나뿐인 입구. 참여 1일이면 베팅이 없다 */}
+					<Link to="/friends" className={styles.friends}>
+						{joinedDays > 1 ? (
+							<>
+								<span aria-hidden="true">🎲</span> 친구 베팅
+								{betTotal > 0 && <span className={styles.betCount}>{betTotal}명</span>}
+							</>
+						) : (
+							"친구들"
+						)}
+					</Link>
 					<div className={`${styles.rateBadge} ${flame.percent === 100 ? styles.isDone : ""}`}>{flame.badge}</div>
 				</div>
 
@@ -305,25 +315,6 @@ export function Home() {
 					<p className={`${styles.hintText} ${lateNight ? styles.hintLate : ""}`}>{seasonOver ? "올해 챌린지 끝. 수고했어요!" : "진짜 안 할 거예요?"}</p>
 				)}
 
-				{/* 친구 화면으로 가는 한 줄. 베팅 내용은 친구 화면에 있다 */}
-				<div className={styles.friendsRow}>
-					<Link to="/friends" className={styles.friendsLink}>
-						{betTotal > 0 || betOpen ? (
-							<span>
-								<span aria-hidden="true">🎲</span> {bettorsTitle(home.betCounts, betOpen)}
-							</span>
-						) : (
-							<span>친구들 보기</span>
-						)}
-						<span aria-hidden="true">›</span>
-					</Link>
-					{/* 건 친구가 생기면 물어보기는 친구 화면에만 둔다 */}
-					{betTotal === 0 && betOpen && askFriends.ask && (
-						<button type="button" className={styles.askBtn} onClick={askFriends.ask} aria-label="내가 얼마나 해낼지 물어보기">
-							물어보기
-						</button>
-					)}
-				</div>
 				{askFriends.manualUrl && <ManualCopy url={askFriends.manualUrl} />}
 			</section>
 
