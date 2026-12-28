@@ -5,7 +5,7 @@ import type { AppEnv } from "../env.ts";
 import { issueSession } from "../session.ts";
 import { isBetOpen } from "../../shared/bet.ts";
 import { addDays, SEASON_LAST_DAY } from "../../shared/day.ts";
-import { editedGoalPeriodFrom, goalPeriodFrom } from "../../shared/goal.ts";
+import { goalPeriodFrom } from "../../shared/goal.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { BETS_ON_ME_LIMIT, handleBetsOnMe, handlePlaceBet } from "./bets.ts";
 import { handleGoal } from "./goal.ts";
@@ -13,7 +13,7 @@ import { createShareLinkStmt, handleGetShare } from "./share.ts";
 
 const PROD = "https://neutsaeng.conoz.workers.dev";
 const kst = (s: string) => new Date(`${s}+09:00`);
-// 판정일 12/24. 12/22 등록이면 참여 10일, 베팅 마감일 12/26.
+// 판정일 12/24. 12/22 등록이면 참여 10일. 저장된 bet_deadline_date(12/26)는 베팅과 상관없다.
 const AT = kst("2026-12-24T21:00:00");
 
 let db: TestD1;
@@ -36,13 +36,13 @@ async function user(name = "가람"): Promise<string> {
 	return userId;
 }
 
-async function owner(name = "민지", betDeadlineDate: string | null = "2026-12-26") {
+async function owner(name = "민지") {
 	const userId = await user(name);
 	db.sql
 		.prepare(
-			"INSERT INTO goals (user_id, text, start_date, end_date, bet_deadline_date, created_at, updated_at) VALUES (?, '하루 30분 운동', '2026-12-22', '2026-12-31', ?, 0, 0)",
+			"INSERT INTO goals (user_id, text, start_date, end_date, bet_deadline_date, created_at, updated_at) VALUES (?, '하루 30분 운동', '2026-12-22', '2026-12-31', '2026-12-26', 0, 0)",
 		)
-		.run(userId, betDeadlineDate);
+		.run(userId);
 	await createShareLinkStmt(db.d1, userId, AT.getTime()).run();
 	const { id } = db.sql.prepare("SELECT id FROM share_links WHERE user_id = ?").get(userId) as { id: string };
 	return { userId, shareId: id };
@@ -67,8 +67,10 @@ async function mine(userId: string | undefined) {
 }
 
 const betRows = () => db.sql.prepare("SELECT owner_id, bettor_id, goal_round, pick, created_at, updated_at FROM bets").all();
-/** 마감일 전에 결과가 정해져 닫히지 않게 하루는 해 둔다 */
-const checkFirstDay = (userId: string) => db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at) VALUES (?, '2026-12-22', 1)").run(userId);
+/** 12/22~27 을 해 둔다(10일 중 6일). 7일 이상이 될지는 마지막 날까지 모른다 */
+const checkSixDays = (userId: string) => {
+	for (let d = 22; d <= 27; d++) db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at) VALUES (?, ?, 1)").run(userId, `2026-12-${d}`);
+};
 const editGoal = (userId: string) => db.sql.prepare("UPDATE goals SET text = '하루 1시간 운동', edited_at = 1 WHERE user_id = ?").run(userId);
 
 describe("POST /api/bets", () => {
@@ -95,17 +97,17 @@ describe("POST /api/bets", () => {
 		]);
 	});
 
-	it("마감 전에는 바꾸고 처음 건 시각은 그대로, 마감 뒤에는 바꾸기도 403", async () => {
+	it("언제든 바꾸고 처음 건 시각은 그대로, 시즌이 끝나면 바꾸기도 403", async () => {
 		const o = await owner();
 		const bettor = await user();
-		const later = kst("2026-12-26T10:00:00");
-		checkFirstDay(o.userId);
+		const later = kst("2026-12-31T10:00:00");
+		checkSixDays(o.userId);
 		await place(bettor, { shareId: o.shareId, pick: "success" });
 		expect(await place(bettor, { shareId: o.shareId, pick: "fail" }, later)).toEqual({
 			status: 200,
 			body: { ok: true, bet: { pick: "fail", updatedAt: later.getTime() }, betCounts: { success: 0, fail: 1 } },
 		});
-		expect(await place(bettor, { shareId: o.shareId, pick: "success" }, kst("2026-12-27T04:00:00"))).toEqual({
+		expect(await place(bettor, { shareId: o.shareId, pick: "success" }, kst("2027-01-01T04:00:00"))).toEqual({
 			status: 403,
 			body: { ok: false, error: "bet_closed" },
 		});
@@ -126,21 +128,22 @@ describe("POST /api/bets", () => {
 		]);
 	});
 
-	it("베팅 마감일 판정 시각(다음 날 새벽 4시) 전까지만 받는다", async () => {
+	it("예전 마감일이 지나도 받고, 시즌 마지막 판정 시각(1/1 새벽 4시)부터 닫힌다", async () => {
 		const o = await owner();
 		const a = await user("가람");
 		const b = await user("나래");
-		checkFirstDay(o.userId);
-		expect((await place(a, { shareId: o.shareId, pick: "success" }, kst("2026-12-27T03:59:59"))).status).toBe(200);
-		expect(await place(b, { shareId: o.shareId, pick: "success" }, kst("2026-12-27T04:00:00"))).toEqual({
+		checkSixDays(o.userId);
+		expect((await place(a, { shareId: o.shareId, pick: "success" }, kst("2027-01-01T03:59:59"))).status).toBe(200);
+		expect(await place(b, { shareId: o.shareId, pick: "success" }, kst("2027-01-01T04:00:00"))).toEqual({
 			status: 403,
 			body: { ok: false, error: "bet_closed" },
 		});
 	});
 
 	it("참여 1일이면 베팅이 없다", async () => {
-		const o = await owner("민지", null);
-		expect((await place(await user(), { shareId: o.shareId, pick: "success" })).body).toEqual({ ok: false, error: "bet_closed" });
+		const o = await owner();
+		db.sql.prepare("UPDATE goals SET start_date = '2026-12-31' WHERE user_id = ?").run(o.userId);
+		expect((await place(await user(), { shareId: o.shareId, pick: "success" }, kst("2026-12-31T12:00:00"))).body).toEqual({ ok: false, error: "bet_closed" });
 		expect(betRows()).toEqual([]);
 	});
 
@@ -201,33 +204,27 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 	const failToday = (u: string, d: string) => db.sql.prepare("INSERT INTO day_fails (user_id, judge_date, failed_at) VALUES (?, ?, 1)").run(u, d);
 	const noonOf = (d: string) => kst(`${d}T12:00:00`);
 
-	async function startedOn(startDate: string, periodFrom = goalPeriodFrom) {
+	async function startedOn(startDate: string) {
 		const o = await owner();
-		const period = periodFrom(startDate)!;
+		const period = goalPeriodFrom(startDate)!;
 		db.sql
 			.prepare("UPDATE goals SET start_date = ?, bet_deadline_date = ? WHERE user_id = ?")
-			.run(startDate, period.betDeadlineDate, o.userId);
-		return { ...o, deadline: period.betDeadlineDate! };
+			.run(startDate, period.editDeadlineDate, o.userId);
+		return o;
 	}
 
 	it("참여 2~9일의 모든 경우에서 저장 SQL 과 isBetOpen 의 답이 같다", async () => {
 		const seen = { open: 0, closed: 0 };
-		const registered = [2, 3, 4, 5, 6, 7, 8, 9].map((days) => ({ days, periodFrom: goalPeriodFrom }));
-		// 고친 목표의 마감일은 참여 2~3일일 때만 다르다
-		const edited = [2, 3].map((days) => ({ days, periodFrom: editedGoalPeriodFrom }));
-		for (const { days, periodFrom } of [...registered, ...edited]) {
+		for (const days of [2, 3, 4, 5, 6, 7, 8, 9]) {
 			const start = addDays(SEASON_LAST_DAY, 1 - days);
-			const deadline = periodFrom(start)!.betDeadlineDate!;
-			// 마감일 다음 날까지 본다
-			for (let past = 0; addDays(start, past - 1) <= deadline; past++) {
+			for (let past = 0; past < days; past++) {
 				const today = addDays(start, past);
-				if (today > SEASON_LAST_DAY) continue;
 				for (let bits = 0; bits < 2 ** past; bits++) {
 					for (const todayState of ["none", "done", "failed"] as const) {
 						// 새벽 4시부터 판정 cron 이 돌기 전까지는 어제 판정이 없다
 						for (const yesterdayJudged of past === 0 ? [true] : [true, false]) {
 							db.sql.exec("DELETE FROM users");
-							const o = await startedOn(start, periodFrom);
+							const o = await startedOn(start);
 							const bettor = await user();
 							// 고치기 전 기록이 있어도 세지 않는다
 							check(o.userId, addDays(start, -1));
@@ -265,8 +262,8 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 		expect(betRows()).toMatchObject([{ pick: "success" }]);
 	});
 
-	it("일찍 닫혀도 마감일까지 목표를 고칠 수 있고, 고치면 새 기간의 베팅이 열린다", async () => {
-		const o = await startedOn("2026-12-24"); // 8일 참여, 마감일 12/27
+	it("닫혀도 수정 기한까지 목표를 고칠 수 있고, 고치면 새 기간의 베팅이 열린다", async () => {
+		const o = await startedOn("2026-12-24"); // 8일 참여, 수정 기한 12/27
 		for (const d of ["24", "25", "26"]) judge(o.userId, `2026-12-${d}`, false);
 		const bettor = await user();
 		const bet = () => place(bettor, { shareId: o.shareId, pick: "success" }, noonOf("2026-12-27"));
@@ -280,8 +277,8 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 		expect((await bet()).status).toBe(200);
 	});
 
-	it("마감일이 12/31 이면 1/1 03:59:59 까지 걸 수 있고, 04:00:00 부터는 닫힌다", async () => {
-		const o = await startedOn("2026-12-30", editedGoalPeriodFrom);
+	it("결과가 안 정해졌으면 1/1 03:59:59 까지 걸 수 있고, 04:00:00 부터는 닫힌다", async () => {
+		const o = await startedOn("2026-12-30");
 		check(o.userId, "2026-12-30");
 		const bettor = await user();
 		const at = (t: string, pick: string) => place(bettor, { shareId: o.shareId, pick }, kst(t));
@@ -291,7 +288,7 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 	});
 
 	it("새벽 4시 경계: 03:59:59 의 실패는 그날 몫이고, 04:00:00 부터는 전날 체크가 없으면 실패로 센다", async () => {
-		const o = await startedOn("2026-12-24"); // 8일 참여, 마감일 12/27. 3일 실패면 6일을 못 채운다
+		const o = await startedOn("2026-12-24"); // 8일 참여. 3일 실패면 6일을 못 채운다
 		judge(o.userId, "2026-12-24", false);
 		judge(o.userId, "2026-12-25", false);
 		const bettor = await user();

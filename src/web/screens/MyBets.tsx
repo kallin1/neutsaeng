@@ -63,7 +63,7 @@ export function MyBets() {
 				</div>
 				<h1 className={styles.title}>{betsOnMeTitle(bets.counts, betOpen)}</h1>
 			</div>
-			<BetsOnMeBody source={{ kind: "ready", bets }} today={home.today} goal={goal} betOpen={betOpen} asking={askFriends} />
+			<BetsOnMeBody source={{ kind: "ready", bets }} goal={goal} betOpen={betOpen} asking={askFriends} />
 		</Screen>
 	);
 }

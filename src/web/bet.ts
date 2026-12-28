@@ -1,12 +1,10 @@
 /**
  * 베팅 API 클라이언트와 화면 표기
- * - POST /api/bets — 걸기, 마감 전이면 바꾸기
+ * - POST /api/bets — 걸기, 결과가 정해지기 전이면 바꾸기
  * - GET /api/bets/mine — 내 목표에 건 베팅
  */
 import { BET_RATE, type BetPick, type BetsOnMe, type PlacedBet } from "../shared/bet.ts";
-import { addDays, daysBetween } from "../shared/day.ts";
 import { seasonPassDays } from "../shared/season.ts";
-import { monthDay } from "./format.ts";
 import { apiFetch } from "./session.ts";
 
 export type BetCounts = Record<BetPick, number>;
@@ -55,16 +53,6 @@ export function betErrorMessage(error: string): string {
 	}
 }
 
-/** 마감 시각 표기. 마감일의 판정 시각은 다음 날 새벽 4시다. "12/27 새벽 4시" */
-export function betDeadlineText(betDeadlineDate: string): string {
-	return `${monthDay(addDays(betDeadlineDate, 1))} 새벽 4시`;
-}
-
-/** 마감일이 참여 몇 일째인지 */
-export function betDeadlineDayNumber(startDate: string, betDeadlineDate: string): number {
-	return daysBetween(startDate, betDeadlineDate) + 1;
-}
-
 /** 베팅 기준. "참여일의 2/3 기준 - 6일 중 4일" */
 export function betRuleText(joinedDays: number): string {
 	return `참여일의 ${BET_RATE} 기준 - ${joinedDays}일 중 ${seasonPassDays(joinedDays)}일`;
@@ -110,16 +98,10 @@ export function betPercents(counts: BetCounts): BetCounts {
 	return { success, fail: 100 - success };
 }
 
-/** 베팅 마감 안내(나한테 건 베팅 화면, 홈 베팅 팝업). open 은 isBetOpen 의 답 */
-export function betDeadlineNotice(input: { open: boolean; today: string; startDate: string; betDeadlineDate: string | null }): { title: string; text: string } {
-	const { open, today, startDate, betDeadlineDate } = input;
-	if (betDeadlineDate === null) return { title: "베팅이 없어요", text: "참여 기간이 하루라 베팅을 받지 않아요." };
-	const day = betDeadlineDayNumber(startDate, betDeadlineDate);
-	const at = betDeadlineText(betDeadlineDate);
-	if (open) {
-		return { title: `베팅은 ${at}에 마감돼요`, text: `내 ${day}일째 판정까지 친구들이 걸거나 바꿀 수 있어요.` };
-	}
-	// 마감일보다 일찍 닫혔다. 이상인지 미만인지는 1/1 전에 말하지 않는다
-	if (today <= betDeadlineDate) return { title: "베팅은 마감됐어요", text: "결과는 1/1에 확인하세요." };
-	return { title: "베팅은 마감됐어요", text: `내 ${day}일째 판정(${at})까지만 걸 수 있었어요.` };
+/** 지금 걸 수 있는지 안내(나한테 건 베팅). open 은 isBetOpen 의 답 */
+export function betStatusNotice({ open, joinedDays }: { open: boolean; joinedDays: number }): { title: string; text: string } {
+	if (joinedDays < 2) return { title: "베팅이 없어요", text: "참여 기간이 하루라 베팅을 받지 않아요." };
+	if (open) return { title: "지금 걸 수 있어요", text: "결과가 정해지기 전까지 친구들이 걸거나 바꿀 수 있어요." };
+	// 이상인지 미만인지는 1/1 전에 말하지 않는다
+	return { title: "베팅은 마감됐어요", text: "결과는 1/1에 확인하세요." };
 }

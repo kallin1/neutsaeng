@@ -9,7 +9,7 @@ import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
 import { AiPopup } from "../components/AiPopup.tsx";
-import { betDeadlineText, betSummary } from "../bet.ts";
+import { betSummary } from "../bet.ts";
 import { BetBar } from "../components/BetParts.tsx";
 import { BetsPopup } from "../components/BetsPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
@@ -255,7 +255,7 @@ export function Home() {
 				<div className={styles.goalBox}>
 					<div className={styles.goalLabel}>ONE GOAL</div>
 					<div className={styles.goalTitle}>{goal.text}</div>
-					{/* 고칠 수 있는 날(베팅 마감일까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
+					{/* 고칠 수 있는 날(참여 기간의 절반까지, 아직 안 고쳤을 때)에만 보인다. 판단은 서버 값(editableToday) */}
 					{goal.editableToday && !seasonOver && (
 						<Link to="/goal/edit" className={styles.goalEdit}>
 							목표 고치기 ›
@@ -331,7 +331,7 @@ export function Home() {
 				)}
 
 				{/* 친구 베팅: AI 칭찬과 같이 미는 핵심 기능이라 카드 안에 크게 둔다. 참여 1일이면 베팅이 없다 */}
-				{goal.betDeadlineDate !== null && (
+				{joinedDays > 1 && (
 					<div className={styles.betPanel}>
 						<button type="button" className={styles.betSummary} onClick={() => setBetsOpen(true)}>
 							<span className={styles.betHead}>
@@ -339,7 +339,7 @@ export function Home() {
 									<span aria-hidden="true">🎲</span> 친구들의 베팅
 								</span>
 								<span className={styles.betMeta}>
-									{betOpen ? `${betDeadlineText(goal.betDeadlineDate)} 마감` : "마감됨"} ›
+									{!betOpen && "마감됨 "}›
 								</span>
 							</span>
 							{betLine === null ? (
@@ -423,10 +423,9 @@ export function Home() {
 				새벽 4시 전이어도 오늘은 다시 성공으로 바꿀 수 없어요.
 			</ConfirmSheet>
 
-			{firstShareOpen && betOpen && goal.betDeadlineDate !== null && askFriends.ask && (
+			{firstShareOpen && betOpen && askFriends.ask && (
 				<FirstSharePopup
 					goal={goal}
-					betDeadlineDate={goal.betDeadlineDate}
 					// 복사 안내와 직접 복사할 주소는 홈에서 보여 준다
 					onShare={() => {
 						setFirstShareOpen(false);
@@ -440,7 +439,6 @@ export function Home() {
 				<BetsPopup
 					name={name}
 					goal={goal}
-					today={todayDate}
 					betOpen={betOpen}
 					homeCounts={home.betCounts}
 					// 복사 안내는 토스트로 보여 준다

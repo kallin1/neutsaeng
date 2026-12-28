@@ -66,7 +66,7 @@ export function EditGoal() {
 		<Screen label="목표 고치기" bar={<TopBar left={<BackButton fallback="/home" />} />}>
 			<div className={styles.head}>
 				<h1 className={styles.title}>목표 고치기</h1>
-				<div className={styles.sub}>베팅 마감일까지 한 번만 고칠 수 있어요.</div>
+				<div className={styles.sub}>참여 기간의 절반까지 한 번만 고칠 수 있어요.</div>
 				<div className={styles.sub}>고치면 오늘부터 다시 시작해요.</div>
 			</div>
 			<TextField id="goal" label="목표" value={draft} onChange={setDraft} maxLength={20} size="lg">

@@ -9,7 +9,7 @@ const goal = {
 	startDate: "2026-12-22",
 	endDate: "2026-12-31",
 	joinedDays: 10,
-	betDeadlineDate: "2026-12-26",
+	editDeadlineDate: "2026-12-26",
 	edited: false,
 	editableToday: true,
 };
