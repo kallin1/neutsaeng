@@ -24,6 +24,7 @@ const home = (v: Partial<HomeView> = {}): HomeView => ({
 	results: { "2026-12-22": "success", "2026-12-23": "fail", "2026-12-24": "success" },
 	yesterday: { judgeDate: "2026-12-24", result: "success", copy: null, note: null, opened: false },
 	betCounts: { success: 0, fail: 0 },
+	hasMyBet: false,
 	shareId: null,
 	...v,
 });

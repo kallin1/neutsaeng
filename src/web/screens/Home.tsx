@@ -163,7 +163,9 @@ export function Home() {
 	const betTotal = ready ? ready.home.betCounts.success + ready.home.betCounts.fail : 0;
 	/** 아직 아무도 안 걸어서 베팅을 받아 보라고 권할 때 */
 	const inviting = betOpen && betTotal === 0;
-	const hintDay = inviting && !popupOpen && !firstShareOpen ? ready?.home.today : undefined;
+	/** 버튼 아래 말풍선. 하루에 하나만 띄우고, 아무도 안 걸었으면 공유를 먼저 권한다 */
+	const hint = inviting ? "친구에게 공유하고 베팅 받아 보세요!" : ready?.home.hasMyBet && !seasonOver ? "친구는 잘 하고 있을까요?" : null;
+	const hintDay = hint && !popupOpen && !firstShareOpen ? ready?.home.today : undefined;
 	useEffect(() => {
 		if (hintDay && takeBetHint(hintDay)) setHintOpen(true);
 	}, [hintDay]);
@@ -246,7 +248,7 @@ export function Home() {
 					{hintOpen && hintDay && (
 						<div className={styles.hint}>
 							<Link to="/friends" className={styles.hintLink}>
-								친구에게 공유하고 베팅 받아 보세요!
+								{hint}
 							</Link>
 							<button type="button" className={styles.hintClose} onClick={() => setHintOpen(false)} aria-label="안내 닫기">
 								✕
