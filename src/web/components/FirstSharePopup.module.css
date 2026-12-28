@@ -4,10 +4,6 @@
 	color: var(--text-sub);
 }
 
-.text strong {
-	color: var(--text);
-}
-
 .buttons {
 	display: flex;
 	flex-direction: column;

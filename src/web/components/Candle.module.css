@@ -12,12 +12,22 @@
 	overflow: visible;
 }
 
-.small {
+.md {
+	height: 112px;
+	margin: 0 0 6px;
+}
+
+.md .svg {
+	width: 114px;
+	height: 108px;
+}
+
+.sm {
 	height: 92px;
 	margin: 0;
 }
 
-.small .svg {
+.sm .svg {
 	width: 96px;
 	height: 91px;
 }

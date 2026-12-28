@@ -45,7 +45,7 @@ function BetCard({ side, label, count, choice }: { side: BetPick; label: string;
 	const chosen = choice?.pick === side;
 	const body = (
 		<>
-			<Candle level={SIDE[side].level} pop={chosen ? 1 : 0} small />
+			<Candle level={SIDE[side].level} pop={chosen ? 1 : 0} size="sm" />
 			{count === null ? (
 				<>
 					<span className={`${styles.label} ${styles.word}`}>{label}</span>
@@ -74,7 +74,7 @@ function BetCard({ side, label, count, choice }: { side: BetPick; label: string;
 	);
 }
 
-/** 비율 막대. 아무도 안 걸었으면 빈 막대. 홈에서는 버튼 안에 들어가 span 으로 그린다 */
+/** 비율 막대. 아무도 안 걸었으면 빈 막대. 친구 화면에서는 링크 안에 들어가 span 으로 그린다 */
 export function BetBar({ joinedDays, counts }: { joinedDays: number; counts: BetCounts }) {
 	const pct = betPercents(counts);
 	return (

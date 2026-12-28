@@ -30,8 +30,6 @@ export interface ShareView {
 	todayFailed: boolean;
 	/** 오늘 포함 시즌 남은 날 수 */
 	daysLeft: number;
-	/** 이 판정일의 판정 시각에 베팅이 마감된다. 참여 1일이면 베팅이 없어 null */
-	betDeadlineDate: string | null;
 	/** 지금 목표에 건 베팅 수 */
 	betCounts: Record<BetPick, number>;
 }

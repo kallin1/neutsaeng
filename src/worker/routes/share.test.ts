@@ -154,7 +154,7 @@ describe("0015 마이그레이션", () => {
 });
 
 describe("GET /api/share/:id", () => {
-	it("이름·목표·기간·기록판·오늘 체크 여부·남은 날·베팅 마감·베팅 수만 내보낸다", async () => {
+	it("이름·목표·기간·기록판·오늘 체크 여부·남은 날·베팅 수만 내보낸다", async () => {
 		const owner = await userWithGoal("민지", "2026-12-22");
 		const shareId = linkOf(owner);
 		db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at, note) VALUES (?, '2026-12-22', 1, '비밀 기록')").run(owner);
@@ -173,7 +173,6 @@ describe("GET /api/share/:id", () => {
 				todayDone: true,
 				todayFailed: false,
 				daysLeft: 8,
-				betDeadlineDate: null,
 				betCounts: { success: 0, fail: 0 },
 			},
 		});
@@ -181,7 +180,6 @@ describe("GET /api/share/:id", () => {
 
 	it("베팅 수는 지금 목표에 건 것만 센다(건 사람이 탈퇴한 베팅 포함)", async () => {
 		const owner = await userWithGoal();
-		db.sql.prepare("UPDATE goals SET bet_deadline_date = '2026-12-26' WHERE user_id = ?").run(owner);
 		const shareId = linkOf(owner);
 		bet(owner, await user("가람"), "success");
 		editGoal(owner);
@@ -189,7 +187,6 @@ describe("GET /api/share/:id", () => {
 		bet(owner, await user("다솜"), "success", 1);
 		bet(owner, null, "fail", 1);
 		expect((await view(shareId)).body).toMatchObject({
-			betDeadlineDate: "2026-12-26",
 			betCounts: { success: 1, fail: 2 },
 		});
 	});

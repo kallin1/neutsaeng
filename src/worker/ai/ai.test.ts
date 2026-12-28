@@ -516,7 +516,6 @@ describe("베팅 현황", () => {
 			.run(ownerId, bettorId, goalRound, pick, at);
 	}
 
-	const setDeadline = (id: string, date: string) => db.sql.prepare("UPDATE goals SET bet_deadline_date = ? WHERE user_id = ?").run(date, id);
 
 	function promptData(d: ReturnType<typeof deps>, call = 0): { bets: unknown } {
 		const body = JSON.parse((d.fetch.mock.calls[call]![1] as RequestInit).body as string) as { input: { content: string }[] };
@@ -538,27 +537,27 @@ describe("베팅 현황", () => {
 
 	const expected = { success: 2, fail: 3, bettorNames: ["다솜", "나래", "가람"] };
 
-	it("사전 생성은 베팅 마감일이 지난 사람만 지금 목표에 건 베팅 수와 최근 이름 셋을 넣는다", async () => {
-		addUser("closed");
-		setDeadline("closed", "2026-12-23");
+	it("사전 생성은 결과가 정해져 베팅이 닫힌 사람만 지금 목표에 건 베팅 수와 최근 이름 셋을 넣는다", async () => {
+		addUser("closed", { end: "2026-12-25" });
+		// 4일 참여에 2일 실패면 3일을 못 채워 닫힌다
+		addJudgment("closed", "2026-12-22", false);
+		addJudgment("closed", "2026-12-23", false);
 		addBets("closed");
 		const d = deps(async () => pregenOk());
 		await runPregen(d);
 		expect(promptData(d).bets).toEqual(expected);
 	});
 
-	it("사전 생성은 베팅 마감일 당일(아직 바뀔 수 있음)이면 넣지 않는다", async () => {
+	it("사전 생성은 아직 베팅을 받는 중이면 넣지 않는다", async () => {
 		addUser("open");
-		setDeadline("open", TODAY);
 		addBets("open");
 		const d = deps(async () => pregenOk());
 		await runPregen(d);
 		expect(promptData(d).bets).toBeNull();
 	});
 
-	it("조회 시점 생성은 마감 전이어도 지금 값을 넣는다", async () => {
+	it("조회 시점 생성은 받는 중이어도 지금 값을 넣는다", async () => {
 		addUser("u");
-		setDeadline("u", "2026-12-26");
 		addBets("u");
 		addCheck("u", TODAY);
 		const d = deps(async () => aiBody({ text: "새 칭찬", meme: null }));

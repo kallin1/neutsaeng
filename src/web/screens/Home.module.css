@@ -5,7 +5,7 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	padding: 20px 20px 32px;
+	padding: 8px 20px 12px;
 	background-color: var(--bg);
 	color: var(--text);
 }
@@ -16,45 +16,115 @@
 	background-color: var(--surface);
 	border: 1px solid var(--line-dark);
 	border-radius: 24px;
-	padding: 24px 22px 22px;
+	padding: 18px 22px;
 	box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 12px 32px rgba(24, 24, 27, 0.06);
 	text-align: center;
 	position: relative;
 }
 
+/* 양초 양옆 빈자리에 띄워 높이를 차지하지 않는다 */
 .cardHeader {
+	position: absolute;
+	z-index: 1;
+	top: 8px;
+	left: 14px;
+	right: 18px;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	margin-bottom: 10px;
+	pointer-events: none;
 }
 
+/* 보이는 알약은 오른쪽 배지와 같은 높이(26px), 누르는 자리는 44px */
 .friends {
+	pointer-events: auto;
 	position: relative;
 	display: inline-flex;
 	align-items: center;
-	gap: 5px;
-	padding: 5px 11px 5px 9px;
-	border: var(--border);
-	border-radius: 999px;
-	background-color: var(--surface);
+	gap: 4px;
+	min-height: 44px;
+	padding: 0 11px;
 	font-size: 12px;
-	font-weight: 700;
+	font-weight: 800;
 	color: var(--text);
+	white-space: nowrap;
 }
 
-/* 보이는 크기는 오른쪽 배지에 맞추고, 누르는 자리만 44px 로 넓힌다 */
-.friends::after {
+.friends::before {
 	content: "";
 	position: absolute;
-	inset: 50% -4px auto;
-	height: 44px;
-	transform: translateY(-50%);
+	z-index: -1;
+	inset: 9px 0;
+	border-radius: 999px;
+	background-color: var(--bg);
 }
 
-.friends svg {
-	width: 14px;
-	height: 14px;
+.betCount {
+	color: var(--accent);
+}
+
+/* 아직 아무도 안 걸었을 때만 눈에 띄게 */
+.inviting {
+	color: var(--accent);
+}
+
+.inviting::before {
+	background-color: var(--accent-soft);
+}
+
+/* 버튼 아래에 떠 양초를 잠깐 가린다. 높이는 차지하지 않는다 */
+.hint {
+	pointer-events: auto;
+	position: absolute;
+	top: 46px;
+	left: 0;
+	display: flex;
+	align-items: center;
+	border-radius: 12px;
+	background-color: var(--text);
+	color: var(--white);
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+	animation: hintIn 0.22s ease;
+}
+
+.hint::before {
+	content: "";
+	position: absolute;
+	top: -5px;
+	left: 24px;
+	width: 10px;
+	height: 10px;
+	background-color: inherit;
+	transform: rotate(45deg);
+}
+
+.hintLink {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding-left: 14px;
+	font-size: 12px;
+	font-weight: 700;
+	color: inherit;
+	text-align: left;
+}
+
+.hintClose {
+	flex: none;
+	width: 44px;
+	height: 44px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+@keyframes hintIn {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
 }
 
 .rateBadge {
@@ -78,7 +148,7 @@
 	font-size: 12px;
 	font-weight: 700;
 	color: var(--text-muted);
-	margin-bottom: 14px;
+	margin-bottom: 10px;
 	min-height: 18px;
 }
 
@@ -87,8 +157,8 @@
 	background-color: var(--bg);
 	border: 0;
 	border-radius: 16px;
-	padding: 18px 14px 14px;
-	margin-bottom: 18px;
+	padding: 14px;
+	margin-bottom: 14px;
 }
 
 .goalLabel {
@@ -112,22 +182,24 @@
 	padding: 0 12px;
 }
 
+/* ONE GOAL 줄 오른쪽 끝. 누르는 자리는 44px */
 .goalEdit {
+	position: absolute;
+	top: 0;
+	right: 0;
 	display: inline-flex;
 	align-items: center;
 	min-height: 44px;
-	margin-bottom: -10px;
+	padding: 0 14px;
 	font-size: 12px;
 	font-weight: 700;
 	color: var(--text-muted);
-	text-decoration: underline;
-	text-underline-offset: 3px;
 }
 
 /* 6일이 한 줄을 채울 때의 칸 크기가 상한. 적으면 그 크기로 가운데, 많으면 줄여서 한 줄 */
 .record {
 	width: min(100%, calc((100% + 6px) * var(--days) / 6 - 6px));
-	margin: 0 auto 16px;
+	margin: 0 auto 14px;
 }
 
 .period {
@@ -334,101 +406,6 @@
 	color: var(--warn);
 }
 
-/* 친구 베팅 패널: AI 칭찬과 함께 미는 기능이라 카드 아래에 크게 */
-.betPanel {
-	margin-top: 18px;
-	padding: 14px;
-	border-radius: 16px;
-	background-color: var(--accent-soft);
-	text-align: left;
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-
-.betSummary {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	width: 100%;
-	min-height: 44px;
-	padding: 0;
-	background: none;
-	border: 0;
-	color: var(--text);
-	font-family: var(--font-body);
-	text-align: left;
-	cursor: pointer;
-}
-
-.betHead {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 8px;
-}
-
-.betTitle {
-	font-size: 15px;
-	font-weight: 800;
-	letter-spacing: -0.01em;
-}
-
-.betMeta {
-	flex: none;
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--text-muted);
-}
-
-.betEmpty {
-	font-size: 13px;
-	font-weight: 500;
-	line-height: 1.45;
-	color: var(--text-sub);
-	word-break: keep-all;
-}
-
-.betLine {
-	font-size: 13px;
-	font-weight: 500;
-}
-
-.betStrong {
-	font-weight: 700;
-}
-
-/* 작은 글자라 막대보다 진한 색 */
-.betSuccess {
-	color: var(--pink-deep);
-}
-
-.betFail {
-	color: var(--orange-deep);
-}
-
-.betAsk {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	width: 100%;
-	min-height: 44px;
-	padding: 11px 14px;
-	border: 0;
-	border-radius: 12px;
-	background-color: var(--ink);
-	color: var(--white);
-	font-family: var(--font-body);
-	font-size: 14px;
-	font-weight: 700;
-	cursor: pointer;
-}
-
-.betAsk:active {
-	transform: translateY(1px);
-}
-
 .notice {
 	margin-bottom: 10px;
 	font-size: 13px;
@@ -440,7 +417,7 @@
 .links {
 	width: 100%;
 	max-width: 380px;
-	margin-top: 10px;
+	margin-top: 2px;
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
@@ -501,5 +478,9 @@
 @media (prefers-reduced-motion: reduce) {
 	.toast {
 		animation: toastOut 0s linear 3s forwards;
+	}
+
+	.hint {
+		animation: none;
 	}
 }
