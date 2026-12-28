@@ -10,6 +10,7 @@
 
 import { addDays, daysBetween } from "../shared/day.ts";
 import { pickFallback } from "./fallback.ts";
+import { isCaptionAllowed } from "./filter.ts";
 import { fromPregen, generateRealtimeCopy } from "./generate.ts";
 import { sameDayCopy } from "./sameDay.ts";
 import type {
@@ -300,10 +301,11 @@ export interface ResolvedCopy {
 	shouldSave: boolean;
 }
 
-/** 그날 바로 보여주는 돌려까기로 바꾼다. 바꿀 수 없으면 공용 문구 */
+/** 그날 바로 보여주는 돌려까기로 바꾼다. 바꿀 수 없거나, 바꾼 짤 글자가 길어져 상한을 넘으면 공용 문구 */
 function toSameDay(req: CopyRequest, copy: CopyResult): CopyResult {
 	const swapped = copy.source === "common" ? null : sameDayCopy(copy);
-	return swapped ?? { kind: "roast", text: pickFallback("roast", req.fallbackSeed, true), source: "common", reason: copy.reason ?? "bad_output" };
+	if (swapped && [swapped.meme?.top, swapped.meme?.bottom].every((line) => isCaptionAllowed(line ?? ""))) return swapped;
+	return { kind: "roast", text: pickFallback("roast", req.fallbackSeed, true), source: "common", reason: copy.reason ?? "bad_output" };
 }
 
 /** 문구 조회: planCopy 대로 저장된 문구·사전 생성 문구를 쓰거나 AI 를 1번 부른다(실패 시 사전 생성 → 공용 문구). */

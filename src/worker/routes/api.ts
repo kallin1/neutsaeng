@@ -82,8 +82,8 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 완료: PATCH  /api/me             이름 변경(routes/me.ts) — 1~10자, 욕 금지
 	// 목표
 	// 완료: GET /api/goal 내 목표(routes/goal.ts) — 없으면 404.
-	// 완료: POST /api/goal 목표 등록(routes/goal.ts) — 등록한 판정일부터 12/31까지, 베팅 마감일을 함께 저장.
-	// 완료: PUT /api/goal 목표 수정(routes/goal.ts) — 베팅 마감일까지 1번만, 마감일에 고치면 베팅 마감 하루 연장. 그날 사전 생성 문구는 지운다.
+	// 완료: POST /api/goal 목표 등록(routes/goal.ts) — 등록한 판정일부터 12/31까지, 수정 기한을 함께 저장.
+	// 완료: PUT /api/goal 목표 수정(routes/goal.ts) — 수정 기한까지 1번만. 그날 사전 생성 문구는 지운다.
 	// 체크·문구
 	// 완료: POST   /api/check          오늘 체크 저장(routes/check.ts) — 1인 1일 1회, 중복이면 기존 값 반환. 판정일은 서버 시각으로. 참여 기간 밖이면 거절.
 	// 완료: POST   /api/fail           오늘은 실패라고 남김(routes/fail.ts) — 되돌릴 수 없고 그날 체크를 막는다. 판정은 cron 이 한다.
@@ -93,8 +93,8 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 	// 결과
 	// 완료: GET    /api/result         시즌 결과(routes/result.ts) — 1/1 04:00 전이나 cron 집계 전에는 '집계 중'. 적중 수는 시즌 성공 여부로 고른다.
 	// 친구·베팅
-	// 완료: GET    /api/share/:id 에 베팅 수·베팅 마감(routes/share.ts), 내 베팅은 POST /api/share/:id/view 응답으로
-	// 완료: POST   /api/bets           베팅(routes/bets.ts) — 2/3 이상/미만, 목표 회차당 1인 1회, 마감 전까지 바꿀 수 있음, 마감·결과 확정·참여 1일 확인. 고치기 전 목표에 건 베팅은 '목표 바뀜' 기록으로 남는다.
+	// 완료: GET    /api/share/:id 에 베팅 수(routes/share.ts), 내 베팅은 POST /api/share/:id/view 응답으로
+	// 완료: POST   /api/bets           베팅(routes/bets.ts) — 2/3 이상/미만, 목표 회차당 1인 1회, 결과가 정해지기 전까지 바꿀 수 있음, 결과 확정·참여 1일 확인. 고치기 전 목표에 건 베팅은 '목표 바뀜' 기록으로 남는다.
 	// 완료: GET    /api/bets/mine      나한테 건 베팅(routes/bets.ts)
 	// 완료: GET    /api/friends        친구 목록(routes/friends.ts) — 내가 목표를 볼 수 있는 사람(링크를 엶, 베팅함, 나에게 공개함)·나에게 베팅한 사람, 100명까지
 	// 완료: POST   /api/reveals        목표 공개 허용(routes/reveals.ts) — 내가 목표를 볼 수 있는 사람 중에서 골라 허용, 거두지 않음

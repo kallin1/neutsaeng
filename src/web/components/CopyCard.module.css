@@ -105,14 +105,16 @@
 	word-break: break-all;
 }
 
+/* 한 줄 글이 칸보다 길면 text-align 으로는 오른쪽으로만 넘친다 */
 .goal {
+	display: flex;
+	justify-content: center;
 	border-top: 1px dashed var(--divider-cream);
 	padding-top: 12px;
 	font-size: var(--fs-note);
 	font-weight: 700;
 	color: var(--text-muted);
-	word-break: keep-all;
-	overflow-wrap: anywhere;
+	white-space: nowrap;
 }
 
 /* 문자 화면 짤 */
@@ -138,7 +140,7 @@
 }
 
 .bubble {
-	padding: 8px 12px;
+	padding: 8px 10px;
 	border-radius: 16px 16px 16px 4px;
 	background-color: var(--track);
 	color: var(--ink);
@@ -146,8 +148,7 @@
 	font-weight: 600;
 	line-height: 1.4;
 	text-align: left;
-	word-break: keep-all;
-	overflow-wrap: anywhere;
+	white-space: nowrap;
 }
 
 .praise .bubble {
@@ -163,4 +164,5 @@
 	flex-shrink: 0;
 	font-size: var(--fs-tiny);
 	color: var(--text-muted);
+	white-space: nowrap;
 }

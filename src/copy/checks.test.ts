@@ -126,9 +126,11 @@ describe("금칙어 검사", () => {
 		expect(MAX_COPY_LENGTH).toBe(Math.max(...Object.values(MAX_LENGTH_BY_TONE)));
 	});
 
-	it("자막은 20자 이하", () => {
+	it("자막은 공백 포함 15자 이하", () => {
 		expect(isCaptionAllowed("")).toBe(true);
-		expect(isCaptionAllowed("가".repeat(21))).toBe(false);
+		expect(isCaptionAllowed("가".repeat(15))).toBe(true);
+		expect(isCaptionAllowed(`${"가".repeat(7)} ${"가".repeat(7)}`)).toBe(true);
+		expect(isCaptionAllowed("가".repeat(16))).toBe(false);
 	});
 
 	it("공용 문구와 톤 예시는 모두 출력 검사를 통과한다", () => {

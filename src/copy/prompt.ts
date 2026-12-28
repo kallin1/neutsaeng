@@ -13,7 +13,7 @@ import type { CopyContext, CopyKind, CopyText, CopyTone, MemeOption, PraiseStyle
  */
 export const TARGET_LENGTH_BY_TONE: Record<CopyTone, number> = { hype: 35, bro: 55, meme: 30, naruto: 120, chat: 20 };
 /** 짤 자막 한 줄 최대 길이(제안값) */
-export const MAX_CAPTION_LENGTH = 20;
+export const MAX_CAPTION_LENGTH = 15;
 /** 프롬프트에 넣는 건 친구 이름 최대 개수 */
 export const MAX_BETTOR_NAMES = 3;
 /** 되풀이를 막으려고 읽는 최근 문구 수 */

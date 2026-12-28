@@ -56,7 +56,6 @@ export interface BetTerms {
 	today: string;
 	startDate: string;
 	endDate: string;
-	betDeadlineDate: string | null;
 	/** 참여 시작일부터 어제까지 날짜별 결과 */
 	results: Readonly<Record<string, DayResult>>;
 	todayDone: boolean;
@@ -64,12 +63,12 @@ export interface BetTerms {
 }
 
 /**
- * 지금 베팅을 받는지. 마감일 안이고 이상과 미만이 둘 다 아직 가능할 때만(참여 1일이면 마감일이 없어 받지 않는다).
+ * 지금 베팅을 받는지. 날짜 마감은 없고, 이상과 미만이 둘 다 아직 가능하면 시즌 끝까지 받는다(참여 1일이면 받지 않는다).
  * 저장할 때는 같은 조건을 SQL 로 본다(src/worker/routes/bets.ts)
  */
-export function isBetOpen({ today, startDate, endDate, betDeadlineDate, results, todayDone, todayFailed }: BetTerms): boolean {
-	if (betDeadlineDate === null || today > betDeadlineDate) return false;
+export function isBetOpen({ today, startDate, endDate, results, todayDone, todayFailed }: BetTerms): boolean {
 	const joinedDays = joinedDaysOf({ startDate, endDate });
+	if (joinedDays < 2 || today > endDate) return false;
 	const past = Object.values(results);
 	const successDays = past.filter((r) => r === "success").length + (todayDone ? 1 : 0);
 	const failDays = past.filter((r) => r === "fail").length + (todayFailed ? 1 : 0);

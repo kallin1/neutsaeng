@@ -27,6 +27,7 @@ export async function captureCard(node: HTMLElement): Promise<Blob> {
 		type: "image/png",
 		backgroundColor: getComputedStyle(node).backgroundColor,
 		font: { cssText: fontCss },
+		onCloneNode: (cloned) => releaseAutoSizes(node, cloned as HTMLElement),
 	});
 	try {
 		const svg = await lib.domToForeignObjectSvg(context);
@@ -34,6 +35,41 @@ export async function captureCard(node: HTMLElement): Promise<Blob> {
 	} finally {
 		lib.destroyContext(context);
 	}
+}
+
+/**
+ * 라이브러리가 복제본에 크기를 px 로 박아서, SVG 안 글자가 화면보다 조금만 넓어도 줄이 꺾여 상자 밖으로 나간다.
+ * 원본에서 정하지 않은 크기는 지워 내용에 맞춰 다시 정해지게 한다
+ */
+function releaseAutoSizes(node: HTMLElement, cloned: HTMLElement): void {
+	// Firefox, iOS 16.3 이하에는 없다
+	if (typeof node.computedStyleMap !== "function") return;
+	const originals = [...node.querySelectorAll("*")];
+	const clones = [...cloned.querySelectorAll("*")];
+	if (!sameTags(originals, clones)) return;
+	originals.forEach((original, i) => {
+		const clone = clones[i];
+		if (!(original instanceof HTMLElement) || !(clone instanceof HTMLElement)) return;
+		const computed = original.computedStyleMap();
+		for (const name of autoSizeProps((prop) => computed.get(prop)?.toString())) clone.style.removeProperty(name);
+	});
+}
+
+/** 짝이 어긋난 채로 지우면 엉뚱한 요소의 크기가 풀린다 */
+export function sameTags(a: readonly { tagName: string }[], b: readonly { tagName: string }[]): boolean {
+	return a.length === b.length && a.every((el, i) => el.tagName === b[i]?.tagName);
+}
+
+/** 정하지 않은 값(auto, none)이라도 getComputedStyle 이 px 로 돌려주는 속성과, 함께 박히는 이름 */
+const AUTO_SIZES = [
+	{ prop: "width", unset: "auto", baked: ["width", "inline-size"] },
+	{ prop: "height", unset: "auto", baked: ["height", "block-size"] },
+	{ prop: "grid-template-columns", unset: "none", baked: ["grid-template-columns"] },
+	{ prop: "grid-template-rows", unset: "none", baked: ["grid-template-rows"] },
+] as const;
+
+export function autoSizeProps(computed: (prop: string) => string | undefined): string[] {
+	return AUTO_SIZES.flatMap(({ prop, unset, baked }) => (computed(prop) === unset ? baked : []));
 }
 
 /** 글꼴을 받은 뒤 ready 는 다음 배치 때 풀리는데, 프레임을 만들지 않는 웹뷰에서는 늦어질 수 있어 직접 시킨다 */

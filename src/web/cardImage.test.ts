@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absoluteUrls, dataUrlToBlob, inlineUrls, pickFontFaces, xmlSafe } from "./cardImage.ts";
+import { absoluteUrls, autoSizeProps, dataUrlToBlob, inlineUrls, pickFontFaces, sameTags, xmlSafe } from "./cardImage.ts";
 
 const korean = `@font-face {
   font-family: 'Noto Sans KR';
@@ -57,6 +57,35 @@ describe("inlineUrls", () => {
 		expect(await inlineUrls(block, async (url) => `data:${new URL(url).pathname}`)).toBe(
 			'@font-face { src: url(data:/fonts/latin-1/a.woff2) format("woff2"); }',
 		);
+	});
+});
+
+describe("autoSizeProps", () => {
+	const propsOf = (style: Record<string, string>) => autoSizeProps((prop) => style[prop]);
+
+	it("정하지 않은 크기만 고른다", () => {
+		expect(propsOf({ width: "auto", height: "auto" })).toEqual(["width", "inline-size", "height", "block-size"]);
+		expect(propsOf({ width: "38px", height: "auto" })).toEqual(["height", "block-size"]);
+		expect(propsOf({ width: "auto", height: "42px" })).toEqual(["width", "inline-size"]);
+		expect(propsOf({ width: "20px", height: "100%" })).toEqual([]);
+	});
+
+	it("정하지 않은 격자 줄만 고른다", () => {
+		expect(propsOf({ "grid-template-columns": "minmax(0px, 1fr)", "grid-template-rows": "none" })).toEqual(["grid-template-rows"]);
+	});
+
+	it("값을 알 수 없으면 고르지 않는다", () => {
+		expect(propsOf({})).toEqual([]);
+	});
+});
+
+describe("sameTags", () => {
+	const tags = (...names: string[]) => names.map((tagName) => ({ tagName }));
+
+	it("요소 수와 순서가 같을 때만 짝을 짓는다", () => {
+		expect(sameTags(tags("DIV", "SPAN"), tags("DIV", "SPAN"))).toBe(true);
+		expect(sameTags(tags("DIV", "SPAN"), tags("DIV"))).toBe(false);
+		expect(sameTags(tags("DIV", "SPAN"), tags("SPAN", "DIV"))).toBe(false);
 	});
 });
 

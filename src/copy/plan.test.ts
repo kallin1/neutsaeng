@@ -270,6 +270,31 @@ describe("resolveCopy", () => {
 		expect(r).toMatchObject({ aiCalls: 0, shouldSave: true, copy: { kind: "roast", source: "common", reason: "ai_off" } });
 		expect(deps.fetch).not.toHaveBeenCalled();
 	});
+
+	describe("그날 바로 보여주는 실패 문구의 짤 글자", () => {
+		const sameDayWith = async (meme: { top: string; bottom: string }) => {
+			const pregen = { text: "어제 온 문자.", meme: { memeId: "chat-no-reply", ...meme } };
+			return (await resolveCopy({ kind: "roast", context, pregen, sameDay: true, fallbackSeed: 1 }, aiDeps())).copy;
+		};
+
+		it("바꾼 뒤 15자면 그대로 쓴다", async () => {
+			const top = `오늘은 ${"가".repeat(11)}`;
+			expect([...top]).toHaveLength(15);
+			expect(await sameDayWith({ top: `어젠 ${"가".repeat(11)}`, bottom: "잘 살아" })).toMatchObject({
+				source: "spare",
+				text: "오늘 온 문자.",
+				meme: { top, bottom: "잘 살아" },
+			});
+		});
+
+		it.each(["top", "bottom"])("15자였다가 16자가 되면 짤 없는 공용 문구(%s)", async (side) => {
+			const line = `어젠 ${"가".repeat(12)}`;
+			expect([...line]).toHaveLength(15);
+			const copy = await sameDayWith({ top: "문자", bottom: "잘 살아", [side]: line });
+			expect(copy).toMatchObject({ source: "common", text: pickFallback("roast", 1, true) });
+			expect(copy.meme).toBeUndefined();
+		});
+	});
 });
 
 describe("copyLogFields", () => {

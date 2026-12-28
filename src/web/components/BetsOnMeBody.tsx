@@ -1,7 +1,7 @@
 import type { BetsOnMe } from "../../shared/bet.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { AskFriendsState } from "../askFriends.ts";
-import { betDeadlineNotice } from "../bet.ts";
+import { betStatusNotice } from "../bet.ts";
 import { AskFriends } from "./AskFriends.tsx";
 import { BetCards, BetPickChip } from "./BetParts.tsx";
 import { CandleAvatar } from "./CandleAvatar.tsx";
@@ -13,17 +13,16 @@ const NO_BETS: BetsOnMe = { counts: { success: 0, fail: 0 }, bets: [] };
 
 type Props = {
 	source: BetsSource;
-	today: string;
 	goal: GoalView;
 	/** isBetOpen 의 답 */
 	betOpen: boolean;
 	asking: AskFriendsState;
 };
 
-/** 나한테 건 베팅의 본문. 홈의 베팅 모달과 나한테 건 베팅 화면이 같이 쓴다 */
-export function BetsOnMeBody({ source, today, goal, betOpen, asking }: Props) {
+/** 나한테 건 베팅 화면의 본문 */
+export function BetsOnMeBody({ source, goal, betOpen, asking }: Props) {
 	const { counts, bets } = source.kind === "ready" ? source.bets : NO_BETS;
-	const deadline = betDeadlineNotice({ open: betOpen, today, startDate: goal.startDate, betDeadlineDate: goal.betDeadlineDate });
+	const status = betStatusNotice({ open: betOpen, joinedDays: goal.joinedDays });
 
 	return (
 		<div>
@@ -56,11 +55,11 @@ export function BetsOnMeBody({ source, today, goal, betOpen, asking }: Props) {
 			)}
 
 			<div className={styles.deadline}>
-				<p className={styles.deadlineTitle}>{deadline.title}</p>
-				<p className={styles.deadlineText}>{deadline.text}</p>
+				<p className={styles.deadlineTitle}>{status.title}</p>
+				<p className={styles.deadlineText}>{status.text}</p>
 			</div>
 
-			{/* 마감 뒤에는 더 걸 수 없어 묻지 않는다 */}
+			{/* 닫힌 뒤에는 더 걸 수 없어 묻지 않는다 */}
 			{betOpen && (
 				<div className={styles.ask}>
 					<AskFriends {...asking} />
