@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betPhrase } from "../shared/bet.ts";
-import { BET_RULE_CHANGED_AT, betErrorMessage, betPercents, betRuleText, betStatusNotice, betSummary, bettorsTitle, betsOnMeTitle, isBetBeforeRuleChange } from "./bet.ts";
+import { BET_RULE_CHANGED_AT, betErrorMessage, betPercents, betRuleText, betStatusNotice, bettorsTitle, betsOnMeTitle, isBetBeforeRuleChange } from "./bet.ts";
 
 describe("betRuleText", () => {
 	it("2/3를 올림한 날 수", () => {
@@ -36,34 +35,6 @@ describe("betsOnMeTitle", () => {
 	it("없으면 마감 전에는 묻고, 마감 뒤에는 묻지 않는다", () => {
 		expect(betsOnMeTitle({ success: 0, fail: 0 }, true)).toBe("친구들은 내가 얼마나 할 거래요?");
 		expect(betsOnMeTitle({ success: 0, fail: 0 }, false)).toBe("친구들의 베팅");
-	});
-});
-
-describe("betSummary", () => {
-	const text = (success: number, fail: number) => {
-		const s = betSummary({ success, fail });
-		return s && s.before + s.count + s.middle + betPhrase(s.pick, 6) + s.after;
-	};
-	it("양쪽 다 있으면 미만이 더 많아도 이상 쪽을 말한다", () => {
-		expect(text(2, 1)).toBe("3명 중 2명이 4일 이상 한다에 걸었어요");
-		expect(text(1, 2)).toBe("3명 중 1명이 4일 이상 한다에 걸었어요");
-		expect(text(1, 1)).toBe("2명 중 1명이 4일 이상 한다에 걸었어요");
-	});
-	it("강조할 사람 수는 전체가 아니라 말하는 쪽", () => {
-		expect(betSummary({ success: 2, fail: 1 })?.count).toBe("2명");
-		expect(betSummary({ success: 0, fail: 3 })?.count).toBe("3명");
-		expect(betSummary({ success: 0, fail: 1 })?.count).toBe("1명");
-	});
-	it("한쪽만 있으면 모두", () => {
-		expect(text(3, 0)).toBe("3명 모두 4일 이상 한다에 걸었어요");
-		expect(text(0, 3)).toBe("3명 모두 4일 이상은 못\u00a0한다에 걸었어요");
-	});
-	it("1명뿐이면 '모두'를 쓰지 않는다", () => {
-		expect(text(1, 0)).toBe("1명이 4일 이상 한다에 걸었어요");
-		expect(text(0, 1)).toBe("1명이 4일 이상은 못\u00a0한다에 걸었어요");
-	});
-	it("아무도 안 걸었으면 없다", () => {
-		expect(text(0, 0)).toBeNull();
 	});
 });
 

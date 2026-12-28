@@ -1,13 +1,12 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { fallbackSeed, pickFallback } from "../../copy/fallback.ts";
-import { betPhrase, isBetOpen } from "../../shared/bet.ts";
+import { isBetOpen } from "../../shared/bet.ts";
 import { boardStartOf, daysBetween, deadlineOf, SEASON_LAST_DAY } from "../../shared/day.ts";
 import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { boardCells } from "../board.ts";
-import { betSummary } from "../bet.ts";
 import { takeBetHint } from "../betHint.ts";
 import { AiPopup } from "../components/AiPopup.tsx";
 import { Candle } from "../components/Candle.tsx";
@@ -217,7 +216,6 @@ export function Home() {
 		(c) => c.state !== "before",
 	);
 	const flame = flameOf(days.filter((d) => d.state === "success").length, joinedDays, seasonOver);
-	const betLine = betSummary(home.betCounts);
 
 	return (
 		<HomePage
@@ -237,7 +235,14 @@ export function Home() {
 					<Link to="/friends" className={`${styles.friends} ${inviting ? styles.inviting : ""}`}>
 						{joinedDays > 1 ? (
 							<>
-								<span aria-hidden="true">🎲</span> 친구 베팅
+								<span>
+									<span aria-hidden="true">🎲</span> 친구 베팅
+								</span>
+								{betTotal > 0 && (
+									<span className={styles.betCounts}>
+										<span className={styles.betSuccess}>한다 {home.betCounts.success}</span> · <span className={styles.betFail}>못 한다 {home.betCounts.fail}</span>
+									</span>
+								)}
 							</>
 						) : (
 							"친구들"
@@ -271,19 +276,6 @@ export function Home() {
 					)}
 					<div className={styles.goalTitle}>{goal.text}</div>
 				</div>
-
-				{/* 아무도 안 걸었으면 두지 않는다. 그때는 왼쪽 위 버튼이 권한다 */}
-				{betLine && (
-					<Link to="/friends" className={styles.betLine}>
-						<span>
-							{betLine.before}
-							<span className={styles.betStrong}>{betLine.count}</span>
-							{betLine.middle}
-							<span className={`${styles.betStrong} ${betLine.pick === "success" ? styles.betSuccess : styles.betFail}`}>{betPhrase(betLine.pick, joinedDays)}</span>
-							{betLine.after} <span aria-hidden="true">›</span>
-						</span>
-					</Link>
-				)}
 
 				<div className={styles.record} style={{ "--days": days.length } as CSSProperties}>
 					{/* 그 사람 참여 기간만큼. 지난 날은 고칠 수 없어(소급 체크 없음) 누르는 칸이 아니다 */}
