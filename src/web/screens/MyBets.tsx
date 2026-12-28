@@ -40,7 +40,7 @@ export function MyBets() {
 		};
 	}, [navigate, toLogin]);
 
-	const bar = <TopBar left={<BackButton fallback="/home" />} />;
+	const bar = <TopBar left={<BackButton fallback="/friends" />} />;
 	if (source.kind === "loading") return <Screen label="나한테 건 베팅" bar={bar}>{null}</Screen>;
 	if (source.kind === "error") {
 		return (

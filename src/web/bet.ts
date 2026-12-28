@@ -66,28 +66,17 @@ export function isBetBeforeRuleChange(at: number | null): boolean {
 	return at !== null && at < BET_RULE_CHANGED_AT;
 }
 
-/** 공유 화면의 제목. 건 친구가 몇 명인지 */
+/** 건 친구가 몇 명인지(공유 화면, 홈의 친구 줄, 친구 화면) */
 export function bettorsTitle(counts: BetCounts, open: boolean): string {
 	const total = counts.success + counts.fail;
 	if (total > 0) return `친구 ${total}명이 걸었어요`;
 	return open ? "아직 아무도 안 걸었어요" : "아무도 안 걸었어요";
 }
 
-/** 나한테 건 베팅의 제목(홈 베팅 모달, 나한테 건 베팅 화면) */
+/** 나한테 건 베팅의 제목(나한테 건 베팅 화면) */
 export function betsOnMeTitle(counts: BetCounts, open: boolean): string {
 	if (counts.success + counts.fail > 0) return "친구들은 내가 이만큼 할 거래요";
 	return open ? "친구들은 내가 얼마나 할 거래요?" : "친구들의 베팅";
-}
-
-/** 홈 패널의 한 문장 "3명 중 2명이 4일 이상 한다에 걸었어요". 말하는 쪽의 사람 수(count)와 betPhrase 를 강조할 수 있게 나눠 준다. 양쪽 다 있으면 이상 쪽을 말하고, 아무도 안 걸었으면 null */
-export function betSummary(counts: BetCounts): { before: string; count: string; middle: string; pick: BetPick; after: string } | null {
-	const total = counts.success + counts.fail;
-	if (total === 0) return null;
-	const pick = counts.success > 0 ? "success" : "fail";
-	const after = "에 걸었어요";
-	if (total === 1) return { before: "", count: "1명", middle: "이 ", pick, after };
-	if (counts[pick] === total) return { before: "", count: `${total}명`, middle: " 모두 ", pick, after };
-	return { before: `${total}명 중 `, count: `${counts.success}명`, middle: "이 ", pick, after };
 }
 
 /** 두 쪽의 비율(%). 합이 100 이 되게 이상 쪽을 반올림하고 나머지를 미만으로. 아무도 안 걸었으면 둘 다 0 */
@@ -98,7 +87,7 @@ export function betPercents(counts: BetCounts): BetCounts {
 	return { success, fail: 100 - success };
 }
 
-/** 지금 걸 수 있는지 안내(나한테 건 베팅). open 은 isBetOpen 의 답 */
+/** 지금 걸 수 있는지 안내(나한테 건 베팅 화면). open 은 isBetOpen 의 답 */
 export function betStatusNotice({ open, joinedDays }: { open: boolean; joinedDays: number }): { title: string; text: string } {
 	if (joinedDays < 2) return { title: "베팅이 없어요", text: "참여 기간이 하루라 베팅을 받지 않아요." };
 	if (open) return { title: "지금 걸 수 있어요", text: "결과가 정해지기 전까지 친구들이 걸거나 바꿀 수 있어요." };

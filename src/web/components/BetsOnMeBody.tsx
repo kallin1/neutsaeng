@@ -19,7 +19,7 @@ type Props = {
 	asking: AskFriendsState;
 };
 
-/** 나한테 건 베팅의 본문. 홈의 베팅 모달과 나한테 건 베팅 화면이 같이 쓴다 */
+/** 나한테 건 베팅 화면의 본문 */
 export function BetsOnMeBody({ source, goal, betOpen, asking }: Props) {
 	const { counts, bets } = source.kind === "ready" ? source.bets : NO_BETS;
 	const status = betStatusNotice({ open: betOpen, joinedDays: goal.joinedDays });
