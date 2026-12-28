@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { betLabel, isBetOpen } from "../../shared/bet.ts";
-import { joinedDaysOf } from "../../shared/goal.ts";
 import type { FriendsView, FriendView } from "../../shared/friends.ts";
-import type { GoalView } from "../../shared/goal.ts";
+import { type GoalView, joinedDaysOf } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { bettorsTitle } from "../bet.ts";
