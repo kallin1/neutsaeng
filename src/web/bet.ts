@@ -1,6 +1,6 @@
 /**
  * 베팅 API 클라이언트와 화면 표기
- * - POST /api/bets — 걸기, 결과가 정해지기 전이면 바꾸기
+ * - POST /api/bets — 걸기. 한 번 걸면 바꿀 수 없다
  * - GET /api/bets/mine — 내 목표에 건 베팅
  */
 import { BET_RATE, type BetPick, type BetsOnMe, type PlacedBet } from "../shared/bet.ts";
@@ -61,7 +61,7 @@ export function betRuleText(joinedDays: number): string {
 /** 베팅 기준을 2/3로 바꾼 시각. 새 기준을 배포하는 시각과 맞춘다 */
 export const BET_RULE_CHANGED_AT = Date.parse("2026-12-27T04:00:00+09:00");
 
-/** 기준이 바뀌기 전에 건 베팅인지. at 은 마지막으로 걸거나 바꾼 시각 */
+/** 기준이 바뀌기 전에 건 베팅인지. at 은 건 시각 */
 export function isBetBeforeRuleChange(at: number | null): boolean {
 	return at !== null && at < BET_RULE_CHANGED_AT;
 }
@@ -90,7 +90,7 @@ export function betPercents(counts: BetCounts): BetCounts {
 /** 지금 걸 수 있는지 안내(나한테 건 베팅 화면). open 은 isBetOpen 의 답 */
 export function betStatusNotice({ open, joinedDays }: { open: boolean; joinedDays: number }): { title: string; text: string } {
 	if (joinedDays < 2) return { title: "베팅이 없어요", text: "참여 기간이 하루라 베팅을 받지 않아요." };
-	if (open) return { title: "지금 걸 수 있어요", text: "결과가 정해지기 전까지 친구들이 걸거나 바꿀 수 있어요." };
+	if (open) return { title: "지금 걸 수 있어요", text: "결과가 정해지기 전까지 친구들이 한 번씩 걸 수 있어요." };
 	// 이상인지 미만인지는 1/1 전에 말하지 않는다
 	return { title: "베팅은 마감됐어요", text: "결과는 1/1에 확인하세요." };
 }

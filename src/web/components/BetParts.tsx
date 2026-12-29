@@ -14,13 +14,13 @@ const SIDES = ["success", "fail"] as const;
 interface BetChoice {
 	/** 지금 고른 쪽 */
 	pick: BetPick | null;
-	/** 이미 건 쪽 */
+	/** 이미 건 쪽. 있으면 바꿀 수 없어 버튼 대신 표시만 한다 */
 	saved: BetPick | null;
 	disabled: boolean;
 	onPick: (side: BetPick) => void;
 }
 
-/** 이상과 미만 카드 두 장. joinedDays 는 목표 주인의 참여 일수. choice 가 있으면 눌러서 고르고, 걸기 전에는 사람 수와 비율을 보여 주지 않는다 */
+/** 이상과 미만 카드 두 장. joinedDays 는 목표 주인의 참여 일수. choice 가 있으면 걸기 전까지 눌러서 고르고, 그동안은 사람 수와 비율을 보여 주지 않는다 */
 export function BetCards({ joinedDays, counts, choice }: { joinedDays: number; counts: BetCounts; choice?: BetChoice }) {
 	const showCounts = !choice || choice.saved !== null;
 	return (
@@ -42,7 +42,7 @@ export function BetCards({ joinedDays, counts, choice }: { joinedDays: number; c
 
 /** count 가 null 이면 걸기 전 */
 function BetCard({ side, label, count, choice }: { side: BetPick; label: string; count: number | null; choice?: BetChoice }) {
-	const chosen = choice?.pick === side;
+	const chosen = (choice?.saved ?? choice?.pick) === side;
 	const body = (
 		<>
 			<Candle level={SIDE[side].level} pop={chosen ? 1 : 0} size="sm" />
@@ -60,6 +60,14 @@ function BetCard({ side, label, count, choice }: { side: BetPick; label: string;
 		</>
 	);
 	if (!choice) return <div className={`${styles.side} ${styles[side]}`}>{body}</div>;
+	if (choice.saved) {
+		return (
+			<div className={[styles.side, styles[side], chosen ? styles.chosen : styles.dimmed].join(" ")}>
+				{chosen && <span className={styles.mine}>내 선택</span>}
+				{body}
+			</div>
+		);
+	}
 	return (
 		<button
 			type="button"
@@ -68,7 +76,6 @@ function BetCard({ side, label, count, choice }: { side: BetPick; label: string;
 			disabled={choice.disabled}
 			onClick={() => choice.onPick(side)}
 		>
-			{choice.saved === side && <span className={styles.mine}>내 선택</span>}
 			{body}
 		</button>
 	);
