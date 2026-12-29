@@ -152,6 +152,8 @@ interface CandidateDbRow {
 /**
  * 오늘 사전 생성 후보. 조건은 plan.ts 의 isPregenTarget 과 같다(호출하는 쪽에서 한 번 더 거른다).
  * 체크한 사람은 checks 를 붙여 빼므로 checkedToday 는 항상 false. 오늘을 실패로 남긴 사람은 문구를 이미 받아 뺀다.
+ * 하루 대부분은 이미 다 만든 뒤라 결과가 없다. 그래서 그날 문구 상태를 가장 먼저 보고, 끝난 사람의 목표와 체크는 읽지 않는다
+ * (CROSS JOIN 은 SQLite 가 이 순서를 바꾸지 못하게 하려고 쓴다).
  * 다른 실행이 잡고 있는 사람(claimed_at 이 claimStaleBefore 보다 뒤)은 빼서 다른 사람에게 자리를 준다.
  */
 export async function listPregenCandidates(
@@ -166,9 +168,9 @@ export async function listPregenCandidates(
 			`SELECT g.user_id, g.text AS goal, g.start_date, g.end_date, s.judge_date AS last_seen,
 			        COALESCE(p.status, 'none') AS status, COALESCE(p.attempts, 0) AS attempts
 			 FROM last_seen s
-			 JOIN goals g ON g.user_id = s.user_id
-			 LEFT JOIN checks c ON c.user_id = s.user_id AND c.judge_date = ?1
 			 LEFT JOIN pregen_copies p ON p.user_id = s.user_id AND p.judge_date = ?1
+			 CROSS JOIN goals g ON g.user_id = s.user_id
+			 LEFT JOIN checks c ON c.user_id = s.user_id AND c.judge_date = ?1
 			 WHERE s.judge_date >= ?2
 			   AND g.start_date <= ?1 AND g.end_date >= ?1
 			   AND c.user_id IS NULL

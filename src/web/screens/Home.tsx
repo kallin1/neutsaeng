@@ -19,6 +19,7 @@ import { fetchTodayCopy, fetchYesterdayCopy, memeOf, type CopyView } from "../co
 import { takeFirstShare } from "../firstShare.ts";
 import { flameOf } from "../flame.ts";
 import { fetchHome } from "../home.ts";
+import { reportHomeReady } from "../homeTiming.ts";
 import { cardKeyOf, homeCardOf, shouldAutoOpen, type HomeCard } from "../homeCard.ts";
 import { fetchResult } from "../result.ts";
 import { isRevealed } from "../reveal.ts";
@@ -124,6 +125,10 @@ export function Home() {
 	}, [navigate, toLogin]);
 
 	const ready = source.kind === "ready" ? source : null;
+	const isReady = ready !== null;
+	useEffect(() => {
+		if (isReady) reportHomeReady();
+	}, [isReady]);
 	const msLeft = ready ? deadlineOf(ready.home.today).getTime() - now.getTime() : Infinity;
 	const card = ready
 		? homeCardOf({

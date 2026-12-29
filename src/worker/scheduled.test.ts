@@ -10,7 +10,7 @@ import { handleScheduled } from "./scheduled.ts";
 const NOW = Date.UTC(2026, 11, 24, 3);
 const TODAY = "2026-12-24";
 const JUDGE_CRON = "5,20,35,50 19-20 * * *";
-const PREGEN_CRON = "* 0-8 * * *";
+const PREGEN_CRON = "*/3 0-8 * * *";
 
 let db: TestD1;
 let fetchMock: ReturnType<typeof vi.fn>;

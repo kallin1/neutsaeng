@@ -81,7 +81,7 @@ npm run deploy
 | --- | --- | --- |
 | Workers Logs 보관 | 최대 7일 (플랜 무관) | 로그 30일 보관은 불가. 숫자는 Analytics Engine(3개월)과 하루 요약으로 남긴다. 사건 로그는 7일 안에 사건 기록에 옮긴다. |
 | 무료 요청 한도 | 하루 10만, UTC 0시(한국 09시) 초기화 | 넘으면 `/api/*`·`/auth/*`·`/s/*` 는 실패(429/1027), 정적 화면은 열린다. |
-| cron 실행이 요청 한도에 드는지 | 문서에 없음 | 안전하게 하루 685회로 더해 계산한다(`WORKER_QUOTA.CRON_INVOCATIONS_PER_DAY`). |
+| cron 실행이 요청 한도에 드는지 | 문서에 없음 | 안전하게 하루 332회로 더해 계산한다(`WORKER_QUOTA.CRON_INVOCATIONS_PER_DAY`). |
 | D1 Time Travel | 무료 7일, 유료 30일 | 시즌(약 11일)보다 짧다. 아래 백업을 따로 한다. |
 | Analytics Engine | 무료 쓰기 하루 10만, 읽기 하루 1만 | 요청 1건 = 쓰기 1건이라 Worker 한도와 같이 찬다(Paid 전환으로 같이 해결). 감시 읽기는 하루 약 400회. |
 

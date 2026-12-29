@@ -2,6 +2,8 @@
 // 메시지는 보내지 않는다(화면의 목표·이름이 섞일 수 있음). 오류 이름·발생 위치·화면 경로만.
 // 한 페이지에서 몇 번만 보내 오류가 반복돼도 요청이 쏟아지지 않게 한다.
 
+import { sendReport } from "./beacon.ts";
+
 const ENDPOINT = "/api/client-error";
 const MAX_REPORTS_PER_PAGE = 5;
 let sent = 0;
@@ -24,7 +26,7 @@ export function installErrorReporting(): void {
 export function reportError(error: unknown, where?: string): void {
 	if (sent >= MAX_REPORTS_PER_PAGE) return;
 	sent += 1;
-	send(toReport(error, where, location.pathname));
+	sendReport(ENDPOINT, toReport(error, where, location.pathname));
 }
 
 export function toReport(error: unknown, where: string | undefined, route: string): ErrorReport {
@@ -39,16 +41,4 @@ export function toReport(error: unknown, where: string | undefined, route: strin
 function firstStackFrame(error: unknown): string {
 	const stack = error instanceof Error ? (error.stack ?? "") : "";
 	return /([^\s()]+\.(?:js|mjs|tsx?):\d+(?::\d+)?)/.exec(stack)?.[1] ?? "unknown";
-}
-
-function send(report: ErrorReport): void {
-	const body = JSON.stringify(report);
-	try {
-		if (navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: "application/json" }))) return;
-		void fetch(ENDPOINT, { method: "POST", body, keepalive: true, headers: { "content-type": "application/json" } }).catch(
-			() => undefined,
-		);
-	} catch {
-		// 보고 실패는 화면에 영향을 주지 않는다.
-	}
 }
