@@ -10,3 +10,7 @@
 # 없는 파일도 index.html(200)로 답하므로, 배포 중 잘못 받은 응답이 오래 남지 않게 하루만 두고 그 뒤엔 쓰면서 다시 확인한다
 /fonts/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=31536000
+
+# 이름에 내용 해시가 붙은 JS·CSS·소리. 기본값(max-age=0)은 열 때마다 서버에 다시 묻느라 왕복 한 번을 기다린다(docs/perf/static-cache.md)
+/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=31536000
