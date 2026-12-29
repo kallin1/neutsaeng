@@ -75,7 +75,7 @@
 	cursor: default;
 }
 
-/* 색만으로 알리지 않게 테두리로도 표시한다(스크린 리더는 aria-pressed) */
+/* 색만으로 알리지 않게 테두리로도 표시한다(스크린 리더는 aria-pressed, 건 뒤에는 "내 선택") */
 .chosen {
 	box-shadow: 0 0 0 2px currentColor;
 }
