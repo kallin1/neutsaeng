@@ -6,8 +6,9 @@ import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
 // 판정 확정: 매일 UTC 19:05~20:50 15분마다 = 한국 04:05~05:50, 하루 8번. 직전 판정일을 확정한다.
 // 첫 실행이 실패해도(D1 장애 등) 뒤 실행이 다시 확정한다. 완료 기록(cron_runs)이 있으면 뒤 실행은 건너뛴다.
 const JUDGE_CRON = "5,20,35,50 19-20 * * *";
-// 문구 사전 생성: UTC 00:00~08:59 매분 = 한국 09:00~17:59.
-const PREGEN_CRON = "* 0-8 * * *";
+// 문구 사전 생성: UTC 00:00~08:57 3분마다 = 한국 09:00~17:57, 하루 180번. 한 번에 20명이라 3,600명까지 만들어 AI_DAILY_CAP(3000)보다 많다.
+// 더 자주 돌리면 할 일이 없는 실행이 D1 읽기 한도를 쓴다(docs/perf/pregen-cron.md).
+const PREGEN_CRON = "*/3 0-8 * * *";
 // 감시: 10분마다 지표를 보고 디스코드로 알린다. UTC 00:10 실행(한국 09:10)은 하루 요약도 보낸다.
 // 무료 플랜 cron 은 계정당 5개다(판정·사전 생성·감시로 3개 사용).
 const MONITOR_CRON = "*/10 * * * *";
@@ -49,7 +50,7 @@ export default defineConfig((ctx) => ({
 		triggers: [
 			// 매일 UTC 19:05~20:50 15분마다 = 한국 시간(KST) 04:05~05:50 — 직전 판정일 확정(실패하면 다음 실행이 재시도)
 			triggers.scheduled({ schedule: JUDGE_CRON }),
-			// UTC 00:00~08:59 매분 = 한국 09:00~17:59 — 문구 사전 생성
+			// UTC 00:00~08:57 3분마다 = 한국 09:00~17:57 — 문구 사전 생성
 			triggers.scheduled({ schedule: PREGEN_CRON }),
 			// 10분마다 — 감시 지표 확인·알림, 한국 09:10 에는 하루 요약
 			triggers.scheduled({ schedule: MONITOR_CRON }),

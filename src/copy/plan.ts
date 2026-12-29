@@ -1,6 +1,6 @@
 // 문구 흐름 판단(순수 함수). DB 읽기·쓰기와 cron·API 연결은 호출하는 쪽(Worker)이 한다.
 //
-// 사전 생성 cron(한국 09:00~18:00, 1분마다):
+// 사전 생성 cron(한국 09:00~18:00, 3분마다):
 //   1. 오늘 남은 AI 호출 수 → pregenBatchLimit
 //   2. 후보 조회 → pickPregenTargets
 //   3. 대상마다 generatePregenCopies → nextPregenState 로 상태 저장(성공이면 문구 두 개도 저장)
