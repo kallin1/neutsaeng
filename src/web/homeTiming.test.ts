@@ -3,12 +3,13 @@ import { homeTimingOf } from "./homeTiming.ts";
 
 describe("homeTimingOf", () => {
 	it("리다이렉트를 뺀 시간과 요청 수", () => {
-		expect(homeTimingOf(["/api/me", "/api/home"], 50, 650.4)).toEqual({ ms: 600, session: "valid", requests: 2 });
+		expect(homeTimingOf(["/api/me", "/api/home"], false, 50, 650.4)).toEqual({ ms: 600, session: "valid", requests: 2 });
 	});
 
 	it("세션을 갱신하고 들어온 접속을 구분한다", () => {
 		const paths = ["/api/me", "/auth/refresh", "/api/me", "/api/home"];
-		expect(homeTimingOf(paths, 0, 10)).toEqual({ ms: 10, session: "refreshed", requests: 4 });
+		expect(homeTimingOf(paths, false, 0, 10)).toEqual({ ms: 10, session: "refreshed", requests: 4 });
+		expect(homeTimingOf(["/auth/entry"], true, 0, 10)).toEqual({ ms: 10, session: "refreshed", requests: 1 });
 	});
 });
 

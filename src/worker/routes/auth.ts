@@ -29,8 +29,10 @@ import {
 	type Provider,
 	type ProviderIdentity,
 } from "../oauth.ts";
-import { clearSessionCookies, getSessionUserId, issueSession, revokeSession, rotateSession } from "../session.ts";
+import { clearSessionCookies, getSessionUserId, issueSession, revokeSession, rotateSession, takeRefreshToken } from "../session.ts";
 import { decryptToken } from "../token-crypto.ts";
+import { loadHomeView } from "./home.ts";
+import { loadAccountView } from "./me.ts";
 
 const defaultDeps: OAuthDeps = { fetch: (input, init) => fetch(input, init), now: () => new Date() };
 
@@ -44,8 +46,9 @@ export async function handleAuth(request: Request, env: AppEnv, url: URL, deps: 
 	if (url.pathname === "/auth/beta" && request.method === "GET") return acceptInvite(env, url, deps);
 
 	const post = request.method === "POST" ? url.pathname : null;
-	if (post === "/auth/refresh" || post === "/auth/logout" || post === "/auth/withdraw" || post === "/auth/join") {
+	if (post === "/auth/entry" || post === "/auth/refresh" || post === "/auth/logout" || post === "/auth/withdraw" || post === "/auth/join") {
 		if (!isSameOrigin(request, env.APP_ORIGIN)) return forbidden();
+		if (post === "/auth/entry") return enter(request, env, deps);
 		if (post === "/auth/refresh") return refresh(request, env, deps);
 		if (post === "/auth/logout") return logout(request, env);
 		if (post === "/auth/join") return join(request, env, deps);
@@ -72,6 +75,37 @@ async function refresh(request: Request, env: AppEnv, deps: OAuthDeps): Promise<
 	const rotated = await rotateSession(request, env, deps.now());
 	if (!rotated) return withCookies(json({ ok: false, error: "unauthorized" }, { status: 401 }), clearSessionCookies(env));
 	return withCookies(json({ ok: true }), rotated.cookies);
+}
+
+/**
+ * POST /auth/entry — 앱을 처음 열 때 한 번. body { home: boolean }
+ * 세션 확인, 만료됐으면 갱신, 계정 정보, 홈 데이터(home 이 true 일 때)를 한 번에 준다.
+ * 따로 받으면 /api/me(401) → /auth/refresh → /api/me → /api/home 이 차례로 이어져 왕복 네 번을 기다린다.
+ * 리프레시 쿠키는 /auth 로만 오므로 여기에 둔다.
+ *   - 정상: 200 { ok, user, home, refreshed }
+ *   - 로그인 안 함: 401 과 함께 세션 쿠키를 지운다(/auth/refresh 와 같다)
+ */
+async function enter(request: Request, env: AppEnv, deps: OAuthDeps): Promise<Response> {
+	const now = deps.now();
+	const wantsHome = (await readBody(request)).home === true;
+	const current = await getSessionUserId(request, env, now);
+	const userId = current ?? (await takeRefreshToken(request, env, now));
+	const signedOut = () => withCookies(json({ ok: false, error: "unauthorized" }, { status: 401 }), clearSessionCookies(env));
+	if (!userId) return signedOut();
+
+	const [cookies, view] = await Promise.all([
+		current ? [] : issueSession(env, userId, now),
+		// 리프레시 토큰은 이미 새 것으로 바뀌었다. 데이터를 못 읽어도 새 쿠키는 줘야 로그인이 풀리지 않는다.
+		Promise.all([loadAccountView(env.DB, userId), wantsHome ? loadHomeView(env.DB, userId, now) : null]).catch((e: unknown) => {
+			console.error(JSON.stringify({ event: "auth.entry_failed", error: e instanceof Error ? e.message : "unknown" }));
+			return "failed" as const;
+		}),
+	]);
+	if (view === "failed") return withCookies(json({ ok: false, error: "server" }, { status: 500 }), cookies);
+	const [user, home] = view;
+	// 탈퇴한 뒤 남은 액세스 토큰
+	if (!user) return signedOut();
+	return withCookies(json({ ok: true, user, home, refreshed: !current }), cookies);
 }
 
 /** 이 기기의 세션만 지운다. 기록은 그대로. */

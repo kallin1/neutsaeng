@@ -2,7 +2,8 @@
  * 세션(로그인 상태) 클라이언트. 세션 토큰은 HttpOnly 쿠키라 화면에서 읽지 않고, API 응답으로만 판단한다.
  */
 import type { AccountView } from "../shared/me.ts";
-import { noteRequest } from "./homeTiming.ts";
+import type { HomeView } from "../shared/home.ts";
+import { noteRefreshed, noteRequest } from "./homeTiming.ts";
 import { forgetPick } from "./pendingPick.ts";
 import { forgetShare } from "./pendingShare.ts";
 import { forgetReturnPath } from "./returnPath.ts";
@@ -84,15 +85,69 @@ export function accountAfter(result: MeResult, previous: AccountView | null): Ac
 	return result.error === "unauthorized" ? null : previous;
 }
 
+/** 접속 요청으로 함께 받은 값을 다시 받지 않고 쓰는 시간. 그 사이 바뀔 일이 없을 만큼 짧게 */
+const ENTRY_FRESH_MS = 5000;
+
+let entering: Promise<MeResult> | null = null;
+let entryHome: HomeView | null = null;
+let entryAt = -Infinity;
+
+const isEntryFresh = () => performance.now() - entryAt < ENTRY_FRESH_MS;
+
+/** 앱을 처음 열 때 한 번: 세션 확인과 갱신, 계정, 홈 데이터를 요청 하나로 받는다. */
+async function enter(withHome: boolean): Promise<MeResult> {
+	// 갱신이 섞일 수 있어 다른 탭의 갱신과 겹치지 않게 하고, 이 탭의 다른 요청이 401 을 받으면 이 갱신을 기다리게 한다.
+	const sending = oneTabAtATime(() => {
+		noteRequest("/auth/entry");
+		return fetch("/auth/entry", {
+			method: "POST",
+			credentials: "same-origin",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ home: withHome }),
+		});
+	});
+	const refreshed = sending
+		.then(
+			(res) => res.ok,
+			() => false,
+		)
+		.finally(() => {
+			if (refreshing === refreshed) refreshing = null;
+		});
+	refreshing = refreshed;
+	try {
+		const res = await sending;
+		if (res.status === 401) return { ok: false, error: "unauthorized" };
+		if (!res.ok) return { ok: false, error: "server" };
+		const body = (await res.json()) as { user?: AccountView; home?: HomeView | null; refreshed?: boolean };
+		if (!body.user) return { ok: false, error: "server" };
+		if (body.refreshed) noteRefreshed();
+		entryHome = body.home ?? null;
+		entryAt = performance.now();
+		return { ok: true, user: body.user };
+	} catch {
+		return { ok: false, error: "network" };
+	}
+}
+
+/** 접속할 때 함께 받은 홈 데이터. 한 번만, 받은 직후에만 준다. */
+export function takeEntryHome(): HomeView | null {
+	const home = isEntryFresh() ? entryHome : null;
+	entryHome = null;
+	return home;
+}
+
 let knownAccount: AccountView | null = null;
 let lastCheckBroken = false;
 
 /** 마지막 로그인 확인이 서버·네트워크 문제로 끝났는지. 로그인이 풀린 것과 안내가 다르다 */
 export const isServerUnreachable = (): boolean => lastCheckBroken;
 
-/** session loader 용. 받은 값을 기억해 두고 다음 일시적 오류 때 쓴다. */
-export async function loadAccount(): Promise<AccountView | null> {
-	const result = await fetchMe();
+/** session loader 용. 받은 값을 기억해 두고 다음 일시적 오류 때 쓴다. withHome 은 이어서 홈을 그릴 때 켠다(처음 열 때만 쓰인다). */
+export async function loadAccount(withHome = false): Promise<AccountView | null> {
+	// 첫 화면에서 홈으로 바로 옮겨 온 경우. 방금 확인했고 홈 데이터도 아직 안 썼다.
+	if (knownAccount && entryHome && isEntryFresh()) return knownAccount;
+	const result = await (entering ? fetchMe() : (entering = enter(withHome)));
 	lastCheckBroken = !result.ok && result.error !== "unauthorized";
 	knownAccount = accountAfter(result, knownAccount);
 	return knownAccount;
@@ -101,6 +156,7 @@ export async function loadAccount(): Promise<AccountView | null> {
 /** 직접 나간 사람은 다시 로그인해도 보던 화면이나 고른 쪽, 공유하려던 친구로 돌아가지 않는다 */
 function leave(): void {
 	knownAccount = null;
+	entryHome = null;
 	forgetReturnPath();
 	forgetPick();
 	forgetShare();
