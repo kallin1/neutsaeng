@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BET_RULE_CHANGED_AT, betErrorMessage, betPercents, betRuleText, betStatusNotice, bettorsTitle, betsOnMeTitle, isBetBeforeRuleChange } from "./bet.ts";
+import { BET_RULE_CHANGED_AT, betErrorMessage, betPercents, betRuleText, betStatusNotice, bettorsTitle, betsOnMeTitle, isBetBeforeRuleChange, isMyResultDecided } from "./bet.ts";
 
 describe("betRuleText", () => {
 	it("2/3를 올림한 날 수", () => {
@@ -56,10 +56,27 @@ describe("betErrorMessage", () => {
 	});
 });
 
+describe("isMyResultDecided", () => {
+	const goal = { startDate: "2026-12-26", endDate: "2026-12-31" }; // 6일, 4일 이상이면 성공
+	const day = { today: "2026-12-28", todayCheck: null, todayFailed: false };
+	const results = { "2026-12-26": "fail", "2026-12-27": "fail" } as const;
+	it("오늘 남긴 실패까지 세어 2/3를 채울 수 없으면 정해졌다", () => {
+		expect(isMyResultDecided({ ...day, results }, goal)).toBe(false);
+		expect(isMyResultDecided({ ...day, results, todayFailed: true }, goal)).toBe(true);
+	});
+	it("오늘 체크로 2/3를 채우면 정해졌다", () => {
+		const done = { "2026-12-26": "success", "2026-12-27": "success", "2026-12-28": "success" } as const;
+		const today = { ...day, today: "2026-12-29", results: done };
+		expect(isMyResultDecided(today, goal)).toBe(false);
+		expect(isMyResultDecided({ ...today, todayCheck: { judgeDate: today.today, note: null, checkedAt: 1 } }, goal)).toBe(true);
+	});
+});
+
 describe("betStatusNotice", () => {
-	it("받는 중, 닫힘, 참여 1일", () => {
-		expect(betStatusNotice({ open: true, joinedDays: 6 }).title).toBe("지금 걸 수 있어요");
-		expect(betStatusNotice({ open: false, joinedDays: 6 })).toEqual({ title: "베팅은 마감됐어요", text: "결과는 1/1에 확인하세요." });
-		expect(betStatusNotice({ open: false, joinedDays: 1 }).title).toBe("베팅이 없어요");
+	it("결과가 정해지기 전, 정해진 뒤, 시즌이 끝난 뒤, 참여 1일", () => {
+		expect(betStatusNotice({ open: true, decided: false, joinedDays: 6 }).title).toBe("지금 걸 수 있어요");
+		expect(betStatusNotice({ open: true, decided: true, joinedDays: 6 })).toEqual({ title: "결과 확정됨", text: "1/1 새벽 4시까지 계속 걸 수 있어요." });
+		expect(betStatusNotice({ open: false, decided: true, joinedDays: 6 })).toEqual({ title: "결과 확정됨", text: "결과는 1/1에 확인하세요." });
+		expect(betStatusNotice({ open: false, decided: true, joinedDays: 1 }).title).toBe("베팅이 없어요");
 	});
 });

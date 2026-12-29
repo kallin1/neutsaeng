@@ -235,7 +235,8 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 			setCounts(r.placed.betCounts);
 			setSaved(r.placed.bet.pick);
 			setSavedAt(r.placed.bet.updatedAt);
-			return "saved";
+			// 다른 기기나 탭에서 먼저 걸었으면 서버가 그 베팅을 돌려준다
+			return r.placed.bet.pick === pick ? "saved" : { notice: "전에 건 베팅이 있어요. 한 번 걸면 바꿀 수 없어요." };
 		}
 		if (r.error === "unauthorized") return "login";
 		if (r.error === "bet_closed") {
@@ -252,7 +253,6 @@ function RealBet({ shareId, share, visit, picked }: { shareId: string; share: Sh
 			counts={counts}
 			saved={saved}
 			picked={picked}
-			betBefore={picked && visit.myBet}
 			place={place}
 			shareId={shareId}
 			goalChanged={changed}
@@ -271,12 +271,10 @@ interface BetOpenProps {
 	joinedDays: number;
 	/** 내가 건 뒤에 보여 준다 */
 	counts: BetCounts;
-	/** 내가 지금 건 쪽 */
+	/** 내가 건 쪽. 한 번 걸면 바꿀 수 없다 */
 	saved: BetPick | null;
 	/** 로그인하러 가기 전에 고른 쪽 */
 	picked: BetPick | null;
-	/** picked 가 있을 때만, 로그인하러 가기 전에 이미 건 쪽. 고른 쪽이 건 쪽처럼 보이지 않게 알린다 */
-	betBefore: BetPick | null;
 	place: (pick: BetPick) => Promise<PlaceOutcome>;
 	shareId: string;
 	/** 고치기 전 목표에만 걸었음 */
@@ -290,17 +288,15 @@ interface BetOpenProps {
 	shareGoal: ReactNode;
 }
 
-/** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 건 사람 수를 보여 주고 다른 쪽을 고르면 "이걸로 바꾼다". */
-function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, shareId, goalChanged, ruleChanged, showStart, onStart, shareGoal }: BetOpenProps) {
-	const [pick, setPick] = useState<BetPick | null>(picked ?? saved);
+/** 걸기 전에는 고르고 "이걸로 건다", 건 뒤에는 내 선택과 건 사람 수만 보여 준다. */
+function BetOpen({ name, joinedDays, counts, saved, picked, place, shareId, goalChanged, ruleChanged, showStart, onStart, shareGoal }: BetOpenProps) {
+	const [pick, setPick] = useState<BetPick | null>(picked);
 	const [busy, setBusy] = useState(false);
 	const [sheet, setSheet] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
-	/** 건 쪽을 그대로 두고 있을 때(다른 쪽을 고르는 중이 아님) */
-	const settled = saved !== null && pick === saved;
 
 	const confirm = async () => {
-		if (!pick || busy) return;
+		if (!pick || saved || busy) return;
 		setBusy(true);
 		setNotice(null);
 		const outcome = await place(pick);
@@ -328,7 +324,7 @@ function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, sh
 			<BetBox
 				label="베팅"
 				title={
-					settled ? (
+					saved ? (
 						`${betPhrase(saved, joinedDays)}에 걸었어요!`
 					) : (
 						<>
@@ -336,11 +332,11 @@ function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, sh
 						</>
 					)
 				}
-				sub={settled ? `지금까지 ${counts.success + counts.fail}명이 걸었어요` : betRuleText(joinedDays)}
+				sub={saved ? `지금까지 ${counts.success + counts.fail}명이 걸었어요` : betRuleText(joinedDays)}
 			>
 				<ChangedNotes goal={goalChanged} rule={ruleChanged} open />
 				<BetCards joinedDays={joinedDays} counts={counts} choice={{ pick, saved, disabled: busy, onPick: setPick }} />
-				{settled && <p className={styles.lockedText}>결과는 1/1에 확인하세요</p>}
+				{saved && <p className={styles.lockedText}>결과는 1/1에 확인하세요</p>}
 			</BetBox>
 
 			<ScreenFooter gap="sm">
@@ -349,15 +345,12 @@ function BetOpen({ name, joinedDays, counts, saved, picked, betBefore, place, sh
 						{notice}
 					</p>
 				)}
-				{betBefore && saved === betBefore && pick !== saved && (
-					<div className={styles.note}>전에 {betPhrase(betBefore, joinedDays)}에 걸었어요.</div>
-				)}
-				{pick && pick !== saved && (
+				{pick && !saved && (
 					<PrimaryButton size="md" onClick={() => void confirm()} disabled={busy}>
-						{saved ? "이걸로 바꾼다" : "이걸로 건다"}
+						이걸로 건다
 					</PrimaryButton>
 				)}
-				<div className={styles.note}>결과가 정해지기 전까지 바꿀 수 있어요</div>
+				{!saved && <div className={styles.note}>한 번 걸면 바꿀 수 없어요</div>}
 				{shareGoal}
 				{/* 걸기 전에도 내 목표를 시작할 수 있게 둔다 */}
 				{showStart && (
@@ -434,7 +427,7 @@ interface BetClosedProps {
 function BetClosed({ joinedDays, counts, goalChanged = false, ruleChanged = false, startDaysLeft = null, onStart, shareGoal }: BetClosedProps) {
 	return (
 		<>
-			<BetBox label="베팅 결과" title={bettorsTitle(counts, false)} sub="베팅이 마감됐어요. 1/1에 결과를 확인하세요.">
+			<BetBox label="베팅 결과" title={bettorsTitle(counts, false)} sub={joinedDays < 2 ? "참여 기간이 하루라 베팅을 받지 않아요." : "결과가 확정됐어요. 1/1에 확인하세요."}>
 				<ChangedNotes goal={goalChanged} rule={ruleChanged} open={false} />
 				<BetCards joinedDays={joinedDays} counts={counts} />
 			</BetBox>

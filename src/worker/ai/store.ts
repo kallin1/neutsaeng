@@ -93,7 +93,7 @@ export async function getJudgmentsBefore(
 // ── 베팅 현황 ───────────────────────────────────────────
 
 /**
- * 사람별 지금 목표에 건 베팅 수와 최근에 걸거나 바꾼 사람 이름을 읽는 두 문장. 결과는 betStatusesOf 로 묶는다.
+ * 사람별 지금 목표에 건 베팅 수와 최근에 건 사람 이름을 읽는 두 문장. 결과는 betStatusesOf 로 묶는다.
  * 기본 이름은 "참여자 님"으로 부르게 되어 이름 후보에서 뺀다.
  */
 export function betStatusStmts(db: D1Database, userIds: readonly string[]): D1PreparedStatement[] {
