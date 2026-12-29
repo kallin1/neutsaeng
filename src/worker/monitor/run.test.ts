@@ -34,7 +34,7 @@ function env(extra: Partial<Record<keyof AppEnv, unknown>> = {}): AppEnv {
 		ALERT_WEBHOOK_URL: WEBHOOK,
 		MONITOR_CRON,
 		JUDGE_CRON: "5,20,35,50 19-20 * * *",
-		PREGEN_CRON: "* 0-8 * * *",
+		PREGEN_CRON: "*/3 0-8 * * *",
 		...extra,
 	} as unknown as AppEnv;
 }

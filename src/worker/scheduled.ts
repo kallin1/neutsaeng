@@ -112,7 +112,7 @@ async function recordCronRun(db: D1Database, job: "judge", judgeDate: string, at
 }
 
 /**
- * KST 09:00~17:59 매분 실행 — 그날 문구를 사전 생성한다.
+ * KST 09:00~17:57 3분마다 실행 — 그날 문구를 사전 생성한다.
  * 대상 고르기·재시도 상한·하루 호출 상한은 runPregen 이 맡는다.
  */
 async function runPregenCron(controller: ScheduledController, env: AppEnv): Promise<void> {

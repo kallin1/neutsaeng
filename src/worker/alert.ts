@@ -1,6 +1,6 @@
 // cron 실패를 디스코드 웹훅으로 알린다.
 // 알림이 실패해도 cron 의 원래 에러를 가리지 않도록, 이 파일의 함수는 throw 하지 않는다.
-// 사전 생성은 하루 540번 돌아서, 같은 작업의 같은 에러는 ALERT_WINDOW_MS 에 한 번만 보낸다(migrations/0006_cron_alerts.sql).
+// 사전 생성은 하루 180번 돌아서, 같은 작업의 같은 에러는 ALERT_WINDOW_MS 에 한 번만 보낸다(migrations/0006_cron_alerts.sql).
 
 export type CronJob = "judge" | "pregen" | "monitor";
 
