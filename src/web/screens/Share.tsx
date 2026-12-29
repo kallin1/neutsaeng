@@ -427,7 +427,7 @@ interface BetClosedProps {
 function BetClosed({ joinedDays, counts, goalChanged = false, ruleChanged = false, startDaysLeft = null, onStart, shareGoal }: BetClosedProps) {
 	return (
 		<>
-			<BetBox label="베팅 결과" title={bettorsTitle(counts, false)} sub="베팅이 마감됐어요. 1/1에 결과를 확인하세요.">
+			<BetBox label="베팅 결과" title={bettorsTitle(counts, false)} sub={joinedDays < 2 ? "참여 기간이 하루라 베팅을 받지 않아요." : "결과가 확정됐어요. 1/1에 확인하세요."}>
 				<ChangedNotes goal={goalChanged} rule={ruleChanged} open={false} />
 				<BetCards joinedDays={joinedDays} counts={counts} />
 			</BetBox>
