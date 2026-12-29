@@ -16,7 +16,7 @@ import {
 	type PregenCopyResult,
 	type PregenMetrics,
 } from "../../copy/index.ts";
-import { isBetOpen } from "../../shared/bet.ts";
+import { isResultDecided } from "../../shared/bet.ts";
 import { judgeDateOf } from "../../shared/day.ts";
 import { aiCallObserver, type AiServiceDeps } from "./deps.ts";
 import { safetyIdentifierOf } from "./safety-id.ts";
@@ -85,9 +85,8 @@ export async function runPregen(deps: AiServiceDeps): Promise<PregenMetrics> {
 		targets.map(async (t) => {
 			const safetyIdentifier = await safetyIdentifierOf(deps.safetyKey, t.userId);
 			const results = Object.fromEntries((judgments.get(t.userId) ?? []).map((j) => [j.judgeDate, j.success ? ("success" as const) : ("fail" as const)]));
-			// 받는 중인 베팅은 문구를 보여 줄 때까지 바뀔 수 있어, 결과가 정해져 닫힌 사람만 넣는다.
-			const betOpen = isBetOpen({ today, startDate: t.startDate, endDate: t.endDate, results, todayDone: false, todayFailed: false });
-			const betStatus = betOpen ? undefined : bets.get(t.userId);
+			// 베팅 수는 문구를 보여 줄 때까지 늘 수 있어, 결과가 정해진 사람만 넣는다.
+			const betStatus = isResultDecided({ startDate: t.startDate, endDate: t.endDate, results }) ? bets.get(t.userId) : undefined;
 			const recent = recentCopies.get(t.userId);
 			return generatePregenCopies(
 				{

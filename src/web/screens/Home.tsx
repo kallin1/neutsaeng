@@ -164,7 +164,7 @@ export function Home() {
 		if (!popupOpen && shownCardKey.current) reopenRef.current?.focus({ preventScroll: true });
 	}, [popupOpen]);
 
-	const betOpen = ready !== null && isBetOpen({ ...ready.goal, today: ready.home.today, results: ready.home.results, todayDone: today.done, todayFailed: today.failed });
+	const betOpen = ready !== null && isBetOpen({ ...ready.goal, today: ready.home.today });
 	const betTotal = ready ? ready.home.betCounts.success + ready.home.betCounts.fail : 0;
 	/** 아직 아무도 안 걸어서 베팅을 받아 보라고 권할 때 */
 	const inviting = betOpen && betTotal === 0;

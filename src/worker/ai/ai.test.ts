@@ -537,7 +537,7 @@ describe("베팅 현황", () => {
 
 	const expected = { success: 2, fail: 3, bettorNames: ["다솜", "나래", "가람"] };
 
-	it("사전 생성은 결과가 정해져 베팅이 닫힌 사람만 지금 목표에 건 베팅 수와 최근 이름 셋을 넣는다", async () => {
+	it("사전 생성은 결과가 정해진 사람만 지금 목표에 건 베팅 수와 최근 이름 셋을 넣는다", async () => {
 		addUser("closed", { end: "2026-12-25" });
 		// 4일 참여에 2일 실패면 3일을 못 채워 닫힌다
 		addJudgment("closed", "2026-12-22", false);
@@ -548,7 +548,7 @@ describe("베팅 현황", () => {
 		expect(promptData(d).bets).toEqual(expected);
 	});
 
-	it("사전 생성은 아직 베팅을 받는 중이면 넣지 않는다", async () => {
+	it("사전 생성은 결과가 아직 정해지지 않았으면 넣지 않는다", async () => {
 		addUser("open");
 		addBets("open");
 		const d = deps(async () => pregenOk());

@@ -16,13 +16,15 @@ type Props = {
 	goal: GoalView;
 	/** isBetOpen 의 답 */
 	betOpen: boolean;
+	/** isMyResultDecided 의 답 */
+	decided: boolean;
 	asking: AskFriendsState;
 };
 
 /** 나한테 건 베팅 화면의 본문 */
-export function BetsOnMeBody({ source, goal, betOpen, asking }: Props) {
+export function BetsOnMeBody({ source, goal, betOpen, decided, asking }: Props) {
 	const { counts, bets } = source.kind === "ready" ? source.bets : NO_BETS;
-	const status = betStatusNotice({ open: betOpen, joinedDays: goal.joinedDays });
+	const status = betStatusNotice({ open: betOpen, decided, joinedDays: goal.joinedDays });
 
 	return (
 		<div>

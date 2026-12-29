@@ -87,14 +87,14 @@ function MyGoalBets({ home, goal }: { home: HomeView; goal: GoalView }) {
 	const askFriends = useAskFriends(goal, home.shareId);
 	const { betCounts: counts } = home;
 	const { joinedDays } = goal;
-	const open = isBetOpen({ ...goal, today: home.today, results: home.results, todayDone: home.todayCheck !== null, todayFailed: home.todayFailed });
+	const open = isBetOpen({ ...goal, today: home.today });
 
 	return (
 		<Card as="section" label="나한테 건 베팅" radius="lg" padding="16px" gap={14}>
 			<Link to="/bets" className={styles.bets}>
 				<span className={styles.betsHead}>
 					<span className={styles.betsLabel}>나한테 건 베팅</span>
-					<span className={styles.betsMeta}>{!open && "마감됨 "}›</span>
+					<span className={styles.betsMeta}>›</span>
 				</span>
 				<span className={styles.betsTitle}>{bettorsTitle(counts, open)}</span>
 				{counts.success + counts.fail > 0 && (

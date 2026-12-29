@@ -6,10 +6,8 @@ import { issueSession } from "../session.ts";
 import { isBetOpen } from "../../shared/bet.ts";
 import { addDays, SEASON_LAST_DAY } from "../../shared/day.ts";
 import { goalPeriodFrom } from "../../shared/goal.ts";
-import type { ShareView } from "../../shared/share.ts";
 import { BETS_ON_ME_LIMIT, handleBetsOnMe, handlePlaceBet } from "./bets.ts";
-import { handleGoal } from "./goal.ts";
-import { createShareLinkStmt, handleGetShare } from "./share.ts";
+import { createShareLinkStmt } from "./share.ts";
 
 const PROD = "https://neutsaeng.conoz.workers.dev";
 const kst = (s: string) => new Date(`${s}+09:00`);
@@ -67,10 +65,6 @@ async function mine(userId: string | undefined) {
 }
 
 const betRows = () => db.sql.prepare("SELECT owner_id, bettor_id, goal_round, pick, created_at, updated_at FROM bets").all();
-/** 12/22~27 을 해 둔다(10일 중 6일). 7일 이상이 될지는 마지막 날까지 모른다 */
-const checkSixDays = (userId: string) => {
-	for (let d = 22; d <= 27; d++) db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at) VALUES (?, ?, 1)").run(userId, `2026-12-${d}`);
-};
 const editGoal = (userId: string) => db.sql.prepare("UPDATE goals SET text = '하루 1시간 운동', edited_at = 1 WHERE user_id = ?").run(userId);
 
 describe("POST /api/bets", () => {
@@ -100,7 +94,6 @@ describe("POST /api/bets", () => {
 		const o = await owner();
 		const bettor = await user();
 		const later = kst("2026-12-31T10:00:00");
-		checkSixDays(o.userId);
 		await place(bettor, { shareId: o.shareId, pick: "success" });
 		expect(await place(bettor, { shareId: o.shareId, pick: "fail" }, later)).toEqual({
 			status: 200,
@@ -131,7 +124,6 @@ describe("POST /api/bets", () => {
 		const o = await owner();
 		const a = await user("가람");
 		const b = await user("나래");
-		checkSixDays(o.userId);
 		expect((await place(a, { shareId: o.shareId, pick: "success" }, kst("2027-01-01T03:59:59"))).status).toBe(200);
 		expect(await place(b, { shareId: o.shareId, pick: "success" }, kst("2027-01-01T04:00:00"))).toEqual({
 			status: 403,
@@ -196,7 +188,7 @@ describe("POST /api/bets", () => {
 	});
 });
 
-describe("결과가 정해지면 베팅을 닫는다", () => {
+describe("결과가 정해져도 시즌 끝까지 받는다", () => {
 	const check = (u: string, d: string) => db.sql.prepare("INSERT INTO checks (user_id, judge_date, checked_at) VALUES (?, ?, 1)").run(u, d);
 	const judge = (u: string, d: string, ok: boolean) =>
 		db.sql.prepare("INSERT INTO judgments (user_id, judge_date, success) VALUES (?, ?, ?)").run(u, d, ok ? 1 : 0);
@@ -212,88 +204,57 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 		return o;
 	}
 
-	it("참여 2~9일의 모든 경우에서 저장 SQL 과 isBetOpen 의 답이 같다", async () => {
+	it("참여 1~9일의 모든 날에서 저장 SQL 과 isBetOpen 의 답이 같다", async () => {
 		const seen = { open: 0, closed: 0 };
-		for (const days of [2, 3, 4, 5, 6, 7, 8, 9]) {
+		for (let days = 1; days <= 9; days++) {
 			const start = addDays(SEASON_LAST_DAY, 1 - days);
-			for (let past = 0; past < days; past++) {
+			// 마지막은 시즌이 끝난 1/1
+			for (let past = 0; past <= days; past++) {
 				const today = addDays(start, past);
-				for (let bits = 0; bits < 2 ** past; bits++) {
-					for (const todayState of ["none", "done", "failed"] as const) {
-						// 새벽 4시부터 판정 cron 이 돌기 전까지는 어제 판정이 없다
-						for (const yesterdayJudged of past === 0 ? [true] : [true, false]) {
-							db.sql.exec("DELETE FROM users");
-							const o = await startedOn(start);
-							const bettor = await user();
-							// 고치기 전 기록이 있어도 세지 않는다
-							check(o.userId, addDays(start, -1));
-							judge(o.userId, addDays(start, -1), true);
-							for (let i = 0; i < past; i++) {
-								const ok = (bits & (1 << i)) !== 0;
-								if (ok) check(o.userId, addDays(start, i));
-								if (i < past - 1 || yesterdayJudged) judge(o.userId, addDays(start, i), ok);
-							}
-							if (todayState === "done") check(o.userId, today);
-							if (todayState === "failed") failToday(o.userId, today);
-
-							const share = (await (await handleGetShare(env(), o.shareId, noonOf(today))).json()) as ShareView;
-							const open = isBetOpen({ ...share, ...share.goal });
-							const res = await place(bettor, { shareId: o.shareId, pick: "success" }, noonOf(today));
-							const label = `${days}일 ${past}일 지남 ${bits.toString(2)} ${todayState} ${yesterdayJudged}`;
-							if (open) expect(res.status, label).toBe(200);
-							else expect(res, label).toEqual({ status: 403, body: { ok: false, error: "bet_closed" } });
-							seen[open ? "open" : "closed"]++;
-						}
-					}
-				}
+				db.sql.exec("DELETE FROM users");
+				const o = await startedOn(start);
+				const open = isBetOpen({ startDate: start, endDate: SEASON_LAST_DAY, today });
+				const res = await place(await user(), { shareId: o.shareId, pick: "success" }, noonOf(today));
+				const label = `${days}일 ${past}일 지남`;
+				if (open) expect(res.status, label).toBe(200);
+				else expect(res, label).toEqual({ status: 403, body: { ok: false, error: "bet_closed" } });
+				seen[open ? "open" : "closed"]++;
 			}
 		}
 		expect(seen.open).toBeGreaterThan(0);
 		expect(seen.closed).toBeGreaterThan(0);
-	}, 60_000);
+	});
 
-	it("닫히면 이미 건 사람의 요청도 403", async () => {
+	it("2/3를 이미 채웠거나 채울 수 없어도 양쪽 다 걸 수 있다", async () => {
+		const passed = await startedOn("2026-12-26"); // 6일 참여, 4일 이상이면 성공
+		for (const d of ["26", "27", "28", "29"]) judge(passed.userId, `2026-12-${d}`, true);
+		check(passed.userId, "2026-12-30");
+		const failed = await startedOn("2026-12-26");
+		for (const d of ["26", "27", "28", "29"]) judge(failed.userId, `2026-12-${d}`, false);
+		failToday(failed.userId, "2026-12-30");
+		for (const o of [passed, failed]) {
+			for (const pick of ["success", "fail"]) {
+				expect((await place(await user(), { shareId: o.shareId, pick }, noonOf("2026-12-30"))).status).toBe(200);
+			}
+		}
+	});
+
+	it("결과가 정해진 뒤 다시 걸어도 처음 건 베팅을 돌려준다", async () => {
 		const o = await startedOn("2026-12-30");
 		const bettor = await user();
-		expect((await place(bettor, { shareId: o.shareId, pick: "success" }, noonOf("2026-12-30"))).status).toBe(200);
+		await place(bettor, { shareId: o.shareId, pick: "success" }, noonOf("2026-12-30"));
 		failToday(o.userId, "2026-12-30");
-		expect((await place(bettor, { shareId: o.shareId, pick: "fail" }, noonOf("2026-12-30"))).body).toEqual({ ok: false, error: "bet_closed" });
+		expect((await place(bettor, { shareId: o.shareId, pick: "fail" }, noonOf("2026-12-30"))).body).toMatchObject({ ok: true, bet: { pick: "success" } });
 		expect(betRows()).toMatchObject([{ pick: "success" }]);
 	});
 
-	it("닫혀도 수정 기한까지 목표를 고칠 수 있고, 고치면 새 기간의 베팅이 열린다", async () => {
-		const o = await startedOn("2026-12-24"); // 8일 참여, 수정 기한 12/27
-		for (const d of ["24", "25", "26"]) judge(o.userId, `2026-12-${d}`, false);
-		const bettor = await user();
-		const bet = () => place(bettor, { shareId: o.shareId, pick: "success" }, noonOf("2026-12-27"));
-		expect((await bet()).body).toEqual({ ok: false, error: "bet_closed" });
-		const res = await handleGoal(
-			new Request(`${PROD}/api/goal`, { method: "PUT", headers: { cookie: await cookieOf(o.userId, noonOf("2026-12-27")) }, body: JSON.stringify({ text: "하루 10분 운동" }) }),
-			env(),
-			noonOf("2026-12-27"),
-		);
-		expect(res.status).toBe(200);
-		expect((await bet()).status).toBe(200);
-	});
-
-	it("결과가 안 정해졌으면 1/1 03:59:59 까지 걸 수 있고, 04:00:00 부터는 닫힌다", async () => {
+	it("결과가 정해졌어도 1/1 03:59:59 까지 걸 수 있고, 04:00:00 부터는 닫힌다", async () => {
 		const o = await startedOn("2026-12-30");
-		check(o.userId, "2026-12-30");
-		const bettor = await user();
-		const at = (t: string, pick: string) => place(bettor, { shareId: o.shareId, pick }, kst(t));
-		expect((await at("2027-01-01T03:59:59", "success")).status).toBe(200);
-		expect((await at("2027-01-01T04:00:00", "fail")).body).toEqual({ ok: false, error: "bet_closed" });
-		expect(betRows()).toMatchObject([{ pick: "success" }]);
-	});
-
-	it("새벽 4시 경계: 03:59:59 의 실패는 그날 몫이고, 04:00:00 부터는 전날 체크가 없으면 실패로 센다", async () => {
-		const o = await startedOn("2026-12-24"); // 8일 참여. 3일 실패면 6일을 못 채운다
-		judge(o.userId, "2026-12-24", false);
-		judge(o.userId, "2026-12-25", false);
-		const bettor = await user();
-		const at = (t: string) => place(bettor, { shareId: o.shareId, pick: "success" }, kst(t));
-		expect((await at("2026-12-27T03:59:59")).status).toBe(200);
-		expect((await at("2026-12-27T04:00:00")).body).toEqual({ ok: false, error: "bet_closed" });
+		judge(o.userId, "2026-12-30", false);
+		const at = async (t: string) => place(await user(), { shareId: o.shareId, pick: "success" }, kst(t));
+		expect((await at("2027-01-01T03:59:59")).status).toBe(200);
+		expect((await at("2027-01-01T04:00:00")).body).toEqual({ ok: false, error: "bet_closed" });
+		expect(betRows()).toHaveLength(1);
 	});
 });
 
