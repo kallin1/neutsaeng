@@ -1,13 +1,12 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { boardStartOf } from "../../shared/day.ts";
 import { BET_RATE, betPhrase, isBetOpen, type BetPick } from "../../shared/bet.ts";
 import { joinedDaysOf } from "../../shared/goal.ts";
 import type { ShareView } from "../../shared/share.ts";
 import { useAskFriends } from "../askFriends.ts";
 import { historyIndex } from "../back.ts";
 import { betErrorMessage, betRuleText, bettorsTitle, isBetBeforeRuleChange, placeBet, type BetCounts } from "../bet.ts";
-import { boardCells, type DayResult } from "../board.ts";
+import { joinedCells, type DayResult } from "../board.ts";
 import { AskFriends } from "../components/AskFriends.tsx";
 import { BetCards } from "../components/BetParts.tsx";
 import { BottomSheet, SheetText, SheetTitle } from "../components/BottomSheet.tsx";
@@ -103,8 +102,7 @@ export function Share() {
 
 	const { visit } = source;
 	const page = realPage(source.share);
-	const cells = boardCells({
-		seasonStart: boardStartOf(page.startDate),
+	const cells = joinedCells({
 		startDate: page.startDate,
 		today: page.today,
 		results: page.results,

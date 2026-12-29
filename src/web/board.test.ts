@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardCells, seasonDates } from "./board.ts";
+import { boardCells, joinedCells, seasonDates } from "./board.ts";
 
 describe("seasonDates", () => {
 	it("12/22 부터 12/31 까지 10일", () => {
@@ -40,5 +40,23 @@ describe("boardCells", () => {
 			"before", "before", "before", "before", "before", "before", "before",
 			"success", "today", "left",
 		]);
+	});
+});
+
+describe("joinedCells", () => {
+	const base = { today: "2026-12-31", results: {}, todayDone: false };
+
+	it("12/27 에 시작한 5일 참여는 27~31일 5칸이고 시작 전 칸이 없다", () => {
+		const cells = joinedCells({ ...base, startDate: "2026-12-27", today: "2026-12-28", results: { "2026-12-27": "success" } });
+		expect(cells.map((c) => c.date)).toEqual(["2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"]);
+		expect(cells.map((c) => c.state)).toEqual(["success", "today", "left", "left", "left"]);
+	});
+
+	it.each([
+		["2026-12-23", 9],
+		["2026-12-30", 2],
+		["2026-12-31", 1],
+	])("%s 에 시작하면 %i칸", (startDate, count) => {
+		expect(joinedCells({ ...base, startDate })).toHaveLength(count);
 	});
 });

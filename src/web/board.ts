@@ -30,3 +30,8 @@ export function boardCells(input: {
 		return { date, state: "left" };
 	});
 }
+
+/** 참여 시작일부터 시즌 마지막 날까지의 칸. 시작 전 날짜는 넣지 않는다. */
+export function joinedCells(input: Omit<Parameters<typeof boardCells>[0], "seasonStart">): DayCell[] {
+	return boardCells({ ...input, seasonStart: input.startDate });
+}
