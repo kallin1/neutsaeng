@@ -80,7 +80,6 @@ describe("POST /api/bets", () => {
 		await place(a, { shareId: o.shareId, pick: "success" });
 		await place(b, { shareId: o.shareId, pick: "success" });
 		expect((await place(c, { shareId: o.shareId, pick: "fail" })).body.betCounts).toEqual({ success: 2, fail: 1 });
-		expect((await place(c, { shareId: o.shareId, pick: "success" })).body.betCounts).toEqual({ success: 3, fail: 0 });
 		editGoal(o.userId);
 		expect((await place(a, { shareId: o.shareId, pick: "fail" })).body.betCounts).toEqual({ success: 0, fail: 1 });
 	});
@@ -97,7 +96,7 @@ describe("POST /api/bets", () => {
 		]);
 	});
 
-	it("언제든 바꾸고 처음 건 시각은 그대로, 시즌이 끝나면 바꾸기도 403", async () => {
+	it("한 번 걸면 바꿀 수 없고, 다시 걸면 처음 건 베팅을 돌려준다. 시즌이 끝나면 403", async () => {
 		const o = await owner();
 		const bettor = await user();
 		const later = kst("2026-12-31T10:00:00");
@@ -105,16 +104,16 @@ describe("POST /api/bets", () => {
 		await place(bettor, { shareId: o.shareId, pick: "success" });
 		expect(await place(bettor, { shareId: o.shareId, pick: "fail" }, later)).toEqual({
 			status: 200,
-			body: { ok: true, bet: { pick: "fail", updatedAt: later.getTime() }, betCounts: { success: 0, fail: 1 } },
+			body: { ok: true, bet: { pick: "success", updatedAt: AT.getTime() }, betCounts: { success: 1, fail: 0 } },
 		});
 		expect(await place(bettor, { shareId: o.shareId, pick: "success" }, kst("2027-01-01T04:00:00"))).toEqual({
 			status: 403,
 			body: { ok: false, error: "bet_closed" },
 		});
-		expect(betRows()).toMatchObject([{ goal_round: 0, pick: "fail", created_at: AT.getTime(), updated_at: later.getTime() }]);
+		expect(betRows()).toMatchObject([{ goal_round: 0, pick: "success", created_at: AT.getTime(), updated_at: AT.getTime() }]);
 	});
 
-	it("목표가 바뀌면 바뀐 목표에 새로 걸고, 이전 목표에 건 베팅은 그대로 남는다", async () => {
+	it("목표가 바뀌면 바뀐 목표에 한 번 새로 걸고, 이전 목표에 건 베팅은 그대로 남는다", async () => {
 		const o = await owner();
 		const bettor = await user();
 		await place(bettor, { shareId: o.shareId, pick: "success" });
@@ -124,7 +123,7 @@ describe("POST /api/bets", () => {
 		await place(bettor, { shareId: o.shareId, pick: "success" }, later);
 		expect(betRows()).toMatchObject([
 			{ goal_round: 0, pick: "success", updated_at: AT.getTime() },
-			{ goal_round: 1, pick: "success", created_at: later.getTime() },
+			{ goal_round: 1, pick: "fail", created_at: later.getTime() },
 		]);
 	});
 
@@ -253,7 +252,7 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 		expect(seen.closed).toBeGreaterThan(0);
 	}, 60_000);
 
-	it("닫히면 이미 건 사람도 바꿀 수 없다", async () => {
+	it("닫히면 이미 건 사람의 요청도 403", async () => {
 		const o = await startedOn("2026-12-30");
 		const bettor = await user();
 		expect((await place(bettor, { shareId: o.shareId, pick: "success" }, noonOf("2026-12-30"))).status).toBe(200);
@@ -299,22 +298,21 @@ describe("결과가 정해지면 베팅을 닫는다", () => {
 });
 
 describe("GET /api/bets/mine", () => {
-	it("지금 목표에 건 베팅 수와 최근에 걸거나 바꾼 순 목록, 고치기 전 목표에 건 베팅은 목표 바뀜으로", async () => {
+	it("지금 목표에 건 베팅 수와 최근에 건 순 목록, 고치기 전 목표에 건 베팅은 목표 바뀜으로", async () => {
 		const o = await owner();
 		const [a, b, c] = [await user("가람"), await user("나래"), await user("다솜")];
 		await place(a, { shareId: o.shareId, pick: "success" }, kst("2026-12-24T10:00:00"));
 		editGoal(o.userId);
 		await place(b, { shareId: o.shareId, pick: "success" }, kst("2026-12-24T11:00:00"));
 		await place(c, { shareId: o.shareId, pick: "fail" }, kst("2026-12-24T12:00:00"));
-		await place(b, { shareId: o.shareId, pick: "fail" }, kst("2026-12-24T13:00:00"));
 		expect(await mine(o.userId)).toEqual({
 			status: 200,
 			body: {
 				ok: true,
-				counts: { success: 0, fail: 2 },
+				counts: { success: 1, fail: 1 },
 				bets: [
-					{ name: "나래", pick: "fail", goalChanged: false },
 					{ name: "다솜", pick: "fail", goalChanged: false },
+					{ name: "나래", pick: "success", goalChanged: false },
 					{ name: "가람", pick: "success", goalChanged: true },
 				],
 			},

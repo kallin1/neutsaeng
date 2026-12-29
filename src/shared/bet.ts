@@ -23,7 +23,7 @@ export function betPhrase(pick: BetPick, joinedDays: number): string {
 /** POST /api/bets 응답의 베팅 */
 export interface BetView {
 	pick: BetPick;
-	/** 마지막으로 걸거나 바꾼 시각(epoch ms) */
+	/** 건 시각(epoch ms). 베팅을 바꿀 수 있던 때 바꿨으면 바꾼 시각 */
 	updatedAt: number;
 }
 
@@ -38,7 +38,7 @@ export interface PlacedBet {
 export interface BetsOnMe {
 	/** 지금 목표에 건 베팅 수 */
 	counts: Record<BetPick, number>;
-	/** 지금 목표에 건 베팅부터 최근에 걸거나 바꾼 순 */
+	/** 지금 목표에 건 베팅부터 최근에 건 순 */
 	bets: BetOnMe[];
 }
 

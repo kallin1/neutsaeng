@@ -31,7 +31,7 @@ export interface Progress {
 	streak: number;
 }
 
-/** 나한테 건 베팅 현황. 목표가 바뀌었으면 새 목표에 건 베팅만, 바꾼 베팅은 지금 값으로 센다. */
+/** 나한테 건 베팅 현황. 목표가 바뀌었으면 새 목표에 건 베팅만 센다. */
 export interface BetStatus {
 	success: number;
 	fail: number;

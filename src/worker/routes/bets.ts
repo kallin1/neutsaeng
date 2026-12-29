@@ -1,5 +1,5 @@
-// POST /api/bets — 공유 링크 주인의 지금 목표에 걸기, 결과가 정해지기 전이면 바꾸기, body { shareId, pick }
-//   - 정상: 200 { ok, ...PlacedBet }
+// POST /api/bets — 공유 링크 주인의 지금 목표에 걸기, body { shareId, pick }
+//   - 정상: 200 { ok, ...PlacedBet }. 한 번 걸면 바꿀 수 없어, 이미 걸었으면 처음 건 베팅을 그대로 돌려준다
 //   - 잘못된 요청: 400
 //   - 비로그인: 401
 //   - 자기 목표: 403
@@ -57,7 +57,8 @@ export async function handlePlaceBet(request: Request, env: AppEnv, now = new Da
 	if (!isShareId(body.shareId)) return notFound();
 
 	const today = judgeDateOf(now);
-	// 건 사람이 있을 때만 넣는다(탈퇴한 뒤 남은 토큰). 닫히는 조건이 SELECT 쪽에 있어 닫힌 뒤에는 바꾸기도 막히고, 저장 직전에 결과가 정해져도 틈이 없다.
+	// 건 사람이 있을 때만 넣는다(탈퇴한 뒤 남은 토큰). 닫히는 조건이 SELECT 쪽에 있어 저장 직전에 결과가 정해져도 틈이 없다.
+	// 이미 걸었으면 같은 값으로 덮어써 RETURNING 이 기존 베팅을 돌려주게 한다(DO NOTHING 은 아무것도 돌려주지 않는다).
 	const db = env.DB;
 	// 저장 뒤 수를 같은 batch 에서 센다(화면이 그 사이 다른 사람의 베팅까지 받게).
 	const [savedRes, countsRes] = await db.batch<unknown>([
@@ -67,7 +68,7 @@ export async function handlePlaceBet(request: Request, env: AppEnv, now = new Da
 				 SELECT o.user_id, u.id, o.round, ?5, ?6, ?6
 				 FROM (${OPEN_GOALS}) o JOIN users u ON u.id = ?7
 				 WHERE o.user_id <> u.id
-				 ON CONFLICT(owner_id, bettor_id, goal_round) DO UPDATE SET pick = excluded.pick, updated_at = excluded.updated_at
+				 ON CONFLICT(owner_id, bettor_id, goal_round) DO UPDATE SET pick = bets.pick
 				 RETURNING pick, updated_at`,
 			)
 			.bind(today, body.shareId, PASS_RATIO.num, PASS_RATIO.den, body.pick, now.getTime(), bettorId),
