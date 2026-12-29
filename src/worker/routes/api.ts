@@ -11,6 +11,7 @@ import { handleGoal } from "./goal.ts";
 import { handleFriends } from "./friends.ts";
 import { handleCronHealth, handleHealth } from "./health.ts";
 import { handleHome } from "./home.ts";
+import { handleHomeTiming } from "./home-timing.ts";
 import { handleMe, handleUpdateMe } from "./me.ts";
 import { handleResult } from "./result.ts";
 import { handleReveal } from "./reveals.ts";
@@ -29,6 +30,9 @@ export async function handleApi(request: Request, _env: AppEnv, url: URL): Promi
 
 	// 브라우저 오류 보고(로그인 전 화면에서도 나서 세션 없이 받는다). 메시지는 저장하지 않는다.
 	if (url.pathname === "/api/client-error" && request.method === "POST") return handleClientError(request, _env);
+
+	// 접속부터 홈이 보일 때까지 걸린 시간(사용자와 연결하지 않아 세션 없이 받는다)
+	if (url.pathname === "/api/home-timing" && request.method === "POST") return handleHomeTiming(request, _env);
 
 	// 로그인 상태와 계정 정보(세션 사용자)
 	if (url.pathname === "/api/me" && request.method === "GET") return handleMe(request, _env);

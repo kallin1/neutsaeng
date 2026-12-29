@@ -9,6 +9,8 @@ import { AI_PRICE_PER_MTOK } from "./monitor/config.ts";
 /**
  * 이벤트 한 줄의 칸 배치. 종류가 달라도 칸 번호를 맞춰 두어 감시 쿼리 하나로 다 읽는다.
  *
+ * perf(홈이 보일 때까지): index1 "perf", blob1 화면 경로, blob2 세션 valid/refreshed, blob4 배포 버전 ID, double1 걸린 ms, double2 요청 수
+ *
  * | 칸      | req(요청)        | ai(AI 호출)            | fe(프론트 오류) | share(공유)  |
  * | index1  | "req"            | "ai"                   | "fe"            | "share"      |
  * | blob1   | 경로 이름        | 용도 pregen/realtime/view | 화면 경로 이름 | 동작         |
@@ -21,7 +23,7 @@ import { AI_PRICE_PER_MTOK } from "./monitor/config.ts";
  * | double4 |                  | 출력 토큰              |                 |              |
  * | double5 |                  | 비용 USD               |                 |              |
  */
-export type EventType = "req" | "ai" | "fe" | "share";
+export type EventType = "req" | "ai" | "fe" | "share" | "perf";
 export type AiPurpose = "pregen" | "realtime" | "view";
 export type ShareAction = "link_created" | "view" | "signup";
 
@@ -69,6 +71,16 @@ export function recordShare(env: MetricsEnv, action: ShareAction): void {
 	write(env, "share", [action]);
 }
 
+export interface HomeTimingEvent {
+	ms: number;
+	session: "valid" | "refreshed";
+	requests: number;
+}
+
+export function recordHomeTiming(env: MetricsEnv, t: HomeTimingEvent): void {
+	write(env, "perf", ["/home", t.session], [t.ms, t.requests]);
+}
+
 export function aiCostUsd(u: AiTokenUsage): number {
 	const uncached = Math.max(0, u.inputTokens - u.cachedTokens);
 	return (
@@ -101,6 +113,7 @@ const KNOWN_ROUTES = new Set([
 	"/api/health/cron",
 	"/api/me",
 	"/api/home",
+	"/api/home-timing",
 	"/api/cards",
 	"/api/cards/open",
 	"/api/goal",

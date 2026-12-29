@@ -53,6 +53,18 @@ node scripts/usage-report.mjs --local             # 로컬 개발 DB
 - "친구 링크로 가입(추정)"은 가입 10분 안에 남의 공유 링크를 연 기록이 있는 사람이다. 정확한 수는 하루 요약의 공유 `signup` 이다.
 - 체크율은 판정(`judgments`) 기준이라 판정 cron 이 확정한 날만 나온다(한국 04:05 이후 전날 몫).
 
+## 응답 시간 보고서
+
+```sh
+npm run latency:report                                   # 12/26 17시 이후, p50·p75·p95
+npm run latency:report -- --by-version                   # 배포 버전별(개선 전후 비교)
+npm run latency:report -- --since 2026-12-29T09:00:00Z
+```
+
+- **홈 표시**: 문서를 받기 시작한 때부터 홈 데이터가 그려질 때까지(`src/web/homeTiming.ts` → `POST /api/home-timing`). 주소로 `/`·`/home` 을 바로 연 접속만 잰다. 소셜 로그인 리다이렉트 시간은 빼고, 가려진 탭은 재지 않는다. `refreshed` 는 액세스 토큰(15분)이 만료돼 세션을 갱신한 접속이다.
+- **API**: Worker 안에서 걸린 시간이다. 이용자와 데이터센터 사이 네트워크 시간은 들어 있지 않다.
+- 보내는 값은 시간, 세션 갱신 여부, 요청 수뿐이고 누구의 접속인지 남기지 않는다. 이벤트가 많으면 Cloudflare 가 표본만 남겨 건수는 근사치다.
+
 ## 첫 주에 볼 순서
 
 1. Web Analytics 의 화면별 조회와 D1 가입 퍼널을 이어서 보고, 가장 많이 빠지는 단계 하나를 찾는다.
