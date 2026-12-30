@@ -211,7 +211,7 @@ src/
   copy/                 AI 문구 생성 모듈
   shared/               웹·Worker 공용 함수와 타입
 migrations/             D1 스키마
-scripts/                마이그레이션, 이용 현황 보고서, 응답 시간 보고서
+scripts/                마이그레이션, 이용 현황 보고서, 응답 시간 보고서, 성능 비교(bench/)
 design/                 화면 시안
 docs/                   문서
 cloudflare.config.ts    Worker 설정

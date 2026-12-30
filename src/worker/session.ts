@@ -71,13 +71,18 @@ export async function rotateSession(
 	env: AppEnv,
 	now: Date,
 ): Promise<{ userId: string; cookies: string[] } | null> {
+	const userId = await takeRefreshToken(request, env, now);
+	return userId ? { userId, cookies: await issueSession(env, userId, now) } : null;
+}
+
+/** 리프레시 토큰을 지우고 주인을 돌려준다. 없거나 만료됐으면 null. 부른 쪽이 issueSession 으로 새 세션을 준다. */
+export async function takeRefreshToken(request: Request, env: AppEnv, now: Date): Promise<string | null> {
 	const token = getCookie(request.headers.get("cookie"), REFRESH_COOKIE);
 	if (!token) return null;
 	const row = await env.DB.prepare("DELETE FROM refresh_sessions WHERE token_hash = ? RETURNING user_id, expires_at")
 		.bind(await hashToken(token))
 		.first<{ user_id: string; expires_at: number }>();
-	if (!row || row.expires_at <= now.getTime()) return null;
-	return { userId: row.user_id, cookies: await issueSession(env, row.user_id, now) };
+	return row && row.expires_at > now.getTime() ? row.user_id : null;
 }
 
 /** 이 기기의 리프레시 토큰을 지운다(로그아웃). 액세스 토큰은 쿠키를 지우고 만료를 기다린다. */

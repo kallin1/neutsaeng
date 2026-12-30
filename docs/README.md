@@ -7,4 +7,5 @@
 | 모니터링 설정·알림 | [monitoring.md](monitoring.md) |
 | AI 문구 말투 개선 전후 비교 | [copy-tone-report.md](copy-tone-report.md) |
 | 이용 현황 보기(퍼널·리텐션·공유) | [usage-analytics.md](usage-analytics.md) |
+| 성능 개선: 첫 진입 요청 통합 | [perf/first-entry.md](perf/first-entry.md) |
 | 개인정보처리방침(화면 `/privacy` 원본) | [privacy-policy.md](privacy-policy.md) |

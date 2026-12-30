@@ -16,6 +16,12 @@ export interface HomeTiming {
 }
 
 const sent: string[] = [];
+let refreshed = false;
+
+/** 접속 요청(/auth/entry)이 서버에서 세션을 갱신했을 때 부른다. */
+export function noteRefreshed(): void {
+	refreshed = true;
+}
 
 /** 세션 API(session.ts)가 요청을 보낼 때마다 부른다. Resource Timing 에는 본문을 읽지 않은 응답(401, 갱신)이 남지 않아 직접 센다. */
 export function noteRequest(path: string): void {
@@ -23,10 +29,10 @@ export function noteRequest(path: string): void {
 }
 
 /** fetchStart 부터 세어 소셜 로그인에서 돌아오는 리다이렉트 시간은 뺀다. */
-export function homeTimingOf(paths: readonly string[], fetchStart: number, readyAt: number): HomeTiming {
+export function homeTimingOf(paths: readonly string[], refreshed: boolean, fetchStart: number, readyAt: number): HomeTiming {
 	return {
 		ms: Math.round(readyAt - fetchStart),
-		session: paths.includes("/auth/refresh") ? "refreshed" : "valid",
+		session: refreshed || paths.includes("/auth/refresh") ? "refreshed" : "valid",
 		requests: paths.length,
 	};
 }
@@ -48,6 +54,6 @@ export function reportHomeReady(): void {
 		measurable = false;
 		const readyAt = performance.now();
 		const [nav] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-		sendReport(ENDPOINT, homeTimingOf(sent, nav?.fetchStart ?? 0, readyAt));
+		sendReport(ENDPOINT, homeTimingOf(sent, refreshed, nav?.fetchStart ?? 0, readyAt));
 	});
 }

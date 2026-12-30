@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccountView } from "../shared/me.ts";
-import { accountAfter, apiFetch, fetchMe, isServerUnreachable, loadAccount, logout, rememberDisplayName, withdraw } from "./session.ts";
+import { accountAfter, apiFetch, fetchMe, withdraw } from "./session.ts";
 
 /** 경로별로 차례대로 줄 응답 상태 */
 function stubFetch(responses: Record<string, number[]>) {
@@ -80,33 +80,101 @@ describe("accountAfter", () => {
 });
 
 describe("loadAccount", () => {
+	type Session = typeof import("./session.ts");
+	const account = { displayName: "참여자", provider: "kakao" };
+	const home = { today: "2026-12-29", goal: null };
+
+	/** 문서를 새로 연 것처럼 모듈을 다시 읽는다 */
+	async function openPage(): Promise<Session> {
+		vi.resetModules();
+		return import("./session.ts");
+	}
+
+	function stubEntry(status: number, rest: Record<string, number[]> = {}) {
+		const others = stubFetch(rest);
+		const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+			String(input) === "/auth/entry"
+				? Response.json(status === 200 ? { ok: true, user: account, home, refreshed: true } : { ok: false }, { status })
+				: others(input, init),
+		);
+		vi.stubGlobal("fetch", fetch);
+		return () => fetch.mock.calls.map(([input]) => String(input));
+	}
+
+	afterEach(() => vi.useRealTimers());
+
+	it("처음 열 때는 요청 하나로 계정과 홈 데이터를 받는다", async () => {
+		const sent = stubEntry(200);
+		const page = await openPage();
+		expect(await page.loadAccount(true)).toEqual(account);
+		// 첫 화면(/)에서 홈으로 옮겨 와 한 번 더 확인해도 새로 보내지 않는다
+		expect(await page.loadAccount(true)).toEqual(account);
+		expect(page.takeEntryHome()).toEqual(home);
+		expect(sent()).toEqual(["/auth/entry"]);
+	});
+
+	it("함께 받은 홈 데이터는 한 번만, 받은 직후에만 쓴다", async () => {
+		vi.useFakeTimers({ toFake: ["performance"] });
+		stubEntry(200);
+		const page = await openPage();
+		await page.loadAccount(true);
+		expect(page.takeEntryHome()).toEqual(home);
+		expect(page.takeEntryHome()).toBeNull();
+		const late = await openPage();
+		await late.loadAccount(true);
+		vi.advanceTimersByTime(5000);
+		expect(late.takeEntryHome()).toBeNull();
+	});
+
+	it("비로그인은 요청 하나로 끝난다", async () => {
+		const sent = stubEntry(401);
+		const page = await openPage();
+		expect(await page.loadAccount(true)).toBeNull();
+		expect(page.isServerUnreachable()).toBe(false);
+		expect(sent()).toEqual(["/auth/entry"]);
+	});
+
+	it("접속 요청이 세션을 갱신하는 동안 401 을 받은 요청은 그 갱신을 기다린다", async () => {
+		const sent = stubEntry(200, { "/api/result": [401, 200] });
+		const page = await openPage();
+		const [, res] = await Promise.all([page.loadAccount(), page.apiFetch("/api/result")]);
+		expect(res.status).toBe(200);
+		expect(sent()).not.toContain("/auth/refresh");
+	});
+
 	it("서버·네트워크 문제와 로그인이 풀린 것을 구분한다", async () => {
-		stubFetch({ "/api/me": [429, 401, 503], "/auth/refresh": [401] });
-		await loadAccount();
-		expect(isServerUnreachable()).toBe(true);
-		await loadAccount();
-		expect(isServerUnreachable()).toBe(false);
+		stubEntry(429, { "/api/me": [401, 503], "/auth/refresh": [401] });
+		const page = await openPage();
+		await page.loadAccount();
+		expect(page.isServerUnreachable()).toBe(true);
+		await page.loadAccount();
+		expect(page.isServerUnreachable()).toBe(false);
 		vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
-		expect(await loadAccount()).toBeNull();
-		expect(isServerUnreachable()).toBe(true);
+		const offline = await openPage();
+		expect(await offline.loadAccount()).toBeNull();
+		expect(offline.isServerUnreachable()).toBe(true);
 	});
 
 	it("일시적 오류면 앞서 받은 값(저장한 이름 반영), 로그아웃한 뒤에는 없다", async () => {
-		stubFetch({ "/api/me": [200, 503, 503, 503], "/auth/logout": [200] });
-		const first = await loadAccount();
-		expect(first).toEqual({ displayName: "참여자", provider: "kakao" });
-		expect(await loadAccount()).toEqual(first);
+		stubEntry(200, { "/api/me": [503, 503, 503], "/auth/logout": [200] });
+		const page = await openPage();
+		const first = await page.loadAccount(true);
+		page.takeEntryHome();
+		expect(await page.loadAccount()).toEqual(first);
 		// 이름을 저장한 뒤 revalidate 가 실패해도 새 이름
-		rememberDisplayName("지훈");
-		expect(await loadAccount()).toEqual({ ...first, displayName: "지훈" });
-		await logout();
-		expect(await loadAccount()).toBeNull();
+		page.rememberDisplayName("지훈");
+		expect(await page.loadAccount()).toEqual({ ...first, displayName: "지훈" });
+		await page.logout();
+		expect(await page.loadAccount()).toBeNull();
 	});
 
-	it("액세스 쿠키가 만료됐어도 갱신되면 로그인한 사람, 갱신도 안 되면 아니다", async () => {
-		stubFetch({ "/api/me": [401, 200, 401], "/auth/refresh": [200, 401] });
-		expect(await loadAccount()).not.toBeNull();
-		expect(await loadAccount()).toBeNull();
+	it("쓰는 동안 액세스 쿠키가 만료됐어도 갱신되면 로그인한 사람, 갱신도 안 되면 아니다", async () => {
+		stubEntry(200, { "/api/me": [401, 200, 401], "/auth/refresh": [200, 401] });
+		const page = await openPage();
+		await page.loadAccount();
+		page.takeEntryHome();
+		expect(await page.loadAccount()).not.toBeNull();
+		expect(await page.loadAccount()).toBeNull();
 	});
 });
 
