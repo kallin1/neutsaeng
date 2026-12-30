@@ -38,8 +38,8 @@ function Layout() {
  * 화면 이동으로는 다시 받지 않으니 이름을 바꾼 곳에서 revalidate 한다.
  */
 async function requireLogin({ request }: LoaderFunctionArgs): Promise<AccountView> {
-	const account = await loadAccount();
 	const { pathname, search } = new URL(request.url);
+	const account = await loadAccount(pathname === "/home");
 	if (!account) {
 		rememberReturnPath(pathname + search);
 		// 서버가 막힌 것이면 로그인이 풀린 게 아니라고 알려 준다. 복구되면 다시 열었을 때 바로 홈으로 간다
@@ -60,7 +60,8 @@ const CHECK_LIMIT_MS = 1200;
  * 묶음에 들어올 때만 확인하고, 늦으면 그 화면을 먼저 보여준 뒤 로그인한 사람으로 확인되면 옮긴다.
  */
 async function requireLogout(): Promise<null> {
-	const checking = loadAccount();
+	// 로그인했으면 이어서 홈을 그린다
+	const checking = loadAccount(true);
 	const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), CHECK_LIMIT_MS));
 	if (await Promise.race([checking, late])) throw replace("/home");
 	void checking.then((account) => {

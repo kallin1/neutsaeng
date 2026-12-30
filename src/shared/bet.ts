@@ -23,7 +23,7 @@ export function betPhrase(pick: BetPick, joinedDays: number): string {
 /** POST /api/bets 응답의 베팅 */
 export interface BetView {
 	pick: BetPick;
-	/** 마지막으로 걸거나 바꾼 시각(epoch ms) */
+	/** 건 시각(epoch ms). 베팅을 바꿀 수 있던 때 바꿨으면 바꾼 시각 */
 	updatedAt: number;
 }
 
@@ -38,7 +38,7 @@ export interface PlacedBet {
 export interface BetsOnMe {
 	/** 지금 목표에 건 베팅 수 */
 	counts: Record<BetPick, number>;
-	/** 지금 목표에 건 베팅부터 최근에 걸거나 바꾼 순 */
+	/** 지금 목표에 건 베팅부터 최근에 건 순 */
 	bets: BetOnMe[];
 }
 
@@ -56,21 +56,27 @@ export interface BetTerms {
 	today: string;
 	startDate: string;
 	endDate: string;
-	/** 참여 시작일부터 어제까지 날짜별 결과 */
-	results: Readonly<Record<string, DayResult>>;
-	todayDone: boolean;
-	todayFailed: boolean;
 }
 
 /**
- * 지금 베팅을 받는지. 날짜 마감은 없고, 이상과 미만이 둘 다 아직 가능하면 시즌 끝까지 받는다(참여 1일이면 받지 않는다).
+ * 지금 베팅을 받는지. 결과가 이미 정해졌어도 시즌 끝까지 받는다(참여 1일이면 받지 않는다).
  * 저장할 때는 같은 조건을 SQL 로 본다(src/worker/routes/bets.ts)
  */
-export function isBetOpen({ today, startDate, endDate, results, todayDone, todayFailed }: BetTerms): boolean {
+export function isBetOpen({ today, startDate, endDate }: BetTerms): boolean {
+	return joinedDaysOf({ startDate, endDate }) >= 2 && today <= endDate;
+}
+
+/** 남은 날을 다 해도, 다 안 해도 이상인지 미만인지가 같은지. results 는 확정된 날짜별 결과 */
+export function isResultDecided({ startDate, endDate, results }: GoalPeriodResults): boolean {
 	const joinedDays = joinedDaysOf({ startDate, endDate });
-	if (joinedDays < 2 || today > endDate) return false;
 	const past = Object.values(results);
-	const successDays = past.filter((r) => r === "success").length + (todayDone ? 1 : 0);
-	const failDays = past.filter((r) => r === "fail").length + (todayFailed ? 1 : 0);
-	return !isSeasonSuccess(successDays, joinedDays) && isSeasonSuccess(joinedDays - failDays, joinedDays);
+	const successDays = past.filter((r) => r === "success").length;
+	const failDays = past.filter((r) => r === "fail").length;
+	return isSeasonSuccess(successDays, joinedDays) || !isSeasonSuccess(joinedDays - failDays, joinedDays);
+}
+
+interface GoalPeriodResults {
+	startDate: string;
+	endDate: string;
+	results: Readonly<Record<string, DayResult>>;
 }

@@ -5,7 +5,7 @@ import type { GoalView } from "../../shared/goal.ts";
 import type { HomeView } from "../../shared/home.ts";
 import type { AccountView } from "../../shared/me.ts";
 import { useAskFriends } from "../askFriends.ts";
-import { betsOnMeTitle, fetchBetsOnMe } from "../bet.ts";
+import { betsOnMeTitle, fetchBetsOnMe, isMyResultDecided } from "../bet.ts";
 import { BetsOnMeBody } from "../components/BetsOnMeBody.tsx";
 import { Screen } from "../components/Screen.tsx";
 import { BackButton, TopBar } from "../components/TopBar.tsx";
@@ -53,7 +53,7 @@ export function MyBets() {
 	}
 
 	const { home, goal, bets } = source;
-	const betOpen = isBetOpen({ ...goal, today: home.today, results: home.results, todayDone: home.todayCheck !== null, todayFailed: home.todayFailed });
+	const betOpen = isBetOpen({ ...goal, today: home.today });
 
 	return (
 		<Screen label="나한테 건 베팅" bar={bar}>
@@ -63,7 +63,7 @@ export function MyBets() {
 				</div>
 				<h1 className={styles.title}>{betsOnMeTitle(bets.counts, betOpen)}</h1>
 			</div>
-			<BetsOnMeBody source={{ kind: "ready", bets }} goal={goal} betOpen={betOpen} asking={askFriends} />
+			<BetsOnMeBody source={{ kind: "ready", bets }} goal={goal} betOpen={betOpen} decided={isMyResultDecided(home, goal)} asking={askFriends} />
 		</Screen>
 	);
 }

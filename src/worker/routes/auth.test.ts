@@ -624,6 +624,62 @@ describe("POST /auth/refresh", () => {
 	});
 });
 
+describe("POST /auth/entry", () => {
+	const enter = (cookie: string, body: Record<string, unknown> = { home: true }, d = noFetch(), origin = ORIGIN) =>
+		post("/auth/entry", cookie, origin, d, body);
+	const only = (cookie: string, name: string) => cookie.split("; ").filter((c) => c.startsWith(`${name}=`)).join("");
+	const sessions = () => db.sql.prepare("SELECT COUNT(*) AS n FROM refresh_sessions").get();
+
+	it("세션이 살아 있으면 갱신하지 않고 계정과 홈 데이터를 준다", async () => {
+		const session = await loggedIn();
+		const res = await enter(session);
+		expect(res.status).toBe(200);
+		expect(await res.json()).toMatchObject({ ok: true, refreshed: false, user: { provider: "kakao" }, home: { goal: null } });
+		expect(setCookies(res)).toEqual([]);
+	});
+
+	it("액세스 토큰이 없으면 갱신하고, 새 쿠키로 계속 쓸 수 있다", async () => {
+		const session = await loggedIn();
+		const res = await enter(only(session, "ns_rt"));
+		expect(await res.json()).toMatchObject({ ok: true, refreshed: true, user: { provider: "kakao" }, home: { goal: null } });
+		const next = cookieHeader(setCookies(res));
+		expect(await getSessionUserId(new Request(ORIGIN, { headers: { cookie: next } }), env(), NOW)).not.toBeNull();
+		expect(sessions()).toEqual({ n: 1 });
+		// 쓴 리프레시 토큰은 다시 쓸 수 없다
+		expect((await enter(only(session, "ns_rt"))).status).toBe(401);
+	});
+
+	it("홈이 필요 없으면 홈 데이터는 빼고 준다", async () => {
+		const res = await enter(await loggedIn(), { home: false });
+		expect(await res.json()).toMatchObject({ ok: true, home: null });
+	});
+
+	it("로그인 안 했거나 탈퇴했으면 401 과 함께 세션 쿠키를 지운다", async () => {
+		const session = await loggedIn();
+		db.sql.prepare("DELETE FROM users").run();
+		for (const cookie of ["", only(session, "ns_at"), session]) {
+			const res = await enter(cookie);
+			expect(res.status).toBe(401);
+			expect(setCookies(res).every((c) => c.includes("Max-Age=0"))).toBe(true);
+		}
+	});
+
+	it("갱신한 뒤 데이터를 못 읽어도 새 세션 쿠키는 준다", async () => {
+		const session = await loggedIn();
+		db.sql.exec("ALTER TABLE goals RENAME TO goals_broken");
+		const res = await enter(only(session, "ns_rt"));
+		expect(res.status).toBe(500);
+		const next = cookieHeader(setCookies(res));
+		expect(await getSessionUserId(new Request(ORIGIN, { headers: { cookie: next } }), env(), NOW)).not.toBeNull();
+	});
+
+	it("다른 사이트에서 온 요청은 403", async () => {
+		const session = await loggedIn();
+		expect((await enter(session, { home: true }, noFetch(), "https://evil.example")).status).toBe(403);
+		expect(sessions()).toEqual({ n: 1 });
+	});
+});
+
 describe("POST /auth/logout", () => {
 	it("이 기기의 세션을 지우고 기록은 남긴다", async () => {
 		const session = await loggedIn();

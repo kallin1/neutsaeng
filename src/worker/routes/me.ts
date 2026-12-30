@@ -12,20 +12,20 @@ export async function handleMe(request: Request, env: AppEnv, now = new Date()):
 	const userId = await getSessionUserId(request, env, now);
 	if (!userId) return unauthorized();
 
-	const row = await env.DB.prepare(
+	const user = await loadAccountView(env.DB, userId);
+	// 탈퇴한 뒤 남은 액세스 토큰
+	return user ? json({ ok: true, user }) : unauthorized();
+}
+
+/** 계정 정보. 탈퇴해 사용자가 없으면 null. userId 는 반드시 세션 사용자여야 한다. */
+export async function loadAccountView(db: D1Database, userId: string): Promise<AccountView | null> {
+	const row = await db.prepare(
 		"SELECT u.display_name, a.provider, u.created_at FROM users u LEFT JOIN accounts a ON a.user_id = u.id WHERE u.id = ? LIMIT 1",
 	)
 		.bind(userId)
 		.first<{ display_name: string; provider: AccountView["provider"]; created_at: number }>();
-	// 탈퇴한 뒤 남은 액세스 토큰
-	if (!row) return unauthorized();
-
-	const user: AccountView = {
-		displayName: row.display_name,
-		provider: row.provider,
-		joinedDate: judgeDateOf(new Date(row.created_at)),
-	};
-	return json({ ok: true, user });
+	if (!row) return null;
+	return { displayName: row.display_name, provider: row.provider, joinedDate: judgeDateOf(new Date(row.created_at)) };
 }
 
 /** 이름 변경. 친구 공유 페이지와 AI 문구(베팅한 친구 이름)에 쓰이므로 욕은 막는다. */

@@ -66,7 +66,7 @@
 
 ### 4. 친구 베팅
 
-링크 하나만 보내면 친구들이 내가 얼마나 해낼지 걸어요. 결과가 정해지기 전까지는 마음을 바꿀 수도 있어요.
+링크 하나만 보내면 친구들이 내가 얼마나 해낼지 걸어요. 한 번 걸면 바꿀 수 없어요.
 <table>
   <tr>
     <td align="center" width="33%"><img src="docs/images/share-page.webp" width="250" alt="친구의 목표 공유 페이지"><br><sub>공유 링크로 들어온 화면</sub></td>
@@ -211,7 +211,7 @@ src/
   copy/                 AI 문구 생성 모듈
   shared/               웹·Worker 공용 함수와 타입
 migrations/             D1 스키마
-scripts/                마이그레이션, 이용 현황 보고서, 응답 시간 보고서
+scripts/                마이그레이션, 이용 현황 보고서, 응답 시간 보고서, 성능 비교(bench/)
 design/                 화면 시안
 docs/                   문서
 cloudflare.config.ts    Worker 설정

@@ -31,7 +31,7 @@ export type ShareViewer = "guest" | "noGoal" | "hasGoal" | "owner" | "unknown";
 export interface ShareVisit {
 	viewer: ShareViewer;
 	myBet: BetPick | null;
-	/** 마지막으로 걸거나 바꾼 시각(epoch ms) */
+	/** 건 시각(epoch ms) */
 	myBetAt: number | null;
 	goalChanged: boolean;
 	/** 내 목표를 공유할 상대의 ID. 공유할 필요가 없거나 로그인 전이면 null */

@@ -14,9 +14,13 @@ import { GOAL_COLUMNS, goalViewOf, type GoalRow } from "./goal.ts";
 
 export async function handleHome(request: Request, env: AppEnv, now = new Date()): Promise<Response> {
 	const userId = await getSessionUserId(request, env, now);
-	if (!userId) return unauthorized();
+	const home = userId && (await loadHomeView(env.DB, userId, now));
+	// 로그인 안 했거나, 탈퇴한 뒤 남은 액세스 토큰
+	return home ? json({ ok: true, ...home }) : json({ ok: false, error: "unauthorized" }, { status: 401 });
+}
 
-	const db = env.DB;
+/** 홈 데이터. 탈퇴해 사용자가 없으면 null. userId 는 반드시 세션 사용자여야 한다. */
+export async function loadHomeView(db: D1Database, userId: string, now: Date): Promise<HomeView | null> {
 	const today = judgeDateOf(now);
 	const yesterday = addDays(today, -1);
 	// 1번 왕복으로 다 읽는다.
@@ -42,8 +46,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 		db.prepare("SELECT 1 FROM bets WHERE bettor_id = ? LIMIT 1").bind(userId),
 	]);
 
-	// 탈퇴한 뒤 남은 액세스 토큰
-	if (rows(user).length === 0) return unauthorized();
+	if (rows(user).length === 0) return null;
 
 	const home: HomeView = {
 		...emptyHome(today),
@@ -51,7 +54,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 		hasMyBet: rows(myBet).length > 0,
 	};
 	const goalRow = rows<GoalRow>(goal)[0];
-	if (!goalRow) return json({ ok: true, ...home });
+	if (!goalRow) return home;
 
 	const checkRows = rows<{ judge_date: string; checked_at: number; note: string | null }>(checks);
 	const todayCheckRow = checkRows.find((c) => c.judge_date === today);
@@ -77,7 +80,7 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 	const yesterdayResult = results[yesterday];
 	const yesterdayCard = cardOf(yesterday, yesterdayResult === "success" ? "praise" : "roast");
 
-	const view: HomeView = {
+	return {
 		...home,
 		goal: goalViewOf(goalRow, today),
 		shareId: rows<{ id: string }>(share)[0]?.id ?? null,
@@ -96,7 +99,6 @@ export async function handleHome(request: Request, env: AppEnv, now = new Date()
 				}
 			: null,
 	};
-	return json({ ok: true, ...view });
 }
 
 function emptyHome(today: string): HomeView {
@@ -111,8 +113,4 @@ function betCountsOf(counts: { pick: BetPick; n: number }[]): Record<BetPick, nu
 
 function rows<T>(result: unknown): T[] {
 	return ((result as D1Result<T> | undefined)?.results ?? []) as T[];
-}
-
-function unauthorized(): Response {
-	return json({ ok: false, error: "unauthorized" }, { status: 401 });
 }

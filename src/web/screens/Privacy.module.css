@@ -7,6 +7,8 @@
 	color: var(--text-sub);
 	word-break: keep-all;
 	overflow-wrap: anywhere;
+	/* 긴 글은 폭을 다 채워야 읽기 쉽다 */
+	text-wrap: wrap;
 }
 
 .title {
